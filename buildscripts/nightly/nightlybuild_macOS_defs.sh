@@ -10,7 +10,8 @@ MM_STAGEDIR="$MM_BUILDDIR/stage"
 # backward-compatible binaries. Omitting this will produce binaries that will
 # only run on the macOS version of the build host or newer. Also, mixing
 # different minimum versions may cause C++ linking issues.
-MM_MACOSX_VERSION_MIN=11.0
+MM_MACOSX_VERSION_MIN=13.3
+# 13.3 required for std::to_chars<float>() and std::to_chars<double>().
 
 # We don't use a fixed macOS SDK version, but need a fixed path to the SDK.
 MM_MACOSX_SDKROOT=$(xcode-select --print-path)/SDKs/MacOSX.sdk
