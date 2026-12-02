@@ -472,40 +472,33 @@ public class Calibrator {
 
    /**
     * Rebuilds a mapping from its stored raw measurements with a different smoothing, keeping
-    * the camera ROI, binning and approximate transform of the existing mapping, and applying
-    * the given offset correction.
+    * the camera ROI, binning, approximate transform and offset of the existing mapping.
     */
    static Mapping rebuildMapping(Mapping existing, CalibrationGrid grid, double sigma,
-         Point2D.Double offset, LogManager logs) {
-      Mapping rebuilt = new Mapping.Builder()
+         LogManager logs) {
+      return new Mapping.Builder()
             .setMap(buildCellMap(grid, sigma, logs))
             .setApproximateTransform(existing.getApproximateTransform())
             .setROI(existing.getCameraROI())
             .setBinning(existing.getBinning())
+            .setOffset(existing.getOffset())
             .build();
-      return shiftMapping(rebuilt, offset);
    }
 
    /**
     * Returns a mapping that targets camera position p - delta wherever the input mapping
     * targets p, so that spots landing at p + delta (systematic error delta, in camera pixels
-    * at calibration binning) end up at p. Cell polygons are unchanged.
+    * at calibration binning) end up at p. The offset is applied before the cell lookup, so
+    * p - delta is transformed by the cell that contains it.
     */
    static Mapping shiftMapping(Mapping mapping, Point2D.Double delta) {
-      if (delta.x == 0.0 && delta.y == 0.0) {
-         return mapping;
-      }
-      Map<Polygon, AffineTransform> shifted = new HashMap<>();
-      for (Map.Entry<Polygon, AffineTransform> e : mapping.getMap().entrySet()) {
-         AffineTransform t = new AffineTransform(e.getValue());
-         t.translate(-delta.x, -delta.y);
-         shifted.put(e.getKey(), t);
-      }
+      final Point2D.Double old = mapping.getOffset();
       return new Mapping.Builder()
-            .setMap(shifted)
+            .setMap(mapping.getMap())
             .setApproximateTransform(mapping.getApproximateTransform())
             .setROI(mapping.getCameraROI())
             .setBinning(mapping.getBinning())
+            .setOffset(new Point2D.Double(old.x + delta.x, old.y + delta.y))
             .build();
    }
 
@@ -552,8 +545,7 @@ public class Calibrator {
                   List<Image> snap = app_.live().snap(false);
                   snap.get(0).getHeight();
                   snap.get(0).getMetadata().getBinning();
-                  MappingStorage.saveMapping(core_, dev_, settings_, mapping, lastGrid_,
-                        new Point2D.Double(0, 0));
+                  MappingStorage.saveMapping(core_, dev_, settings_, mapping, lastGrid_);
                }
                IJ.getImage().setRoi(originalROI);
             } catch (HeadlessException e) {
@@ -643,7 +635,7 @@ public class Calibrator {
       final int binning = Utils.getBinning(core_);
       CalibrationCheckResult result = new CalibrationCheckResult(core_.getPixelSizeUm(),
             useCentroid_, mapping.getMap().size(),
-            MappingStorage.loadOffset(core_, dev_, settings_.toPropertyMap()), binning);
+            mapping.getOffset(), binning);
       for (Point2D.Double target : checkTargets(mapping, roi, binning)) {
          if (stopRequested_.get()) {
             return null;

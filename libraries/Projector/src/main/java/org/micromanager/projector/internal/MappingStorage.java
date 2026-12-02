@@ -6,6 +6,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
 import mmcorej.CMMCore;
 import org.micromanager.PropertyMap;
 import org.micromanager.PropertyMaps;
@@ -30,6 +31,7 @@ public class MappingStorage {
    private static final String RAW_CAM_FOUND = "RawCamFound";
    private static final String OFFSET_X = "OffsetCorrectionX";
    private static final String OFFSET_Y = "OffsetCorrectionY";
+   private static final String REVISION = "Revision";
 
    /**
     * Returns the key where we store the Calibration mapping. Each channel/camera combination is
@@ -53,25 +55,24 @@ public class MappingStorage {
    /**
     * Save the mapping for the current calibration node, together with the raw measurements it
     * was built from so that it can be rebuilt later (e.g. with different smoothing). The
-    * mapping maps each polygon cell to an AffineTransform. grid may be null. offset is the
-    * offset correction (camera pixels at calibration binning) already contained in mapping.
+    * mapping maps each polygon cell to an AffineTransform. grid may be null.
     */
    static void saveMapping(final CMMCore core, final ProjectionDevice dev,
          final MutablePropertyMapView settings, final Mapping mapping,
-         final CalibrationGrid grid, final Point2D.Double offset) {
-      saveMapping(getCalibrationKey(core, dev), settings, mapping, grid, offset);
+         final CalibrationGrid grid) {
+      saveMapping(getCalibrationKey(core, dev), settings, mapping, grid);
    }
 
    /**
     * As saveMapping(core, dev, ...), for an explicit calibration key.
     */
    static void saveMapping(final String key, final MutablePropertyMapView settings,
-         final Mapping mapping, final CalibrationGrid grid, final Point2D.Double offset) {
+         final Mapping mapping, final CalibrationGrid grid) {
       PropertyMap.Builder pMap = mapToPropertyMap(mapping).copyBuilder();
       if (grid != null) {
          pMap.putAll(gridToPropertyMap(grid));
       }
-      pMap.putDouble(OFFSET_X, offset.x).putDouble(OFFSET_Y, offset.y);
+      pMap.putString(REVISION, UUID.randomUUID().toString());
       settings.putPropertyMap(key, pMap.build());
    }
 
@@ -89,6 +90,14 @@ public class MappingStorage {
          return new Point2D.Double(0, 0);
       }
       return new Point2D.Double(pMap.getDouble(OFFSET_X, 0.0), pMap.getDouble(OFFSET_Y, 0.0));
+   }
+
+   /**
+    * Identifies the stored calibration; changes on every save. "" when there is none.
+    */
+   static String loadRevision(final String key, final PropertyMap settings) {
+      PropertyMap pMap = settings.getPropertyMap(key, null);
+      return pMap == null ? "" : pMap.getString(REVISION, "");
    }
 
    static PropertyMap gridToPropertyMap(CalibrationGrid grid) {
@@ -163,6 +172,8 @@ public class MappingStorage {
       pMapBuilder.putInteger(MAP_CAMERA_BINNING, mapping.getBinning());
       pMapBuilder.putInteger(MAP_NR_ENTRIES, mapping.getMap().size());
       pMapBuilder.putAffineTransform(MAP_APPROXIMATE_AFFINE, mapping.getApproximateTransform());
+      final Point2D.Double offset = mapping.getOffset();
+      pMapBuilder.putDouble(OFFSET_X, offset.x).putDouble(OFFSET_Y, offset.y);
 
       int counter = 0;
       for (Polygon key : mapping.getMap().keySet()) {
@@ -240,7 +251,8 @@ public class MappingStorage {
 
       Mapping.Builder mb = new Mapping.Builder();
       mb.setROI(cameraROI).setApproximateTransform(approximateAF).setBinning(cameraBinning)
-            .setMap(mapping);
+            .setMap(mapping).setOffset(new Point2D.Double(pMap.getDouble(OFFSET_X, 0.0),
+                  pMap.getDouble(OFFSET_Y, 0.0)));
 
       return mb.build();
    }

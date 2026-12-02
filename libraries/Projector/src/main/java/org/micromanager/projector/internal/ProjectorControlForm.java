@@ -482,11 +482,8 @@ public class ProjectorControlForm extends JFrame {
          }
          return;
       }
-      final Point2D.Double offset = MappingStorage.loadOffset(core_, dev_,
-            settings_.toPropertyMap());
-      mapping_ = Calibrator.rebuildMapping(current, grid, selectedSmoothing(), offset,
-            studio_.logs());
-      MappingStorage.saveMapping(core_, dev_, settings_, mapping_, grid, offset);
+      mapping_ = Calibrator.rebuildMapping(current, grid, selectedSmoothing(), studio_.logs());
+      MappingStorage.saveMapping(core_, dev_, settings_, mapping_, grid);
       studio_.logs().logMessage("Projector calibration rebuilt with smoothing "
             + selectedSmoothing() + "; " + mapping_.getMap().size() + " cells.");
    }
@@ -505,6 +502,8 @@ public class ProjectorControlForm extends JFrame {
       // the targeting channel may select another camera, which has its own calibration
       final String calibrationKey = MappingStorage.getCalibrationKey(core_, dev_);
       final Mapping mapping = MappingStorage.loadMapping(core_, calibrationKey,
+            settings_.toPropertyMap());
+      final String checkedRevision = MappingStorage.loadRevision(calibrationKey,
             settings_.toPropertyMap());
       if (mapping == null) {
          if (originalChannel != null && !originalChannel.isEmpty()) {
@@ -537,7 +536,7 @@ public class ProjectorControlForm extends JFrame {
             calibrateButton_.setEnabled(true);
             centroidCheckBox_.setEnabled(true);
             if (finalResult != null) {
-               showCalibrationCheckReport(finalResult, calibrationKey);
+               showCalibrationCheckReport(finalResult, calibrationKey, checkedRevision);
             }
          });
       }, "Projector calibration check");
@@ -545,7 +544,7 @@ public class ProjectorControlForm extends JFrame {
    }
 
    private void showCalibrationCheckReport(CalibrationCheckResult result,
-         String calibrationKey) {
+         String calibrationKey, String checkedRevision) {
       final String report = result.toReport();
       studio_.logs().logMessage(report);
       JTextArea textArea = new JTextArea(report);
@@ -571,15 +570,15 @@ public class ProjectorControlForm extends JFrame {
       setOffsetButton.setEnabled(meanOffset != null);
       unsetOffsetButton.setEnabled(hasOffsetCorrection(calibrationKey));
       setOffsetButton.addActionListener((ActionEvent evt) -> {
-         if (applyOffsetCorrection(calibrationKey, meanOffset,
-               result.getCameraBinning(), false)) {
+         if (applyOffsetCorrection(calibrationKey, checkedRevision, meanOffset,
+               result.getCameraBinning())) {
             // the measured offset is consumed; setting it twice would double the correction
             setOffsetButton.setEnabled(false);
          }
          unsetOffsetButton.setEnabled(hasOffsetCorrection(calibrationKey));
       });
       unsetOffsetButton.addActionListener((ActionEvent evt) -> {
-         applyOffsetCorrection(calibrationKey, null, 1, true);
+         applyOffsetCorrection(calibrationKey, null, null, 1);
          unsetOffsetButton.setEnabled(hasOffsetCorrection(calibrationKey));
       });
 
@@ -603,33 +602,39 @@ public class ProjectorControlForm extends JFrame {
    /**
     * Adds the measured mean offset (camera pixels at the current binning) to the offset
     * correction of the calibration stored under calibrationKey (the one that was checked), or
-    * removes the correction when unset is true.
+    * removes the correction when measured is null. The measurement is only valid for the
+    * calibration revision it was made with.
     *
     * @return true if the calibration was changed
     */
-   private boolean applyOffsetCorrection(String calibrationKey, Point2D.Double measured,
-         int measuredBinning, boolean unset) {
+   private boolean applyOffsetCorrection(String calibrationKey, String checkedRevision,
+         Point2D.Double measured, int measuredBinning) {
       final Mapping current = MappingStorage.loadMapping(core_, calibrationKey,
             settings_.toPropertyMap());
       if (current == null) {
          studio_.logs().showError("No calibration found.", this);
          return false;
       }
-      final Point2D.Double oldOffset = MappingStorage.loadOffset(calibrationKey,
-            settings_.toPropertyMap());
+      if (measured != null && !MappingStorage.loadRevision(calibrationKey,
+            settings_.toPropertyMap()).equals(checkedRevision)) {
+         studio_.logs().showError("The calibration has changed since this check was run "
+               + "(recalibrated, re-smoothed, or offset changed).\n"
+               + "Run Check again to measure the offset.", this);
+         return false;
+      }
+      final Point2D.Double oldOffset = current.getOffset();
       final Point2D.Double delta;
-      if (unset) {
+      if (measured == null) {
          delta = new Point2D.Double(-oldOffset.x, -oldOffset.y);
       } else {
          // check offsets are in pixels at check binning; the mapping uses calibration pixels
          final double factor = (double) measuredBinning / (double) current.getBinning();
          delta = new Point2D.Double(measured.x * factor, measured.y * factor);
       }
-      final Point2D.Double newOffset = new Point2D.Double(oldOffset.x + delta.x,
-            oldOffset.y + delta.y);
       final Mapping shifted = Calibrator.shiftMapping(current, delta);
+      final Point2D.Double newOffset = shifted.getOffset();
       MappingStorage.saveMapping(calibrationKey, settings_, shifted,
-            MappingStorage.loadGrid(calibrationKey, settings_.toPropertyMap()), newOffset);
+            MappingStorage.loadGrid(calibrationKey, settings_.toPropertyMap()));
       if (calibrationKey.equals(MappingStorage.getCalibrationKey(core_, dev_))) {
          mapping_ = shifted;
       }

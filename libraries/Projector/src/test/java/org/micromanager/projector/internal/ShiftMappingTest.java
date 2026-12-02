@@ -42,4 +42,22 @@ public class ShiftMappingTest {
       Assert.assertEquals(ref.x, orig.x, 1e-9);
       Assert.assertEquals(ref.y, orig.y, 1e-9);
    }
+
+   @Test
+   public void offsetSelectsCellContainingShiftedPoint() {
+      Map<Polygon, AffineTransform> map = new HashMap<>();
+      map.put(new Polygon(new int[] {0, 0, 100, 100}, new int[] {0, 100, 100, 0}, 4),
+            new AffineTransform());
+      // x -> 2x - 100, continuous with the left cell at x = 100
+      map.put(new Polygon(new int[] {100, 100, 200, 200}, new int[] {0, 100, 100, 0}, 4),
+            new AffineTransform(2, 0, 0, 1, -100, 0));
+      Rectangle roi = new Rectangle(0, 0, 200, 100);
+      Mapping m = new Mapping.Builder().setMap(map).setROI(roi).setBinning(1).build();
+
+      Mapping shifted = Calibrator.shiftMapping(m, new Point2D.Double(10, 0));
+      Point2D.Double got = ProjectorActions.transformPoint(shifted,
+            new Point2D.Double(105, 50), roi, 1);
+      Assert.assertEquals(95.0, got.x, 1e-9);
+      Assert.assertEquals(50.0, got.y, 1e-9);
+   }
 }
