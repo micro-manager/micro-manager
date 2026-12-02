@@ -209,6 +209,9 @@ public abstract class ProjectorActions {
          pt.x = (pt.x + cameraROI.x - mapping.getCameraROI().getX()) * factor;
          pt.y = (pt.y + cameraROI.y - mapping.getCameraROI().getY()) * factor;
       }
+      final Point2D.Double offset = mapping.getOffset();
+      pt.x -= offset.x;
+      pt.y -= offset.y;
       Set<Polygon> set = mapping.getMap().keySet();
       // First find out if the given point is inside a cell, and if so,
       // transform it with that cell's AffineTransform.
