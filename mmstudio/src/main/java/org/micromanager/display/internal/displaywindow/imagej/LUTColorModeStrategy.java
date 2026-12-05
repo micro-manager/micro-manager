@@ -11,6 +11,7 @@ import ij.CompositeImage;
 import ij.process.LUT;
 import java.awt.Color;
 import net.imglib2.display.ColorTable8;
+import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 
 /**
  * @author mark
@@ -41,29 +42,7 @@ class LUTColorModeStrategy extends AbstractColorModeStrategy {
    @Override
    protected LUT getLUT(int index, double gamma) {
       // Note: Same LUT for any index
-      int len = rLUT_.length;
-      if (gamma == 1.0) { // Intentionally exact equivalence
-         return new LUT(8, len, rLUT_, gLUT_, bLUT_);
-      }
-      int retlen = 256;
-      byte[] r = new byte[retlen];
-      byte[] g = new byte[retlen];
-      byte[] b = new byte[retlen];
-      for (int i = 0; i < retlen; ++i) {
-         // Linear interpolation on unsigned component values. At an integral
-         // index (fraction == 0), weight p is 1 and q is 0, so the sample is
-         // reproduced exactly instead of being zeroed out.
-         double j = Math.pow((double) i / (retlen - 1), gamma) * (len - 1);
-         int m = (int) Math.floor(j);
-         int n = Math.min(m + 1, len - 1);
-         double fraction = j - m;
-         double p = 1.0 - fraction;
-         double q = fraction;
-         r[i] = (byte) Math.round(p * (rLUT_[m] & 0xff) + q * (rLUT_[n] & 0xff));
-         g[i] = (byte) Math.round(p * (gLUT_[m] & 0xff) + q * (gLUT_[n] & 0xff));
-         b[i] = (byte) Math.round(p * (bLUT_[m] & 0xff) + q * (bLUT_[n] & 0xff));
-      }
-      return new LUT(8, len, r, g, b);
+      return ImageUtils.makeGammaLUT(rLUT_, gLUT_, bLUT_, gamma);
    }
 
    @Override

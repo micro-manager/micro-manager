@@ -116,6 +116,9 @@ public final class HistogramView extends JPanel {
    private boolean plotLogIntensity_ = false;
    private boolean roiIndicatorEnabled_ = false;
    private String overlayText_ = null;
+   // 256 packed RGB values used by the color bar of single-component images.
+   private int[] colorBarLut_ = null;
+   private boolean colorBarRgb_ = false;
 
    // Layout state
    // All in coords relative to the panel:
@@ -155,6 +158,8 @@ public final class HistogramView extends JPanel {
    private static final int LUT_HANDLE_SIZE = 10;
    private static final int LUT_MINI_HANDLE_SIZE = 5;
    private static final int GAMMA_HANDLE_RADIUS = 5;
+   private static final int COLOR_BAR_HEIGHT = 4;
+   private static final int RGB_COLOR_BAR_ROW_HEIGHT = 2;
    private static final float INTENSITY_FONT_SIZE = 11.0f;
    private static final float OVERLAY_FONT_SIZE = 12.0f;
    private static final int OVERLAY_FONT_STYLE = Font.BOLD;
@@ -418,6 +423,26 @@ public final class HistogramView extends JPanel {
       repaint();
    }
 
+   /**
+    * Sets the display LUT shown in the color bar at the top of the graph.
+    *
+    * @param lut 256 packed RGB values, or null to show no bar
+    */
+   public void setColorBarLut(int[] lut) {
+      colorBarLut_ = lut == null ? null : Arrays.copyOf(lut, lut.length);
+      repaint();
+   }
+
+   /**
+    * Makes the color bar show RGB output, using the scaling of components 0-2.
+    *
+    * @param rgb whether the image is RGB
+    */
+   public void setColorBarRgb(boolean rgb) {
+      colorBarRgb_ = rgb;
+      repaint();
+   }
+
    private void addComponentIfNecessary(int component) {
       while (component >= componentStates_.size()) {
          componentStates_.add(new ComponentState());
@@ -628,6 +653,7 @@ public final class HistogramView extends JPanel {
       }
       if (numComponents > 0) {
          drawComponentGraph(selectedComponent_, g);
+         drawColorBar(g);
       }
 
       for (int i = 0; i < componentStates_.size(); ++i) {
@@ -756,6 +782,61 @@ public final class HistogramView extends JPanel {
          g2d.setStroke(new BasicStroke(2.0f));
          g2d.draw(path);
       }
+   }
+
+   private void drawColorBar(Graphics2D g) {
+      int[] lut = colorBarLut_;
+      if (!colorBarRgb_ && lut == null) {
+         return;
+      }
+      if (colorBarRgb_ && componentStates_.size() < 3) {
+         return;
+      }
+      ComponentState axisState = componentStates_.get(colorBarRgb_ ? 0 : selectedComponent_);
+      if (axisState.rangeMax_ <= 0 || axisState.rangeMax_ <= axisState.rangeMin_) {
+         return;
+      }
+      Rectangle rect = getGraphRect();
+      Graphics2D g2d = (Graphics2D) g.create();
+      g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+            RenderingHints.VALUE_ANTIALIAS_OFF);
+      g2d.setClip(rect.x, rect.y, rect.width, rect.height);
+      double span = axisState.rangeMax_ - axisState.rangeMin_;
+      for (int x = rect.x; x < rect.x + rect.width; ++x) {
+         double v = axisState.rangeMin_ + graphXPosToIntensityFraction(x + 0.5f) * span;
+         if (colorBarRgb_) {
+            // One row per component, red on top
+            for (int c = 0; c < 3; ++c) {
+               ComponentState s = componentStates_.get(c);
+               // Same formula as RGBColorModeStrategy.getRGBLUTs()
+               int out = (int) Math.round(255.0 * scalingFraction(v, s));
+               g2d.setColor(new Color(out << (8 * (2 - c))));
+               g2d.fillRect(x, rect.y + c * RGB_COLOR_BAR_ROW_HEIGHT,
+                     1, RGB_COLOR_BAR_ROW_HEIGHT);
+            }
+         } else {
+            // Same LUT index as ImageJ's conversion to 8 bits: (v - min) * 256 / range
+            int idx = (int) (scalingFraction(v, componentStates_.get(selectedComponent_))
+                  * 256.0);
+            g2d.setColor(new Color(lut[Math.max(0, Math.min(255, idx))]));
+            g2d.fillRect(x, rect.y, 1, COLOR_BAR_HEIGHT);
+         }
+      }
+   }
+
+   private int getColorBarHeight() {
+      if (colorBarRgb_) {
+         return 3 * RGB_COLOR_BAR_ROW_HEIGHT;
+      }
+      return colorBarLut_ == null ? 0 : COLOR_BAR_HEIGHT;
+   }
+
+   private static double scalingFraction(double value, ComponentState state) {
+      double range = state.scalingMax_ - state.scalingMin_;
+      if (range <= 0) {
+         return value >= state.scalingMax_ ? 1.0 : 0.0;
+      }
+      return Math.max(0.0, Math.min(1.0, (value - state.scalingMin_) / range));
    }
 
    private void drawComponentScalingLimits(int component, Graphics2D g) {
@@ -920,7 +1001,7 @@ public final class HistogramView extends JPanel {
       g2d.setFont(g.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphTopRight.x - metrics.stringWidth(text) - 3,
-            graphTopRight.y + metrics.getAscent());
+            graphTopRight.y + getColorBarHeight() + metrics.getAscent());
    }
 
    private void drawGammaIndicator(Graphics2D g) {
@@ -968,7 +1049,7 @@ public final class HistogramView extends JPanel {
       g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphTop.x - metrics.stringWidth(text) / 2,
-            graphTop.y + metrics.getAscent());
+            graphTop.y + getColorBarHeight() + metrics.getAscent());
    }
 
    private Path2D.Float getComponentGraphPath(int component) {
