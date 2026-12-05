@@ -98,10 +98,9 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
 
    // Vessel outline — set by ExplorerManager when anchor is confirmed; null = not set.
    private VesselType vesselType_ = null;
-   private double vesselTlX_ = 0;
-   private double vesselTlY_ = 0;
-   private double vesselWidthPx_ = 0;
-   private double vesselHeightPx_ = 0;
+   private Rectangle2D.Double vesselOutlinePx_ = null;
+   // Well bounding boxes in pixel space, already placed by stage position (multi-well only).
+   private List<Rectangle2D.Double> vesselWellsPx_ = Collections.emptyList();
 
    /** Drawing tool for the Create-Positions ROI; NONE means draw mode is off. */
    public enum PositionTool { NONE, RECTANGLE, OVAL, POLYGON, FREEHAND }
@@ -244,12 +243,10 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
     * All coordinates are in full-resolution pixel space (tile-grid coordinates).
     */
    public synchronized void setVesselOutline(VesselType type,
-         double tlX, double tlY, double widthPx, double heightPx) {
-      vesselType_     = type;
-      vesselTlX_      = tlX;
-      vesselTlY_      = tlY;
-      vesselWidthPx_  = widthPx;
-      vesselHeightPx_ = heightPx;
+         Rectangle2D.Double outlinePx, List<Rectangle2D.Double> wellsPx) {
+      vesselType_       = type;
+      vesselOutlinePx_  = outlinePx;
+      vesselWellsPx_    = new ArrayList<>(wellsPx);
    }
 
    /** Removes the vessel outline from the overlay. */
@@ -412,32 +409,19 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
     */
    public synchronized Area getVesselAreaPx() {
       VesselType vessel = vesselType_;
-      if (vessel == null || vessel.isNone() || vesselWidthPx_ <= 0 || vesselHeightPx_ <= 0) {
+      Rectangle2D.Double outline = vesselOutlinePx_;
+      if (vessel == null || vessel.isNone() || outline == null
+            || outline.width <= 0 || outline.height <= 0) {
          return null;
       }
       if (!vessel.isMultiWell()) {
-         return new Area(new Rectangle2D.Double(
-               vesselTlX_, vesselTlY_, vesselWidthPx_, vesselHeightPx_));
+         return new Area(outline);
       }
-      double pxPerUm = vesselWidthPx_ / vessel.getWidthUm();
-      double wellW = vessel.getWellWidthUm()   * pxPerUm;
-      double wellH = vessel.getWellHeightUm()  * pxPerUm;
-      double spacX = vessel.getWellSpacingXUm() * pxPerUm;
-      double spacY = vessel.getWellSpacingYUm() * pxPerUm;
-      double firstWx = vessel.getFirstWellXUm() * pxPerUm;
-      double firstWy = vessel.getFirstWellYUm() * pxPerUm;
       Area area = new Area();
-      for (int r = 0; r < vessel.getWellRows(); r++) {
-         for (int c = 0; c < vessel.getWellCols(); c++) {
-            double cx = vesselTlX_ + firstWx + c * spacX;
-            double cy = vesselTlY_ + firstWy + r * spacY;
-            double wx = cx - wellW / 2.0;
-            double wy = cy - wellH / 2.0;
-            Area well = vessel.isWellsCircular()
-                  ? new Area(new Ellipse2D.Double(wx, wy, wellW, wellH))
-                  : new Area(new Rectangle2D.Double(wx, wy, wellW, wellH));
-            area.add(well);
-         }
+      for (Rectangle2D.Double w : vesselWellsPx_) {
+         area.add(vessel.isWellsCircular()
+               ? new Area(new Ellipse2D.Double(w.x, w.y, w.width, w.height))
+               : new Area(w));
       }
       return area;
    }
@@ -1190,50 +1174,36 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       // Green vessel outline, drawn over the tiles/stage-FOV. The generated-position FOVs,
       // Refine-Z overlays, and the in-progress ROI are added afterward so they appear on top.
       VesselType vessel;
-      double tlX;
-      double tlY;
-      double widthPx;
-      double heightPx;
+      Rectangle2D.Double outline;
+      List<Rectangle2D.Double> wells;
       synchronized (this) {
-         vessel   = vesselType_;
-         tlX      = vesselTlX_;
-         tlY      = vesselTlY_;
-         widthPx  = vesselWidthPx_;
-         heightPx = vesselHeightPx_;
+         vessel  = vesselType_;
+         outline = vesselOutlinePx_;
+         wells   = vesselWellsPx_;
       }
-      if (vessel != null && !vessel.isNone() && widthPx > 0 && heightPx > 0) {
-         int bx = (int) ((tlX - viewOffset.x) * magnification);
-         int by = (int) ((tlY - viewOffset.y) * magnification);
-         int bw = (int) (widthPx  * magnification);
-         int bh = (int) (heightPx * magnification);
+      if (vessel != null && !vessel.isNone() && outline != null
+            && outline.width > 0 && outline.height > 0) {
+         int bx = (int) ((outline.x - viewOffset.x) * magnification);
+         int by = (int) ((outline.y - viewOffset.y) * magnification);
+         int bw = (int) (outline.width  * magnification);
+         int bh = (int) (outline.height * magnification);
          Roi border = new Roi(bx, by, bw, bh);
          border.setStrokeColor(new Color(0, 220, 80));
          border.setStrokeWidth(3);
          overlay.add(border);
 
          if (vessel.isMultiWell()) {
-            double pxPerUm  = widthPx / vessel.getWidthUm();
-            double wellW    = vessel.getWellWidthUm()    * pxPerUm;
-            double wellH    = vessel.getWellHeightUm()   * pxPerUm;
-            double spacX    = vessel.getWellSpacingXUm() * pxPerUm;
-            double spacY    = vessel.getWellSpacingYUm() * pxPerUm;
-            double firstWx  = vessel.getFirstWellXUm()  * pxPerUm;
-            double firstWy  = vessel.getFirstWellYUm()  * pxPerUm;
-            for (int r = 0; r < vessel.getWellRows(); r++) {
-               for (int c = 0; c < vessel.getWellCols(); c++) {
-                  double cx = tlX + firstWx + c * spacX;
-                  double cy = tlY + firstWy + r * spacY;
-                  int wx = (int) ((cx - wellW / 2.0 - viewOffset.x) * magnification);
-                  int wy = (int) ((cy - wellH / 2.0 - viewOffset.y) * magnification);
-                  int ww = (int) (wellW * magnification);
-                  int wh = (int) (wellH * magnification);
-                  Roi wellRoi = vessel.isWellsCircular()
-                        ? new OvalRoi(wx, wy, ww, wh)
-                        : new Roi(wx, wy, ww, wh);
-                  wellRoi.setStrokeColor(new Color(0, 180, 60));
-                  wellRoi.setStrokeWidth(1);
-                  overlay.add(wellRoi);
-               }
+            for (Rectangle2D.Double w : wells) {
+               int wx = (int) ((w.x - viewOffset.x) * magnification);
+               int wy = (int) ((w.y - viewOffset.y) * magnification);
+               int ww = (int) (w.width  * magnification);
+               int wh = (int) (w.height * magnification);
+               Roi wellRoi = vessel.isWellsCircular()
+                     ? new OvalRoi(wx, wy, ww, wh)
+                     : new Roi(wx, wy, ww, wh);
+               wellRoi.setStrokeColor(new Color(0, 180, 60));
+               wellRoi.setStrokeWidth(1);
+               overlay.add(wellRoi);
             }
          }
       }

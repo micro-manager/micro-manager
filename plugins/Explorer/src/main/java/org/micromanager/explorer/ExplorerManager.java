@@ -3995,61 +3995,100 @@ public class ExplorerManager {
          return;
       }
 
-      double pxPerUm = computePxPerUm();
-      if (pxPerUm <= 0) {
+      if (computePxPerUm() <= 0) {
          vesselOutlinePending_ = true;
          return;
       }
       vesselOutlinePending_ = false;
 
-      double widthPx  = vesselType_.getWidthUm()  * pxPerUm;
-      double heightPx = vesselType_.getHeightUm() * pxPerUm;
-
-      double tlX;
-      double tlY;
+      // MM convention: a sample's top-left has the lowest stage X and Y. Build the rectangle
+      // in stage space, since the camera->stage affine may flip or rotate the display.
+      double wUm = vesselType_.getWidthUm();
+      double hUm = vesselType_.getHeightUm();
+      double minStageX;
+      double minStageY;
       if (vesselType_.isMultiWell()) {
          // vesselAnchorStageX_/Y_ holds the plate top-left in stage coordinates
          // (set by applyHcsCalibration or setVesselWellAnchor).
-         Point2D.Double plateTlPx = stageToPixel(vesselAnchorStageX_, vesselAnchorStageY_);
-         if (plateTlPx == null) {
-            vesselOutlinePending_ = true;
-            return;
-         }
-         tlX = plateTlPx.x;
-         tlY = plateTlPx.y;
+         minStageX = vesselAnchorStageX_;
+         minStageY = vesselAnchorStageY_;
       } else {
-         Point2D.Double anchorPx = stageToPixel(vesselAnchorStageX_, vesselAnchorStageY_);
-         if (anchorPx == null) {
-            vesselOutlinePending_ = true;
-            return;
-         }
          switch (vesselAnchorType_) {
             case TOP_LEFT:
-               tlX = anchorPx.x;
-               tlY = anchorPx.y;
+               minStageX = vesselAnchorStageX_;
+               minStageY = vesselAnchorStageY_;
                break;
             case TOP_RIGHT:
-               tlX = anchorPx.x - widthPx;
-               tlY = anchorPx.y;
+               minStageX = vesselAnchorStageX_ - wUm;
+               minStageY = vesselAnchorStageY_;
                break;
             case BOTTOM_LEFT:
-               tlX = anchorPx.x;
-               tlY = anchorPx.y - heightPx;
+               minStageX = vesselAnchorStageX_;
+               minStageY = vesselAnchorStageY_ - hUm;
                break;
             case BOTTOM_RIGHT:
-               tlX = anchorPx.x - widthPx;
-               tlY = anchorPx.y - heightPx;
+               minStageX = vesselAnchorStageX_ - wUm;
+               minStageY = vesselAnchorStageY_ - hUm;
                break;
             case CENTER:
             default:
-               tlX = anchorPx.x - widthPx / 2.0;
-               tlY = anchorPx.y - heightPx / 2.0;
+               minStageX = vesselAnchorStageX_ - wUm / 2.0;
+               minStageY = vesselAnchorStageY_ - hUm / 2.0;
                break;
          }
       }
-      dataSource_.setVesselOutline(vesselType_, tlX, tlY, widthPx, heightPx);
+      Rectangle2D.Double outlinePx = stageRectToPixel(minStageX, minStageY, wUm, hUm);
+      if (outlinePx == null) {
+         vesselOutlinePending_ = true;
+         return;
+      }
+      List<Rectangle2D.Double> wellsPx = new ArrayList<>();
+      if (vesselType_.isMultiWell()) {
+         // Wells are placed in stage space so well A1 lands at the lowest stage X/Y.
+         double wellW = vesselType_.getWellWidthUm();
+         double wellH = vesselType_.getWellHeightUm();
+         for (int r = 0; r < vesselType_.getWellRows(); r++) {
+            for (int c = 0; c < vesselType_.getWellCols(); c++) {
+               double cx = minStageX + vesselType_.getFirstWellXUm()
+                     + c * vesselType_.getWellSpacingXUm();
+               double cy = minStageY + vesselType_.getFirstWellYUm()
+                     + r * vesselType_.getWellSpacingYUm();
+               Rectangle2D.Double wellPx = stageRectToPixel(
+                     cx - wellW / 2.0, cy - wellH / 2.0, wellW, wellH);
+               if (wellPx == null) {
+                  vesselOutlinePending_ = true;
+                  return;
+               }
+               wellsPx.add(wellPx);
+            }
+         }
+      }
+      dataSource_.setVesselOutline(vesselType_, outlinePx, wellsPx);
       redrawOverlay();
-      zoomToVessel(tlX, tlY, widthPx, heightPx);
+      zoomToVessel(outlinePx.x, outlinePx.y, outlinePx.width, outlinePx.height);
+   }
+
+   /**
+    * Pixel-space bounding box of a stage-space rectangle. Exact for flips and 90 deg
+    * rotations of the camera->stage affine; null if the pixel mapping is not ready.
+    */
+   private Rectangle2D.Double stageRectToPixel(double x, double y, double w, double h) {
+      double[][] corners = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
+      double minPx = Double.POSITIVE_INFINITY;
+      double minPy = Double.POSITIVE_INFINITY;
+      double maxPx = Double.NEGATIVE_INFINITY;
+      double maxPy = Double.NEGATIVE_INFINITY;
+      for (double[] c : corners) {
+         Point2D.Double p = stageToPixel(c[0], c[1]);
+         if (p == null) {
+            return null;
+         }
+         minPx = Math.min(minPx, p.x);
+         minPy = Math.min(minPy, p.y);
+         maxPx = Math.max(maxPx, p.x);
+         maxPy = Math.max(maxPy, p.y);
+      }
+      return new Rectangle2D.Double(minPx, minPy, maxPx - minPx, maxPy - minPy);
    }
 
    private double computePxPerUm() {
