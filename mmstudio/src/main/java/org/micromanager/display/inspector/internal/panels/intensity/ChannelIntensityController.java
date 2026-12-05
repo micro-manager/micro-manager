@@ -1948,9 +1948,14 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       histoRangeComboBoxModel_.setBits(channelSettings);
 
       if (numComponents <= 1) {
-         histogram_.setGamma(channelSettings
-               .getComponentSettings(0)
-               .getScalingGamma());
+         double gamma = channelSettings.getComponentSettings(0).getScalingGamma();
+         histogram_.setGamma(gamma);
+         histogram_.setColorBarRgb(false);
+         histogram_.setColorBarLut(ColorBarLuts.forColorMode(
+               settings.getColorMode(), channelSettings.getColor(), gamma));
+      } else {
+         histogram_.setColorBarLut(null);
+         histogram_.setColorBarRgb(true);
       }
 
       boolean whiteMode = getSelectedComponent() == COMPONENT_WHITE;
