@@ -589,14 +589,13 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          rangeBits = cameraBits_;
       }
 
-      int numComponents = stats_.getNumberOfComponents();
-      setRGBMode(numComponents > 1);
-
+      // RGB mode was already set in setStats(), the only place stats_ changes.
       restoreFloatRangeFromSettings(displaySettings);
       accumulateFloatRange();
       seedFloatScalingIfUnset(displaySettings);
 
       boolean whiteMode = getSelectedComponent() == COMPONENT_WHITE;
+      int numComponents = stats_.getNumberOfComponents();
       for (int c = 0; c < numComponents; c++) {
          ComponentStats cStats = stats_.getComponentStats(c);
          long[] data = cStats.getInRangeHistogram();
@@ -1971,9 +1970,11 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       // component and white-mode ratios. Apply immediately when the user turns it on.
       boolean rgbAutostretch = isRgbAutostretchActive();
       if (rgbAutostretch && !lastRgbAutostretch_) {
-         lastRgbAutostretch_ = true;
          applyRGBAutostretch();
-         return;
+         // Continue with the stretched settings: the change may not produce a new
+         // event (e.g. when the ranges were already right), and the rest of this
+         // update (name, color, color bar) must not be skipped.
+         settings = viewer_.getDisplaySettings();
       }
       lastRgbAutostretch_ = rgbAutostretch;
 

@@ -125,8 +125,7 @@ public final class DisplayController extends DisplayWindowAPIAdapter
    // autostretch of multi-component (RGB) images themselves (honouring selected
    // component and white balance).  When > 0, the display engine does not apply
    // its own per-component autostretch to multi-component images.
-   private final java.util.concurrent.atomic.AtomicInteger
-         multiComponentAutostretchManagers_ = new java.util.concurrent.atomic.AtomicInteger(0);
+   private final AtomicInteger multiComponentAutostretchManagers_ = new AtomicInteger(0);
 
    // Whether changes to channel display settings in this display should be stored
    // as the remembered (default) settings for that channel.  Channel colors are

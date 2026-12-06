@@ -779,8 +779,7 @@ public final class SnapLiveManager extends DataViewerListener
                         cameraSignature_,
                         store_.getSummaryMetadata().getChannelGroup(),
                         store_.getSummaryMetadata().getChannelNameList().get(camCh),
-                        display_.getDisplaySettings().getChannelSettings(camCh),
-                        displayRgb);
+                        display_.getDisplaySettings().getChannelSettings(camCh));
                   ChannelDisplaySettings newCD = RememberedDisplaySettings.loadChannel(
                         mmStudio_,
                         cameraSignature_,
