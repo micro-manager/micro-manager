@@ -259,13 +259,17 @@ public class TestAcqAdapter extends DataViewerListener implements
          if (nrChannels > 0) {
             // the do-while loop is a way to set display settings in a thread
             // safe way.  See docs to compareAndSetDisplaySettings.
+            // The camera tells whether the images will be RGB. RGB images use
+            // their own remembered settings (see RememberedDisplaySettings).
+            final boolean rgb = studio_.core().getNumberOfComponents() > 1;
             for (int channelIndex = 0; channelIndex < nrChannels
                      && channelIndex < acquisitionSettings.channels().size(); channelIndex++) {
                displaySettingsBuilder.channel(channelIndex,
                         RememberedDisplaySettings.loadChannel(studio_,
                                  summaryMetadata.getChannelGroup(),
                                  summaryMetadata.getChannelNameList().get(channelIndex),
-                                 acquisitionSettings.channels().get(channelIndex).color()));
+                                 acquisitionSettings.channels().get(channelIndex).color(),
+                                 rgb));
             }
          }
          displayWindow_.getWindow().toFront();

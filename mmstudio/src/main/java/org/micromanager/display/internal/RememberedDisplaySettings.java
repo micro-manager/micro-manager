@@ -42,6 +42,8 @@ import org.micromanager.propertymap.MutablePropertyMapView;
 public class RememberedDisplaySettings {
    // Appended to the profile key of settings stored for RGB images
    private static final String RGB_KEY_SUFFIX = "#RGB";
+   // Number of components of an RGB image
+   private static final int RGB_COMPONENT_COUNT = 3;
 
    /**
     * Stores given ChannelDisplaySettings for given channel in the user profile.
@@ -149,7 +151,11 @@ public class RememberedDisplaySettings {
          ChannelDisplaySettings gray = loadChannel(studio, channelGroup, channelName,
                defaultColor, false);
          ChannelDisplaySettings.Builder builder = gray.copyBuilder();
-         for (int c = 0; c < gray.getNumberOfComponents(); ++c) {
+         // Grayscale settings may hold only one or two components. Set all three
+         // RGB components explicitly: the display only applies the components that
+         // are present, so a missing one would keep the previous channel's scaling.
+         int nComponents = Math.max(RGB_COMPONENT_COUNT, gray.getNumberOfComponents());
+         for (int c = 0; c < nComponents; ++c) {
             builder.component(c, DefaultComponentDisplaySettings.builder().build());
          }
          return builder.build();

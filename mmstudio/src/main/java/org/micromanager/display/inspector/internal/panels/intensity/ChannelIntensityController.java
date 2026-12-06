@@ -22,6 +22,7 @@ import net.miginfocom.layout.CC;
 import net.miginfocom.layout.LC;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.data.Coords;
+import org.micromanager.data.Image;
 import org.micromanager.display.ChannelDisplaySettings;
 import org.micromanager.display.ComponentDisplaySettings;
 import org.micromanager.display.DataViewer;
@@ -857,11 +858,45 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
    @MustCallOnEDT
    void setStats(ImageStats stats) {
+      setStats(stats, null);
+   }
+
+   /**
+    * Sets new statistics, together with the image they were computed from.
+    *
+    * @param stats statistics, or null
+    * @param image the image the statistics were computed from, or null if unknown.
+    *              Used to find the sample maximum of its pixel format, which the
+    *              display caps the display maximum to.
+    */
+   @MustCallOnEDT
+   void setStats(ImageStats stats, Image image) {
+      if (image != null) {
+         histogram_.setSampleMax(sampleMaxOf(image));
+      }
       stats_ = stats;
       if (rgbAutostretchEnabled_) {
          applyRGBAutostretch();
       }
       statsOrRangeChanged();
+   }
+
+   /**
+    * Highest sample value of the image's pixel format, matching
+    * AbstractColorModeStrategy.getSampleMax(): 255 for 8-bit gray and RGB,
+    * 65535 for 16-bit gray, and no cap otherwise (float).
+    */
+   private static long sampleMaxOf(Image image) {
+      int bytesPerSample = image.getBytesPerPixel()
+            / Math.max(1, image.getNumComponents());
+      switch (bytesPerSample) {
+         case 1:
+            return 255;
+         case 2:
+            return 65535;
+         default:
+            return Integer.MAX_VALUE;
+      }
    }
 
    @MustCallOnEDT
@@ -920,6 +955,15 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       if (!isRGB) {
          whiteBalanceButton_.setVisible(false);
       }
+
+      // Switch the color bar mode here rather than relying on a later display
+      // settings event: if the settings do not change (e.g. saved RGB limits with
+      // autostretch off), no event arrives and the bar would stay in its old mode.
+      // In the grayscale case the LUT is set by newDisplaySettings() below.
+      if (isRGB) {
+         histogram_.setColorBarLut(null);
+      }
+      histogram_.setColorBarRgb(isRGB);
 
       if (isRGB && !wasRGB) {
          // Auto-select White when entering RGB mode for the first time.
