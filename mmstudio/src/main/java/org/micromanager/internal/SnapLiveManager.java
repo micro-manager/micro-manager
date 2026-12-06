@@ -60,6 +60,7 @@ import org.micromanager.display.ChannelDisplaySettings;
 import org.micromanager.display.DataViewer;
 import org.micromanager.display.DataViewerListener;
 import org.micromanager.display.DisplaySettings;
+import org.micromanager.display.DisplaySettingsChangedEvent;
 import org.micromanager.display.DisplayWindow;
 import org.micromanager.display.DisplayWindowControlsFactory;
 import org.micromanager.display.internal.DefaultDisplayManager;
@@ -106,6 +107,11 @@ public final class SnapLiveManager extends DataViewerListener
    private final Object liveModeLock_ = new Object();
    private int numCameraChannels_ = -1;
    private boolean shouldForceReset_ = true;
+   // Identifies the camera and image type (camera label, bit depth, number of
+   // components) of the images in the current display.  Display settings are
+   // remembered per camera signature, so that each camera comes back the way the
+   // user left it.  Written on the EDT.
+   private volatile String cameraSignature_ = "";
    private boolean amStartingSequenceAcquisition_ = false;
 
    private final List<DefaultImage> lastImageForEachChannel_ = new ArrayList<>();
@@ -507,9 +513,15 @@ public final class SnapLiveManager extends DataViewerListener
 
    private void createDisplay() {
       DisplaySettings.Builder displaySettingsBuilder = null;
+      final String profileKey = displaySettingsProfileKey();
       DisplaySettings displaySettings =
-               mmStudio_.displays().displaySettingsFromProfile(
-                        PropertyKey.SNAP_LIVE_DISPLAY_SETTINGS.key());
+               mmStudio_.displays().displaySettingsFromProfile(profileKey);
+      if (displaySettings == null) {
+         // Nothing stored for this camera yet: start from the settings stored before
+         // settings were remembered per camera.
+         displaySettings = mmStudio_.displays().displaySettingsFromProfile(
+                  PropertyKey.SNAP_LIVE_DISPLAY_SETTINGS.key());
+      }
       if (displaySettings == null) {
          displaySettingsBuilder = mmStudio_.displays().displaySettingsBuilder().colorMode(
                DisplaySettings.ColorMode.GRAYSCALE);
@@ -519,6 +531,7 @@ public final class SnapLiveManager extends DataViewerListener
       for (int ch = 0; ch < store_.getSummaryMetadata().getChannelNameList().size(); ch++) {
          displaySettingsBuilder.channel(ch,
                RememberedDisplaySettings.loadChannel(mmStudio_,
+                     cameraSignature_,
                      store_.getSummaryMetadata().getChannelGroup(),
                      store_.getSummaryMetadata().getSafeChannelName(ch),
                      Color.white));
@@ -528,7 +541,7 @@ public final class SnapLiveManager extends DataViewerListener
       display_ = new DisplayController.Builder(store_)
             .controlsFactory(controlsFactory).displaySettings(displaySettingsBuilder.build())
                .build(mmStudio_);
-      display_.setDisplaySettingsProfileKey(PropertyKey.SNAP_LIVE_DISPLAY_SETTINGS.key());
+      display_.setDisplaySettingsProfileKey(profileKey);
       display_.setWindowPositionKey(DefaultDisplayManager.PREVIEW_DISPLAY);
 
       mmStudio_.displays().addViewer(display_);
@@ -558,6 +571,66 @@ public final class SnapLiveManager extends DataViewerListener
       }
 
 
+   }
+
+   /**
+    * Key used to store the overall display settings of the Snap/Live window
+    * for the current camera signature.
+    */
+   private String displaySettingsProfileKey() {
+      if (cameraSignature_.isEmpty()) {
+         return PropertyKey.SNAP_LIVE_DISPLAY_SETTINGS.key();
+      }
+      return PropertyKey.SNAP_LIVE_DISPLAY_SETTINGS.key() + "-" + cameraSignature_;
+   }
+
+   /**
+    * Identifies the camera and image type of the given image, e.g. "Camera|16|1"
+    * (camera label, bit depth, number of components).
+    */
+   private String makeCameraSignature(Image image) {
+      String camera = "";
+      try {
+         camera = core_.getCameraDevice();
+      } catch (Exception e) {
+         ReportingUtils.logError(e, "Error getting camera device");
+      }
+      Integer bitDepth = image.getMetadata().getBitDepth();
+      if (bitDepth == null || bitDepth <= 0) {
+         bitDepth = image.getBytesPerPixel() * 8 / Math.max(1, image.getNumComponents());
+      }
+      return camera + "|" + bitDepth + "|" + image.getNumComponents();
+   }
+
+   /**
+    * Remembers changed channel display settings of the Snap/Live window for the
+    * current camera signature, so that they are restored when this camera is used
+    * again.  The overall display settings are saved by the DisplayController.
+    *
+    * @param event Signals changed display settings
+    */
+   @Subscribe
+   public void onDisplaySettingsChanged(DisplaySettingsChangedEvent event) {
+      if (event.getDataViewer() != display_ || store_ == null) {
+         return;
+      }
+      DisplaySettings newSettings = event.getDisplaySettings();
+      DisplaySettings oldSettings = event.getPreviousDisplaySettings();
+      for (int ch = 0; ch < newSettings.getNumberOfChannels(); ch++) {
+         ChannelDisplaySettings cds = newSettings.getChannelSettings(ch);
+         if (oldSettings != null && ch < oldSettings.getNumberOfChannels()
+               && cds.equals(oldSettings.getChannelSettings(ch))) {
+            continue;
+         }
+         // Use the name stored in the channel settings: during a channel switch the
+         // settings are updated before the summary metadata.
+         String name = cds.getName();
+         if (name == null || name.isEmpty()) {
+            name = store_.getSummaryMetadata().getSafeChannelName(ch);
+         }
+         RememberedDisplaySettings.storeChannel(mmStudio_, cameraSignature_,
+               cds.getGroupName(), name, cds);
+      }
    }
 
    /**
@@ -673,11 +746,13 @@ public final class SnapLiveManager extends DataViewerListener
                // Channel name changed.
                if (display_ != null && !display_.isClosed()) {
                   RememberedDisplaySettings.storeChannel(mmStudio_,
+                        cameraSignature_,
                         store_.getSummaryMetadata().getChannelGroup(),
                         store_.getSummaryMetadata().getChannelNameList().get(camCh),
                         display_.getDisplaySettings().getChannelSettings(camCh));
                   ChannelDisplaySettings newCD = RememberedDisplaySettings.loadChannel(
                         mmStudio_,
+                        cameraSignature_,
                         core_.getChannelGroup(),
                         name,
                         null);
@@ -697,6 +772,13 @@ public final class SnapLiveManager extends DataViewerListener
                mmStudio_.acquisitions().generateMetadata(image, true));
 
          int newImageChannel = newImage.getCoords().getChannel();
+
+         final String signature = makeCameraSignature(newImage);
+         if (!signature.equals(cameraSignature_)) {
+            // Different camera or image type: recreate the display so that the
+            // settings remembered for this camera are used.
+            shouldReset = true;
+         }
 
          if ((displayInfo_ != null)
                && (newImage.getWidth() != displayInfo_.getWidth()
@@ -727,6 +809,7 @@ public final class SnapLiveManager extends DataViewerListener
          perfMon_.sample("Image rejected based on ImageNumber (%)", 0.0);
 
          if (shouldReset) {
+            cameraSignature_ = signature;
             createOrResetDatastoreAndDisplay();
          }
 

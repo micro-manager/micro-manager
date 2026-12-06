@@ -57,11 +57,12 @@ public final class ChannelIntensityController implements HistogramView.Listener 
    private long whiteMainMax_ = 0;  // main max shown by white handle; = max(R,G,B)
    private long whiteMainMin_ = -1; // min shown by black handle; = min(R,G,B); -1 = not set
    // For RGB images we manage autostretch here (not in DisplayUIController) so we
-   // can honour the selected component and white-mode ratios.
-   // DisplaySettings.isAutostretchEnabled() is kept false to prevent the display
-   // engine from interfering; this flag tracks the user's actual intent.
-   private boolean rgbAutostretchEnabled_ = false;
-   private boolean suppressAutostretchDetection_ = false;
+   // can honour the selected component and white-mode ratios. The intensity
+   // inspector registers with the DisplayController so that the display engine
+   // skips its own multi-component autostretch. DisplaySettings.isAutostretchEnabled()
+   // always reflects the user's intent (and is what gets remembered in the profile).
+   // Last seen RGB autostretch state, used to detect the user turning it on.
+   private boolean lastRgbAutostretch_ = false;
    // Non-null for float images: one mapper per component, rebuilt on each statsOrRangeChanged().
    private FloatCoordinateMapper[] floatMappers_ = null;
    // For float images: the pixel-value range of the histogram axis, accumulated over the
@@ -829,7 +830,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
    @MustCallOnEDT
    void setStats(ImageStats stats) {
       stats_ = stats;
-      if (rgbAutostretchEnabled_) {
+      if (isRgbAutostretchActive()) {
          applyRGBAutostretch();
       }
       statsOrRangeChanged();
@@ -911,7 +912,9 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          // applyCurrentWhiteRatios() calls captureWhiteRatios() internally when needed.
          // Calling it here ensures first-seen channels immediately persist sensible
          // values rather than raw Long.MAX_VALUE defaults.
-         applyCurrentWhiteRatios();
+         // Selecting a component (also done automatically when an RGB image first
+         // shows up) must not turn off autostretch.
+         applyCurrentWhiteRatios(false);
          // Use HistogramView slot 3 for the white handle so that Red (slot 0)
          // keeps its own independent dotted line and handle.
          for (int c = 0; c < RGB_COLORS.length; c++) {
@@ -937,7 +940,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       // next stats update.
       statsOrRangeChanged();
       // If autostretch is active (managed by us), re-apply for the new selection
-      if (rgbAutostretchEnabled_) {
+      if (isRgbAutostretchActive()) {
          applyRGBAutostretch();
       }
    }
@@ -988,12 +991,13 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       }
    }
 
-   boolean isRgbAutostretchEnabled() {
-      return rgbAutostretchEnabled_;
-   }
-
-   void setRgbAutostretchEnabled(boolean enabled) {
-      rgbAutostretchEnabled_ = enabled;
+   /**
+    * Whether this controller should autostretch: the image is multi-component (RGB)
+    * and autostretch is enabled in the display settings.
+    */
+   private boolean isRgbAutostretchActive() {
+      return viewer_ != null && stats_ != null && stats_.getNumberOfComponents() > 1
+            && viewer_.getDisplaySettings().isAutostretchEnabled();
    }
 
    /**
@@ -1326,19 +1330,6 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       return pixelValue;
    }
 
-   @MustCallOnEDT
-   private void turnOffAutostretchInSettings() {
-      DisplaySettings oldSettings;
-      DisplaySettings newSettings;
-      do {
-         oldSettings = viewer_.getDisplaySettings();
-         if (!oldSettings.isAutostretchEnabled()) {
-            return;
-         }
-         newSettings = oldSettings.copyBuilder().autostretch(false).build();
-      } while (!viewer_.compareAndSetDisplaySettings(oldSettings, newSettings));
-   }
-
    // Returns {mainMax, commonMin, cMax[0], cMax[1], cMax[2]} across all components
    // at the given quantile. mainMax = brightest autoscale max so the white handle
    // lands at the image's true peak value. Per-component maxes are used to recompute
@@ -1413,7 +1404,6 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             }
             newDisplaySettings = oldDisplaySettings
                   .copyBuilderWithChannelSettings(channelIndex_, builder.build())
-                  .autostretch(false)
                   .build();
          } while (!viewer_.compareAndSetDisplaySettings(oldDisplaySettings, newDisplaySettings));
       } else {
@@ -1459,7 +1449,6 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             newDisplaySettings = oldDisplaySettings
                   .copyBuilderWithComponentSettings(channelIndex_, selectedComponent,
                         cb.build())
-                  .autostretch(false)
                   .build();
          } while (!viewer_.compareAndSetDisplaySettings(oldDisplaySettings, newDisplaySettings));
       }
@@ -1600,7 +1589,6 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
    @Override
    public void histogramScalingMinChanged(int component, long newMin) {
-      rgbAutostretchEnabled_ = false;
       if (component == COMPONENT_WHITE) {
          applyShiftedMinToAllComponents(newMin);
          return;
@@ -1645,7 +1633,6 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
    @Override
    public void histogramScalingMaxChanged(int component, long newMax) {
-      rgbAutostretchEnabled_ = false;
       if (component == COMPONENT_WHITE) {
          applyProportionalMaxScaling(newMax);
          return;
@@ -1845,7 +1832,6 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       if (newMax <= newMin || Double.isNaN(newMin) || Double.isNaN(newMax)) {
          return;
       }
-      rgbAutostretchEnabled_ = false;
       DisplaySettings oldDisplaySettings;
       DisplaySettings newDisplaySettings;
       do {
@@ -1902,31 +1888,15 @@ public final class ChannelIntensityController implements HistogramView.Listener 
    }
 
    void newDisplaySettings(DisplaySettings settings) {
-      // For RGB images, intercept autostretch so we can honour the selected
-      // component and white-mode ratios. Keep DisplaySettings.isAutostretchEnabled()
-      // false and drive updates ourselves from setStats().
-      int numComponents = stats_ == null ? 1 : stats_.getNumberOfComponents();
-      if (numComponents > 1 && !suppressAutostretchDetection_) {
-         if (settings.isAutostretchEnabled() && !rgbAutostretchEnabled_) {
-            // User just checked Autostretch — take ownership.
-            rgbAutostretchEnabled_ = true;
-            suppressAutostretchDetection_ = true;
-            try {
-               turnOffAutostretchInSettings();
-            } finally {
-               suppressAutostretchDetection_ = false;
-            }
-            applyRGBAutostretch();
-            return;
-         }
-         // Note: disabling rgbAutostretchEnabled_ when the user unchecks the box
-         // is handled externally via setRgbAutostretchEnabled(false), called from
-         // IntensityInspectorPanelController.handleAutostretch(). We must NOT do it
-         // here based on isAutostretchEnabled()==false, because we always keep that
-         // flag false in DisplaySettings (to prevent the display engine from
-         // interfering), so this condition would fire on every settings update and
-         // immediately reset rgbAutostretchEnabled_.
+      // For RGB images, autostretch is applied here so we can honour the selected
+      // component and white-mode ratios. Apply immediately when the user turns it on.
+      boolean rgbAutostretch = isRgbAutostretchActive();
+      if (rgbAutostretch && !lastRgbAutostretch_) {
+         lastRgbAutostretch_ = true;
+         applyRGBAutostretch();
+         return;
       }
+      lastRgbAutostretch_ = rgbAutostretch;
 
       ChannelDisplaySettings channelSettings =
             settings.getChannelSettings(channelIndex_);
@@ -1947,6 +1917,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
       histoRangeComboBoxModel_.setBits(channelSettings);
 
+      int numComponents = stats_ == null ? 1 : stats_.getNumberOfComponents();
       if (numComponents <= 1) {
          histogram_.setGamma(channelSettings
                .getComponentSettings(0)
@@ -2280,8 +2251,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             (double) illuminant[1] / maxIlluminant,
             (double) illuminant[2] / maxIlluminant
       };
-      rgbAutostretchEnabled_ = false;
-      applyCurrentWhiteRatios();
+      applyCurrentWhiteRatios(true);
    }
 
    @MustCallOnEDT
@@ -2306,8 +2276,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             (double) pixelValues[1] / maxVal,
             (double) pixelValues[2] / maxVal
       };
-      rgbAutostretchEnabled_ = false;
-      applyCurrentWhiteRatios();
+      applyCurrentWhiteRatios(true);
    }
 
    @MustCallOnEDT
@@ -2328,12 +2297,17 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             (double) means[1] / maxMean,
             (double) means[2] / maxMean
       };
-      rgbAutostretchEnabled_ = false;
-      applyCurrentWhiteRatios();
+      applyCurrentWhiteRatios(true);
    }
 
+   /**
+    * Applies the current white ratios to the component scaling ranges.
+    *
+    * @param disableAutostretch true when this results from a manual white balance
+    *                           by the user, which ends autostretch.
+    */
    @MustCallOnEDT
-   private void applyCurrentWhiteRatios() {
+   private void applyCurrentWhiteRatios(boolean disableAutostretch) {
       if (whiteMainMax_ <= 0) {
          captureWhiteRatios();
       }
@@ -2351,10 +2325,12 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             builder.component(c, channelSettings.getComponentSettings(c)
                   .copyBuilder().scalingRange(currentMin, scaledMax).build());
          }
-         newDisplaySettings = oldDisplaySettings.copyBuilder()
-               .channel(channelIndex_, builder.build())
-               .autostretch(false)
-               .build();
+         DisplaySettings.Builder dsBuilder = oldDisplaySettings.copyBuilder()
+               .channel(channelIndex_, builder.build());
+         if (disableAutostretch) {
+            dsBuilder.autostretch(false);
+         }
+         newDisplaySettings = dsBuilder.build();
       } while (!viewer_.compareAndSetDisplaySettings(oldDisplaySettings, newDisplaySettings));
       statsOrRangeChanged();
    }

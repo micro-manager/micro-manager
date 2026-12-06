@@ -77,6 +77,47 @@ public class RememberedDisplaySettings {
    }
 
    /**
+    * Stores ChannelDisplaySettings for a channel as seen with a specific camera
+    * (e.g. "Camera|16|1": camera label, bit depth, number of components).
+    * The full settings (ranges, gamma, etc.) are stored under a key specific to the
+    * camera, so that cameras with different bit depths or RGB vs. grayscale do
+    * not overwrite each other's ranges.  The color is also written to the shared
+    * (camera independent) entry, since channel colors are per channel.
+    *
+    * @param studio       Object used to get access to profile
+    * @param cameraKey    Identifies the camera (signature); null or empty means shared
+    * @param channelGroup Group to which the channel belongs
+    * @param channelName  Channel name
+    * @param cds          Settings to be stored
+    */
+   public static void storeChannel(Studio studio,
+                                   String cameraKey,
+                                   String channelGroup,
+                                   String channelName,
+                                   ChannelDisplaySettings cds) {
+      if (cameraKey == null || cameraKey.isEmpty()) {
+         storeChannel(studio, channelGroup, channelName, cds);
+         return;
+      }
+      if (cds == null || channelName == null) {
+         return;
+      }
+      channelGroup = nonNullGroup(channelGroup);
+      if (!(cds instanceof DefaultChannelDisplaySettings)) {
+         studio.logs().logError(
+               "Encountered ChannelDisplaySettings that could not be cast to "
+                     + "DefaultChannelDisplaySettings");
+         return;
+      }
+      DefaultChannelDisplaySettings dcds = (DefaultChannelDisplaySettings)
+            cds.copyBuilder().groupName(channelGroup).name(channelName).build();
+      studio.profile().getSettings(RememberedDisplaySettings.class).putPropertyMap(
+            generateChannelKey(cameraKey, channelGroup, channelName),
+            dcds.toPropertyMap());
+      storeChannelColor(studio, channelGroup, channelName, cds.getColor());
+   }
+
+   /**
     * Loads ChannelDisplaySettings from profile.  For backwards compatibility,
     * will load from RememberChannelSettings if this class' stored settings
     * are not found.  Returns defaults if nothing is found.
@@ -108,6 +149,63 @@ public class RememberedDisplaySettings {
       ChannelDisplaySettings cds = cdsBuilder.build();
       storeChannel(studio, channelGroup, channelName, cds);
       return cds;
+   }
+
+   /**
+    * Loads ChannelDisplaySettings for a channel as seen with a specific camera.
+    * Falls back to the shared (camera independent) settings when nothing was stored
+    * for this camera.  The color is always taken from the shared entry, so that
+    * channel colors are consistent across cameras.
+    *
+    * @param studio       Object used to get access to profile
+    * @param cameraKey    Identifies the camera (signature); null or empty means shared
+    * @param channelGroup Group to which the channel belongs
+    * @param channelName  Channel name
+    * @param defaultColor If nothing was found, use this color as the default color
+    *                     will be ignored when null
+    * @return Stored or Default ChannelDisplaySetting
+    */
+   public static ChannelDisplaySettings loadChannel(Studio studio,
+                                                    String cameraKey,
+                                                    String channelGroup,
+                                                    String channelName,
+                                                    Color defaultColor) {
+      ChannelDisplaySettings shared = loadChannel(studio, channelGroup, channelName,
+            defaultColor);
+      if (cameraKey == null || cameraKey.isEmpty()) {
+         return shared;
+      }
+      channelGroup = nonNullGroup(channelGroup);
+      String key = generateChannelKey(cameraKey, channelGroup, channelName);
+      MutablePropertyMapView settings =
+            studio.profile().getSettings(RememberedDisplaySettings.class);
+      if (!settings.containsPropertyMap(key)) {
+         return shared;
+      }
+      return DefaultChannelDisplaySettings.fromPropertyMap(
+                  settings.getPropertyMap(key, null), channelGroup, channelName)
+            .copyBuilder().color(shared.getColor()).build();
+   }
+
+   /**
+    * Updates only the color of the shared (camera independent) remembered settings
+    * for the given channel.  Does nothing when the color is unchanged.
+    *
+    * @param studio       Object used to get access to profile
+    * @param channelGroup Group to which the channel belongs
+    * @param channelName  Channel name
+    * @param color        New color for this channel
+    */
+   public static void storeChannelColor(Studio studio, String channelGroup,
+                                        String channelName, Color color) {
+      if (channelName == null || color == null) {
+         return;
+      }
+      ChannelDisplaySettings shared = loadChannel(studio, channelGroup, channelName, color);
+      if (!color.equals(shared.getColor())) {
+         storeChannel(studio, channelGroup, channelName,
+               shared.copyBuilder().color(color).build());
+      }
    }
 
    /**
