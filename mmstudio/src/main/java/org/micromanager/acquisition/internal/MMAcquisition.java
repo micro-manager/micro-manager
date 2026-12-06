@@ -66,6 +66,7 @@ import org.micromanager.display.DisplayWindowControlsFactory;
 import org.micromanager.display.internal.DefaultDisplayManager;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
+import org.micromanager.display.internal.displaywindow.DisplayController;
 import org.micromanager.internal.propertymap.NonPropertyMapJSONFormats;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
@@ -237,6 +238,10 @@ public final class MMAcquisition extends DataViewerListener {
                   displaySettingsBuilder.build());
          display_.setWindowPositionKey(DefaultDisplayManager.MDA_DISPLAY);
          display_.setDisplaySettingsProfileKey(PropertyKey.ACQUISITION_DISPLAY_SETTINGS.key());
+         if (display_ instanceof DisplayController) {
+            // Settings changed during an acquisition become the defaults for new ones.
+            ((DisplayController) display_).setRememberChannelSettings(true);
+         }
 
          // It is a bit funny that there are listeners and events
          // The listener provides the canClose functionality (which needs to be

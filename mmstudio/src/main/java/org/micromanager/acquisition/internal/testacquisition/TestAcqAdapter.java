@@ -72,6 +72,7 @@ import org.micromanager.display.DisplaySettings;
 import org.micromanager.display.DisplayWindow;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
+import org.micromanager.display.internal.displaywindow.DisplayController;
 import org.micromanager.events.NewPositionListEvent;
 import org.micromanager.events.internal.InternalShutdownCommencingEvent;
 import org.micromanager.internal.MMStudio;
@@ -275,6 +276,10 @@ public class TestAcqAdapter extends DataViewerListener implements
          displayWindow_.getWindow().toFront();
          displayWindow_.setDisplaySettings(displaySettingsBuilder.build());
          displayWindow_.setDisplaySettingsProfileKey(TEST_ACQUISITION_DISPLAY_SETTINGS);
+         if (displayWindow_ instanceof DisplayController) {
+            // Settings changed during an acquisition become the defaults for new ones.
+            ((DisplayController) displayWindow_).setRememberChannelSettings(true);
+         }
          displayWindow_.addListener(this, 1);
 
          sink.setDatastore(curStore_);

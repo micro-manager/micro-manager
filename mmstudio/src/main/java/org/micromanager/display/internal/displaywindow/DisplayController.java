@@ -121,6 +121,17 @@ public final class DisplayController extends DisplayWindowAPIAdapter
    // the display window's position and size.
    private String windowKey_ = "DefaultDisplayWindow";
 
+   // Number of intensity inspector panels attached to this display that manage
+   // autostretch of multi-component (RGB) images themselves (honouring selected
+   // component and white balance).  When > 0, the display engine does not apply
+   // its own per-component autostretch to multi-component images.
+   private final AtomicInteger multiComponentAutostretchManagers_ = new AtomicInteger(0);
+
+   // Whether changes to channel display settings in this display should be stored
+   // as the remembered (default) settings for that channel.  Channel colors are
+   // always remembered.
+   private volatile boolean rememberChannelSettings_ = false;
+
    private final Object selectionLock_ = new Object();
    private BoundsRectAndMask selection_ = BoundsRectAndMask.unselected();
 
@@ -1369,6 +1380,41 @@ public final class DisplayController extends DisplayWindowAPIAdapter
    @Override
    public void setDisplaySettingsProfileKey(String key) {
       profileKey_ = key;
+   }
+
+   /**
+    * Registers (or unregisters) a component that manages autostretch for
+    * multi-component (RGB) images itself.  While at least one is registered,
+    * the display engine skips its own autostretch for multi-component images.
+    *
+    * @param managed true to register, false to unregister
+    */
+   public void setMultiComponentAutostretchManagedExternally(boolean managed) {
+      if (managed) {
+         multiComponentAutostretchManagers_.incrementAndGet();
+      } else {
+         multiComponentAutostretchManagers_.updateAndGet(n -> Math.max(0, n - 1));
+      }
+   }
+
+   public boolean isMultiComponentAutostretchManagedExternally() {
+      return multiComponentAutostretchManagers_.get() > 0;
+   }
+
+   /**
+    * Sets whether changes to channel display settings (ranges, gamma, etc.) in this
+    * display are stored as the remembered settings for that channel, used as
+    * defaults for new displays.  Channel colors are always remembered.
+    * Default is false, so that viewing saved data does not alter the defaults.
+    *
+    * @param remember true to remember channel settings
+    */
+   public void setRememberChannelSettings(boolean remember) {
+      rememberChannelSettings_ = remember;
+   }
+
+   public boolean isRememberChannelSettings() {
+      return rememberChannelSettings_;
    }
 
    /**

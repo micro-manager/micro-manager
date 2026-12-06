@@ -1108,10 +1108,8 @@ public final class DisplayUIController implements Closeable, WindowListener,
          for (int i = 0; i < nChannels; ++i) {
             ChannelDisplaySettings channelSettings
                   = settings.getChannelSettings(i);
-            // Update RememberedSettings for this channel.
-            // We update color only, but unfortunately, we get called here
-            // also when other things change
-            // TODO: should all channeldisplaysetting changes be remembered?
+            // Update RememberedSettings for this channel: the color always, the
+            // other channel settings only if this display asks for it.
             // Unnamed channels (no ChNames) would otherwise all share one profile key;
             // use the same fallback name the Inspector shows.
             String channelName = channelSettings.getName();
@@ -1138,10 +1136,19 @@ public final class DisplayUIController implements Closeable, WindowListener,
                      channelSettings.getColor());
                studio_.events().post(channelColorEvent_);
             }
-            RememberedDisplaySettings.storeChannel(studio_,
-                  channelSettings.getGroupName(),
-                  channelName,
-                  channelSettings);
+            if (displayController_.isRememberChannelSettings()) {
+               RememberedDisplaySettings.storeChannel(studio_,
+                     channelSettings.getGroupName(),
+                     channelName,
+                     channelSettings);
+            } else {
+               // Viewers of saved data (and the Snap/Live window, which remembers
+               // its settings per camera itself) only share the channel color.
+               RememberedDisplaySettings.storeChannelColor(studio_,
+                     channelSettings.getGroupName(),
+                     channelName,
+                     channelSettings.getColor());
+            }
 
             ComponentDisplaySettings componentSettings =
                   channelSettings.getComponentSettings(0);
@@ -1174,14 +1181,20 @@ public final class DisplayUIController implements Closeable, WindowListener,
       } else {
          // RGB: remember the settings under the channel's RGB key, apart from
          // the grayscale settings of the same channel (see RememberedDisplaySettings).
-         ChannelDisplaySettings rgbChannelSettings = settings.getChannelSettings(0);
-         String rgbChannelName = rgbChannelSettings.getName();
-         if (rgbChannelName.isEmpty()) {
-            rgbChannelName = displayController_.getDataProvider().getSummaryMetadata()
-                  .getSafeChannelName(0);
+         // As for grayscale, only displays that ask for it do so: viewers of saved
+         // data (and the Snap/Live window, which remembers its settings per camera
+         // itself) must not alter the defaults.
+         if (displayController_.isRememberChannelSettings()) {
+            ChannelDisplaySettings rgbChannelSettings = settings.getChannelSettings(0);
+            String rgbChannelName = rgbChannelSettings.getName();
+            if (rgbChannelName.isEmpty()) {
+               rgbChannelName = displayController_.getDataProvider().getSummaryMetadata()
+                     .getSafeChannelName(0);
+            }
+            RememberedDisplaySettings.storeChannel(studio_,
+                  rgbChannelSettings.getGroupName(), rgbChannelName, rgbChannelSettings,
+                  true);
          }
-         RememberedDisplaySettings.storeChannel(studio_,
-               rgbChannelSettings.getGroupName(), rgbChannelName, rgbChannelSettings, true);
          for (int chNr = 0; chNr < nChannels; chNr++) {
             int nComponents = settings.getChannelSettings(0).getNumberOfComponents();
             for (int i = 0; i < nComponents; ++i) {
@@ -1285,6 +1298,12 @@ public final class DisplayUIController implements Closeable, WindowListener,
          }
 
          int nComponents = stats.getNumberOfComponents();
+         if (nComponents > 1
+               && displayController_.isMultiComponentAutostretchManagedExternally()) {
+            // The intensity inspector handles RGB autostretch (it honours the
+            // selected component and white balance).
+            continue;
+         }
          boolean ignoreZeros = settings.isAutoscaleIgnoringZeros();
          for (int compo = 0; compo < nComponents; compo++) {
             long min;
