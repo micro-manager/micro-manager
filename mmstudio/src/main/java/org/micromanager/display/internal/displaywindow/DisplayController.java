@@ -243,10 +243,18 @@ public final class DisplayController extends DisplayWindowAPIAdapter
    private static DisplayController create(Studio studio, Builder builder) {
       DisplaySettings initialDisplaySettings = builder.displaySettings_;
       if (initialDisplaySettings == null) {
+         boolean rgb = false;
+         try {
+            Image anyImage = builder.dataProvider_.getAnyImage();
+            rgb = anyImage != null && anyImage.getNumComponents() > 1;
+         } catch (IOException e) {
+            studio.logs().logError(e, "Failed to read an image to determine whether data are RGB");
+         }
          initialDisplaySettings = RememberedDisplaySettings.loadDefaultDisplaySettings(
                studio,
                builder.dataProvider_.getSummaryMetadata(),
-               builder.dataProvider_.getNextIndex(Coords.CHANNEL));
+               builder.dataProvider_.getNextIndex(Coords.CHANNEL),
+               rgb);
       }
       if (initialDisplaySettings == null) {
          initialDisplaySettings = DefaultDisplaySettings.builder().build();

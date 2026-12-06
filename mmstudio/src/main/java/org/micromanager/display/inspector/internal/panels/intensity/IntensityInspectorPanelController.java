@@ -28,6 +28,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.Studio;
 import org.micromanager.data.Coords;
 import org.micromanager.data.DataProviderHasNewImageEvent;
+import org.micromanager.data.Image;
 import org.micromanager.display.ChannelDisplaySettings;
 import org.micromanager.display.DataViewer;
 import org.micromanager.display.DisplaySettings;
@@ -474,15 +475,15 @@ public class IntensityInspectorPanelController
                }
                for (ImageStats channelStats : stats.getResult()) {
                   int channel = -1;
+                  Image image = null;
                   // avoid index out of bounds exception
                   if (stats.getRequest().getNumberOfImages()
                         > channelStats.getIndex()) {
-                     channel = stats.getRequest()
-                           .getImage(channelStats.getIndex())
-                           .getCoords().getChannel();
+                     image = stats.getRequest().getImage(channelStats.getIndex());
+                     channel = image.getCoords().getChannel();
                   }
                   if (channel == i) {
-                     channelControllers_.get(i).setStats(channelStats);
+                     channelControllers_.get(i).setStats(channelStats, image);
                      break;
                   }
                }

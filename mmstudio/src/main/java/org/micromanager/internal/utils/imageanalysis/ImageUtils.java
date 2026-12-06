@@ -570,6 +570,62 @@ public final class ImageUtils {
       return new LUT(8, size, rs, gs, bs);
    }
 
+   /**
+    * Applies gamma to a lookup table by resampling it at pow(x, gamma).
+    *
+    * @param rLut red entries of the table
+    * @param gLut green entries of the table
+    * @param bLut blue entries of the table
+    * @param gamma gamma to apply
+    * @return 256-entry LUT
+    */
+   public static LUT makeGammaLUT(byte[] rLut, byte[] gLut, byte[] bLut, double gamma) {
+      int len = rLut.length;
+      if (gamma == 1.0) { // Intentionally exact equivalence
+         return new LUT(8, len, rLut, gLut, bLut);
+      }
+      int retlen = 256;
+      byte[] r = new byte[retlen];
+      byte[] g = new byte[retlen];
+      byte[] b = new byte[retlen];
+      for (int i = 0; i < retlen; ++i) {
+         // Linear interpolation on unsigned component values. At an integral
+         // index (fraction == 0), weight p is 1 and q is 0, so the sample is
+         // reproduced exactly instead of being zeroed out.
+         double j = Math.pow((double) i / (retlen - 1), gamma) * (len - 1);
+         int m = (int) Math.floor(j);
+         int n = Math.min(m + 1, len - 1);
+         double fraction = j - m;
+         double p = 1.0 - fraction;
+         double q = fraction;
+         r[i] = (byte) Math.round(p * (rLut[m] & 0xff) + q * (rLut[n] & 0xff));
+         g[i] = (byte) Math.round(p * (gLut[m] & 0xff) + q * (gLut[n] & 0xff));
+         b[i] = (byte) Math.round(p * (bLut[m] & 0xff) + q * (bLut[n] & 0xff));
+      }
+      return new LUT(8, len, r, g, b);
+   }
+
+   /**
+    * Returns a copy of the LUT with index 0 blue and index 255 red, marking
+    * pixels at or beyond the display limits.
+    *
+    * @param lut 256-entry LUT to copy
+    * @return LUT with the limits highlighted
+    */
+   public static LUT applyHiLoHighlight(LUT lut) {
+      byte[] r = new byte[256];
+      byte[] g = new byte[256];
+      byte[] b = new byte[256];
+      lut.getReds(r);
+      lut.getGreens(g);
+      lut.getBlues(b);
+      b[0] = (byte) 0xff;
+      r[0] = g[0] = (byte) 0x00;
+      r[255] = (byte) 0xff;
+      g[255] = b[255] = (byte) 0x00;
+      return new LUT(r, g, b);
+   }
+
    public static int unsignedValue(byte b) {
       // Sign-extend, then mask
       return ((int) b) & 0x000000ff;

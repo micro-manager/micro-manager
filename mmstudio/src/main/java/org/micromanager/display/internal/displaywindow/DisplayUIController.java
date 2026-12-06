@@ -90,6 +90,7 @@ import org.micromanager.display.DisplaySettings;
 import org.micromanager.display.DisplayWindowControlsFactory;
 import org.micromanager.display.internal.DefaultComponentDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
+import org.micromanager.display.internal.RgbScaling;
 import org.micromanager.display.internal.animate.AnimationController;
 import org.micromanager.display.internal.displaywindow.imagej.ImageJBridge;
 import org.micromanager.display.internal.displaywindow.imagej.MMImageCanvas;
@@ -1178,6 +1179,16 @@ public final class DisplayUIController implements Closeable, WindowListener,
             applyAutostretch(displayedImages_, settings);
          }
       } else {
+         // RGB: remember the settings under the channel's RGB key, apart from
+         // the grayscale settings of the same channel (see RememberedDisplaySettings).
+         ChannelDisplaySettings rgbChannelSettings = settings.getChannelSettings(0);
+         String rgbChannelName = rgbChannelSettings.getName();
+         if (rgbChannelName.isEmpty()) {
+            rgbChannelName = displayController_.getDataProvider().getSummaryMetadata()
+                  .getSafeChannelName(0);
+         }
+         RememberedDisplaySettings.storeChannel(studio_,
+               rgbChannelSettings.getGroupName(), rgbChannelName, rgbChannelSettings, true);
          for (int chNr = 0; chNr < nChannels; chNr++) {
             int nComponents = settings.getChannelSettings(0).getNumberOfComponents();
             for (int i = 0; i < nComponents; ++i) {
@@ -1188,12 +1199,10 @@ public final class DisplayUIController implements Closeable, WindowListener,
                if (cStats != null && cStats.isFloat()) {
                   applyFloatIntensityScaling(i, componentSettings, cStats, defer);
                } else {
-                  int max = Math.min(Integer.MAX_VALUE,
-                        (int) componentSettings.getScalingMaximum());
-                  int min = Math.max(1, (Math.min(max - 1,
-                        (int) componentSettings.getScalingMinimum())));
-                  max = Math.max(min + 1, max);
-                  ijBridge_.mm2ijSetIntensityScaling(i, min, max, defer);
+                  int[] limits = RgbScaling.effectiveLimits(
+                        componentSettings.getScalingMinimum(),
+                        componentSettings.getScalingMaximum());
+                  ijBridge_.mm2ijSetIntensityScaling(i, limits[0], limits[1], defer);
                }
             }
          }
@@ -1358,7 +1367,13 @@ public final class DisplayUIController implements Closeable, WindowListener,
             } else {
                dcds.hackScalingMinimum(min);
                dcds.hackScalingMaximum(max);
-               ijBridge_.mm2ijSetIntensityScaling(ijIndex, (int) min, (int) max, defer);
+               if (nComponents > 1) {
+                  // RGB: same limits as applyDisplaySettings() and the histogram bar
+                  int[] limits = RgbScaling.effectiveLimits(min, max);
+                  ijBridge_.mm2ijSetIntensityScaling(ijIndex, limits[0], limits[1], defer);
+               } else {
+                  ijBridge_.mm2ijSetIntensityScaling(ijIndex, (int) min, (int) max, defer);
+               }
             }
          }
       }
