@@ -876,6 +876,13 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          histogram_.setSampleMax(sampleMaxOf(image));
       }
       stats_ = stats;
+      if (stats_ != null) {
+         // Enter RGB mode (which selects White and captures the white ratios from
+         // the restored component maxima) before autostretching. Otherwise a new
+         // controller still has Red selected, autostretch rescales Red alone, and
+         // the ratios captured afterwards in statsOrRangeChanged() are corrupted.
+         setRGBMode(stats_.getNumberOfComponents() > 1);
+      }
       if (isRgbAutostretchActive()) {
          applyRGBAutostretch();
       }
@@ -888,9 +895,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
     * 65535 for 16-bit gray, and no cap otherwise (float).
     */
    private static long sampleMaxOf(Image image) {
-      int bytesPerSample = image.getBytesPerPixel()
-            / Math.max(1, image.getNumComponents());
-      switch (bytesPerSample) {
+      // Bytes per component excludes pixel padding (RGB32: 3 components in 4 bytes).
+      switch (image.getBytesPerComponent()) {
          case 1:
             return 255;
          case 2:

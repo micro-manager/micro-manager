@@ -1181,14 +1181,20 @@ public final class DisplayUIController implements Closeable, WindowListener,
       } else {
          // RGB: remember the settings under the channel's RGB key, apart from
          // the grayscale settings of the same channel (see RememberedDisplaySettings).
-         ChannelDisplaySettings rgbChannelSettings = settings.getChannelSettings(0);
-         String rgbChannelName = rgbChannelSettings.getName();
-         if (rgbChannelName.isEmpty()) {
-            rgbChannelName = displayController_.getDataProvider().getSummaryMetadata()
-                  .getSafeChannelName(0);
+         // As for grayscale, only displays that ask for it do so: viewers of saved
+         // data (and the Snap/Live window, which remembers its settings per camera
+         // itself) must not alter the defaults.
+         if (displayController_.isRememberChannelSettings()) {
+            ChannelDisplaySettings rgbChannelSettings = settings.getChannelSettings(0);
+            String rgbChannelName = rgbChannelSettings.getName();
+            if (rgbChannelName.isEmpty()) {
+               rgbChannelName = displayController_.getDataProvider().getSummaryMetadata()
+                     .getSafeChannelName(0);
+            }
+            RememberedDisplaySettings.storeChannel(studio_,
+                  rgbChannelSettings.getGroupName(), rgbChannelName, rgbChannelSettings,
+                  true);
          }
-         RememberedDisplaySettings.storeChannel(studio_,
-               rgbChannelSettings.getGroupName(), rgbChannelName, rgbChannelSettings, true);
          for (int chNr = 0; chNr < nChannels; chNr++) {
             int nComponents = settings.getChannelSettings(0).getNumberOfComponents();
             for (int i = 0; i < nComponents; ++i) {

@@ -24,12 +24,14 @@ import java.awt.event.ActionEvent;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -112,6 +114,13 @@ public final class SnapLiveManager extends DataViewerListener
    // remembered per camera signature, so that each camera comes back the way the
    // user left it.  Written on the EDT.
    private volatile String cameraSignature_ = "";
+   // Camera signature of each Snap/Live viewer, fixed when the viewer is created.
+   // Settings events are handled on a background thread and can still arrive from
+   // a viewer that has been replaced after a camera switch; they must be saved under
+   // that viewer's signature, not under the current cameraSignature_. Weak keys, so
+   // that closed viewers are forgotten.
+   private final Map<DataViewer, String> viewerSignatures_ =
+         Collections.synchronizedMap(new WeakHashMap<>());
    // Whether the most recent image to display is RGB; selects the remembered
    // channel settings for RGB rather than grayscale images. EDT only.
    private boolean lastImageRgb_ = false;
@@ -546,6 +555,7 @@ public final class SnapLiveManager extends DataViewerListener
                .build(mmStudio_);
       display_.setDisplaySettingsProfileKey(profileKey);
       display_.setWindowPositionKey(DefaultDisplayManager.PREVIEW_DISPLAY);
+      viewerSignatures_.put(display_, cameraSignature_);
 
       mmStudio_.displays().addViewer(display_);
 
@@ -600,7 +610,9 @@ public final class SnapLiveManager extends DataViewerListener
       }
       Integer bitDepth = image.getMetadata().getBitDepth();
       if (bitDepth == null || bitDepth <= 0) {
-         bitDepth = image.getBytesPerPixel() * 8 / Math.max(1, image.getNumComponents());
+         // Bytes per component, not bytes per pixel divided by the number of
+         // components: RGB32 pixels hold 3 one-byte components in 4 bytes.
+         bitDepth = image.getBytesPerComponent() * 8;
       }
       return camera + "|" + bitDepth + "|" + image.getNumComponents();
    }
@@ -614,14 +626,25 @@ public final class SnapLiveManager extends DataViewerListener
     */
    @Subscribe
    public void onDisplaySettingsChanged(DisplaySettingsChangedEvent event) {
-      if (event.getDataViewer() != display_ || store_ == null) {
-         return;
+      DataViewer viewer = event.getDataViewer();
+      // Also accepts pending events from a viewer that was just replaced: they are
+      // saved under the signature that viewer was created with.
+      String signature = viewerSignatures_.get(viewer);
+      if (signature == null) {
+         return; // not a Snap/Live viewer
       }
       DisplaySettings newSettings = event.getDisplaySettings();
       DisplaySettings oldSettings = event.getPreviousDisplaySettings();
+      // While autostretching, the display engine updates the ranges of the channel
+      // settings in place, so when autostretch is turned off the old and new channel
+      // settings can compare equal although their (now frozen) ranges were never
+      // saved. Save every channel on that transition.
+      boolean autostretchTurnedOff = oldSettings != null
+            && oldSettings.isAutostretchEnabled() && !newSettings.isAutostretchEnabled();
       for (int ch = 0; ch < newSettings.getNumberOfChannels(); ch++) {
          ChannelDisplaySettings cds = newSettings.getChannelSettings(ch);
-         if (oldSettings != null && ch < oldSettings.getNumberOfChannels()
+         if (!autostretchTurnedOff && oldSettings != null
+               && ch < oldSettings.getNumberOfChannels()
                && cds.equals(oldSettings.getChannelSettings(ch))) {
             continue;
          }
@@ -629,9 +652,9 @@ public final class SnapLiveManager extends DataViewerListener
          // settings are updated before the summary metadata.
          String name = cds.getName();
          if (name == null || name.isEmpty()) {
-            name = store_.getSummaryMetadata().getSafeChannelName(ch);
+            name = viewer.getDataProvider().getSummaryMetadata().getSafeChannelName(ch);
          }
-         RememberedDisplaySettings.storeChannel(mmStudio_, cameraSignature_,
+         RememberedDisplaySettings.storeChannel(mmStudio_, signature,
                cds.getGroupName(), name, cds);
       }
    }
@@ -798,7 +821,10 @@ public final class SnapLiveManager extends DataViewerListener
             // Format changing, channel changing, and/or we have no display;
             // we need to recreate everything.
             shouldReset = true;
-         } else if (displayInfo_ != null) {
+         } else if (displayInfo_ != null && !shouldReset) {
+            // Skipped when resetting (e.g. after a camera switch): sequence numbers
+            // are not identities across cameras, so an equal number does not mean
+            // that this image was already displayed.
             Long prevSeqNr = displayInfo_.getImageNr(newImageChannel);
             Long newSeqNr = newImage.getMetadata().getImageNumber();
             // NS, 05-20-2019: This code rejected images when their seqNr is lower than the 
