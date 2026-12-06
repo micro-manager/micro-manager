@@ -686,6 +686,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             long binMin = Math.max(0, Math.min(binMax - 1,
                   mapper.pixelValueToBinIndex(fMin)));
             histogram_.setComponentScaling(component, binMin, binMax);
+            // Same pixel values as DisplayUIController.applyAutostretch() applies
+            histogram_.setComponentFloatDisplayScaling(component, fMin, fMax);
             return;
          }
          if (settings.isAutoscaleIgnoringZeros()) {
@@ -707,7 +709,13 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             int binCount = mapper.getBinCount();
             long clampedMin;
             long clampedMax;
+            // Display limits in pixel values as DisplayUIController
+            // .applyFloatIntensityScaling() applies them to the image.
+            double fMin;
+            double fMax;
             if (componentSettings.hasFloatScaling()) {
+               fMin = componentSettings.getFloatScalingMinimum();
+               fMax = componentSettings.getFloatScalingMaximum();
                // Stored as pixel values; convert to bin positions for drawing only.
                clampedMax = mapper.pixelValueToBinIndex(
                      componentSettings.getFloatScalingMaximum());
@@ -721,8 +729,20 @@ public final class ChannelIntensityController implements HistogramView.Listener 
                clampedMax = (storedMax == Long.MAX_VALUE) ? binCount
                                  : Math.min(binCount, storedMax);
                clampedMin = Math.max(0, Math.min(clampedMax - 1, storedMin));
+               // Legacy bin-index settings are applied against the image's own bins
+               int imageBinCount = componentStats.getHistogramBinCount();
+               double imageBinWidth = componentStats.getBinWidthDouble();
+               double imageRangeMin = componentStats.getHistogramRangeMinDouble();
+               long imageMax = (storedMax == Long.MAX_VALUE) ? imageBinCount
+                     : Math.min(imageBinCount, storedMax);
+               long imageMin = Math.max(0, Math.min(imageMax - 1, storedMin));
+               fMin = imageRangeMin + imageMin * imageBinWidth;
+               fMax = imageRangeMin + imageMax * imageBinWidth;
+               double minSpan = imageBinWidth > 0.0 ? imageBinWidth : Math.ulp(fMin);
+               fMax = Math.max(fMin + minSpan, fMax);
             }
             histogram_.setComponentScaling(component, clampedMin, clampedMax);
+            histogram_.setComponentFloatDisplayScaling(component, fMin, fMax);
             return;
          }
          max = Math.min(componentStats.getHistogramRangeMax(),
