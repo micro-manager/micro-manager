@@ -750,8 +750,17 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          long rangeMin = componentStats.getHistogramRangeMin();
          min = Math.max(rangeMin, Math.min(max - 1,
                componentSettings.getScalingMinimum()));
+         histogram_.setComponentScaling(component, min, max);
+         // The handles above are clamped to the axis; the color bar needs the
+         // stored values to compute what is applied to the image.
+         histogram_.setComponentRawScaling(component,
+               componentSettings.getScalingMinimum(),
+               componentSettings.getScalingMaximum());
+         return;
       }
       histogram_.setComponentScaling(component, min, max);
+      // Autostretch: the same values DisplayUIController.applyAutostretch() applies
+      histogram_.setComponentRawScaling(component, min, max);
    }
 
    // Updates the white handle (HistogramView slot COMPONENT_WHITE) to show

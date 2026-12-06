@@ -106,6 +106,9 @@ public final class SnapLiveManager extends DataViewerListener
    private final Object liveModeLock_ = new Object();
    private int numCameraChannels_ = -1;
    private boolean shouldForceReset_ = true;
+   // Whether the most recent image to display is RGB; selects the remembered
+   // channel settings for RGB rather than grayscale images. EDT only.
+   private boolean lastImageRgb_ = false;
    private boolean amStartingSequenceAcquisition_ = false;
 
    private final List<DefaultImage> lastImageForEachChannel_ = new ArrayList<>();
@@ -521,7 +524,7 @@ public final class SnapLiveManager extends DataViewerListener
                RememberedDisplaySettings.loadChannel(mmStudio_,
                      store_.getSummaryMetadata().getChannelGroup(),
                      store_.getSummaryMetadata().getSafeChannelName(ch),
-                     Color.white));
+                     Color.white, lastImageRgb_));
       }
       final DisplayWindowControlsFactory controlsFactory =
                (DisplayWindow display) -> createControls();
@@ -672,15 +675,21 @@ public final class SnapLiveManager extends DataViewerListener
             } else if (!name.equals(channelNames.get(camCh))) {
                // Channel name changed.
                if (display_ != null && !display_.isClosed()) {
+                  // The display still shows the previous image, so its RGB-ness
+                  // determines where its settings belong.
+                  boolean displayRgb = displayInfo_ != null
+                        && displayInfo_.getNumComponents() > 1;
                   RememberedDisplaySettings.storeChannel(mmStudio_,
                         store_.getSummaryMetadata().getChannelGroup(),
                         store_.getSummaryMetadata().getChannelNameList().get(camCh),
-                        display_.getDisplaySettings().getChannelSettings(camCh));
+                        display_.getDisplaySettings().getChannelSettings(camCh),
+                        displayRgb);
                   ChannelDisplaySettings newCD = RememberedDisplaySettings.loadChannel(
                         mmStudio_,
                         core_.getChannelGroup(),
                         name,
-                        null);
+                        null,
+                        displayRgb);
                   display_.setDisplaySettings(display_.getDisplaySettings()
                         .copyBuilderWithChannelSettings(camCh, newCD).build());
                }
@@ -695,6 +704,7 @@ public final class SnapLiveManager extends DataViewerListener
       try {
          DefaultImage newImage = new DefaultImage(image, image.getCoords(),
                mmStudio_.acquisitions().generateMetadata(image, true));
+         lastImageRgb_ = newImage.getNumComponents() > 1;
 
          int newImageChannel = newImage.getCoords().getChannel();
 

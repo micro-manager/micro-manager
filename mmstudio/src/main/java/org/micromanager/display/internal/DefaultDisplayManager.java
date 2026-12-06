@@ -384,10 +384,12 @@ public final class DefaultDisplayManager extends DataViewerListener implements D
          DisplaySettings displaySettings = DefaultDisplaySettings
                .getSavedDisplaySettings(displaySettingsFile);
          if (displaySettings == null) {
+            Image anyImage = store.getAnyImage();
             displaySettings = RememberedDisplaySettings.loadDefaultDisplaySettings(
                   studio_,
                   store.getSummaryMetadata(),
-                  store.getNextIndex(Coords.CHANNEL));
+                  store.getNextIndex(Coords.CHANNEL),
+                  anyImage != null && anyImage.getNumComponents() > 1);
          } else {
             displaySettings = RememberedDisplaySettings.fixMissingInfo(displaySettings,
                   store.getSummaryMetadata());

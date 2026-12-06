@@ -44,6 +44,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import org.apache.commons.lang3.event.EventListenerSupport;
+import org.micromanager.display.internal.RgbScaling;
 
 
 /**
@@ -105,6 +106,12 @@ public final class HistogramView extends JPanel {
       // then falls back to the handle positions.
       double floatDisplayMin_ = Double.NaN;
       double floatDisplayMax_ = Double.NaN;
+      // Integer images: the stored scaling limits before the histogram clamps them
+      // to its axis. The RGB color bar derives the limits applied to the image from
+      // these. Unset (hasRawScaling_ false) = fall back to the handle positions.
+      boolean hasRawScaling_ = false;
+      long rawScalingMin_ = 0;
+      long rawScalingMax_ = 0;
       // Optional label override for the range-max tick (e.g. "1.000" for bin-index 256).
       String rangeMaxLabel_ = null;
       // Optional label override for the range-min tick, drawn at the left of the axis.
@@ -288,6 +295,7 @@ public final class HistogramView extends JPanel {
       state.floatMapper_ = null;
       state.floatDisplayMin_ = Double.NaN;
       state.floatDisplayMax_ = Double.NaN;
+      state.hasRawScaling_ = false;
       state.rangeMaxLabel_ = null;
       state.rangeMinLabel_ = null;
       state.cachedInterpolatedLogScaledGraph_ = null;
@@ -328,6 +336,7 @@ public final class HistogramView extends JPanel {
       // callers that know them set them again after this call.
       state.floatDisplayMin_ = Double.NaN;
       state.floatDisplayMax_ = Double.NaN;
+      state.hasRawScaling_ = false;
       if (component == selectedComponent_) { // Invalidate layout
          nullRectsAndMappingPath();
       }
@@ -350,6 +359,27 @@ public final class HistogramView extends JPanel {
       ComponentState state = componentStates_.get(component);
       state.floatDisplayMin_ = min;
       state.floatDisplayMax_ = max;
+      repaint();
+   }
+
+   /**
+    * Sets the scaling limits of an integer component as stored in the display
+    * settings, before they are clamped to the histogram axis. The RGB color bar
+    * derives the limits applied to the image from these, so that it matches the
+    * image even when the stored limits lie outside the axis. Must be called after
+    * setComponentScaling(), which clears them.
+    *
+    * @param component component index
+    * @param min stored scaling minimum
+    * @param max stored scaling maximum
+    */
+   public void setComponentRawScaling(int component, long min, long max) {
+      Preconditions.checkArgument(component >= 0);
+      addComponentIfNecessary(component);
+      ComponentState state = componentStates_.get(component);
+      state.hasRawScaling_ = true;
+      state.rawScalingMin_ = min;
+      state.rawScalingMax_ = max;
       repaint();
    }
 
@@ -865,20 +895,16 @@ public final class HistogramView extends JPanel {
 
    /**
     * Output fraction (0-1) the RGB display applies to the given input value.
-    * Uses the effective limits that reach the ColorProcessor rather than the
-    * histogram handle limits: DisplayUIController.applyDisplaySettings()
-    * clamps the minimum to at least 1 (and below the maximum), and
-    * RGBColorModeStrategy.getRGBLUTs() caps the maximum at 255. The
-    * arithmetic mirrors getRGBLUTs() so the bar matches the image.
+    * Uses the limits applied to the image (RgbScaling.effectiveLimits() of the
+    * stored settings), not the histogram handle limits, which are clamped to the
+    * histogram axis. The arithmetic mirrors RGBColorModeStrategy.getRGBLUTs().
     */
    private static float rgbDisplayFraction(double value, ComponentState state) {
-      // As in DisplayUIController.applyDisplaySettings()
-      int max = (int) Math.min(Integer.MAX_VALUE, state.scalingMax_);
-      int min = (int) Math.max(1, Math.min(max - 1L, state.scalingMin_));
-      max = Math.max(min + 1, max);
-      // As in RGBColorModeStrategy.getRGBLUTs()
-      float fMin = min;
-      float fMax = Math.min(255, max);
+      int[] limits = state.hasRawScaling_
+            ? RgbScaling.effectiveLimits(state.rawScalingMin_, state.rawScalingMax_)
+            : RgbScaling.effectiveLimits(state.scalingMin_, state.scalingMax_);
+      float fMin = limits[0];
+      float fMax = Math.min(RgbScaling.COMPONENT_MAX, limits[1]);
       return (float) Math.max(Math.min(1.0, (value - fMin) / (fMax - fMin)), 0.0);
    }
 
