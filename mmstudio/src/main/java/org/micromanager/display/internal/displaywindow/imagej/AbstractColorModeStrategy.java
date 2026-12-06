@@ -18,6 +18,7 @@ import ij.process.ShortProcessor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 
 /**
  * Common base implementation for non-LUT (continuous) color modes.
@@ -108,19 +109,7 @@ abstract class AbstractColorModeStrategy implements ColorModeStrategy {
       if (cachedLUTs_.get(index) == null) {
          LUT lut = getLUT(index, getGamma(index));
          if (highlightHiLo_) {
-            byte[] r = new byte[256];
-            byte[] g = new byte[256];
-            byte[] b = new byte[256];
-            lut.getReds(r);
-            lut.getGreens(g);
-            lut.getBlues(b);
-            // Set 0 to blue
-            b[0] = (byte) 0xff;
-            r[0] = g[0] = (byte) 0x00;
-            // Set 255 to red
-            r[255] = (byte) 0xff;
-            g[255] = b[255] = (byte) 0x00;
-            lut = new LUT(r, g, b);
+            lut = ImageUtils.applyHiLoHighlight(lut);
          }
          cachedLUTs_.set(index, lut);
       }

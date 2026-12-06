@@ -52,7 +52,8 @@ public final class StorageRAM implements RewritableStorage {
    private HashMap<Coords, Image> coordsToImage_;
    private Map<Coords, List<Coords>> coordsIndexedMissingC_;
    private Coords maxIndex_;
-   private SummaryMetadata summaryMetadata_;
+   // Written by onNewSummary(), possibly on another thread than the readers
+   private volatile SummaryMetadata summaryMetadata_;
    private final Set<String> axesInUse_;
 
    /**
@@ -250,8 +251,15 @@ public final class StorageRAM implements RewritableStorage {
     * @param event this gives use the summary metadata
     */
    @Subscribe
-   public void onNewSummary(DataProviderHasNewSummaryMetadataEvent event) {
+   public synchronized void onNewSummary(DataProviderHasNewSummaryMetadataEvent event) {
+      // Synchronized with putImage(): replacing the index while putImage() updates it
+      // would lose the entry it just added (and throw a NullPointerException there).
       summaryMetadata_ = event.getSummaryMetadata();
+      if (coordsIndexedMissingC_ != null && !coordsIndexedMissingC_.isEmpty()) {
+         // A rewritable store can receive new summary metadata after images were
+         // added (e.g. when the axis order changes). Keep the index of those images.
+         return;
+      }
 
       // setSummaryMetadata must be called before adding images to the store, so use this moment
       // to smartly initialize several HashMaps
@@ -279,7 +287,7 @@ public final class StorageRAM implements RewritableStorage {
    }
 
    @Override
-   public void close() {
+   public synchronized void close() {
       coordsToImage_ = null;
       coordsIndexedMissingC_ = null;
    }

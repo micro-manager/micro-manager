@@ -213,6 +213,9 @@ public final class MMAcquisition extends DataViewerListener {
             } else {
                displaySettingsBuilder.colorModeComposite();
             }
+            // No images exist yet; the camera tells whether they will be RGB. RGB
+            // images use their own remembered settings (see RememberedDisplaySettings).
+            final boolean rgb = studio_.core().getNumberOfComponents() > 1;
             for (int channelIndex = 0; channelIndex < nrChannels; channelIndex++) {
                displaySettingsBuilder.channel(channelIndex,
                         RememberedDisplaySettings.loadChannel(studio_,
@@ -220,7 +223,8 @@ public final class MMAcquisition extends DataViewerListener {
                                  store_.getSummaryMetadata().getChannelNameList().get(channelIndex),
                                  channelIndex < acquisitionSettings.channels().size()
                                           ? acquisitionSettings.channels().get(channelIndex).color()
-                                          : null));
+                                          : null,
+                                 rgb));
             }
          } else {
             int tmpNrChannels = summaryMetadata.getChannelNameList().size();

@@ -22,6 +22,7 @@ import net.miginfocom.layout.CC;
 import net.miginfocom.layout.LC;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.data.Coords;
+import org.micromanager.data.Image;
 import org.micromanager.display.ChannelDisplaySettings;
 import org.micromanager.display.ComponentDisplaySettings;
 import org.micromanager.display.DataViewer;
@@ -686,6 +687,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             long binMin = Math.max(0, Math.min(binMax - 1,
                   mapper.pixelValueToBinIndex(fMin)));
             histogram_.setComponentScaling(component, binMin, binMax);
+            // Same pixel values as DisplayUIController.applyAutostretch() applies
+            histogram_.setComponentFloatDisplayScaling(component, fMin, fMax);
             return;
          }
          if (settings.isAutoscaleIgnoringZeros()) {
@@ -707,7 +710,13 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             int binCount = mapper.getBinCount();
             long clampedMin;
             long clampedMax;
+            // Display limits in pixel values as DisplayUIController
+            // .applyFloatIntensityScaling() applies them to the image.
+            double fMin;
+            double fMax;
             if (componentSettings.hasFloatScaling()) {
+               fMin = componentSettings.getFloatScalingMinimum();
+               fMax = componentSettings.getFloatScalingMaximum();
                // Stored as pixel values; convert to bin positions for drawing only.
                clampedMax = mapper.pixelValueToBinIndex(
                      componentSettings.getFloatScalingMaximum());
@@ -721,8 +730,20 @@ public final class ChannelIntensityController implements HistogramView.Listener 
                clampedMax = (storedMax == Long.MAX_VALUE) ? binCount
                                  : Math.min(binCount, storedMax);
                clampedMin = Math.max(0, Math.min(clampedMax - 1, storedMin));
+               // Legacy bin-index settings are applied against the image's own bins
+               int imageBinCount = componentStats.getHistogramBinCount();
+               double imageBinWidth = componentStats.getBinWidthDouble();
+               double imageRangeMin = componentStats.getHistogramRangeMinDouble();
+               long imageMax = (storedMax == Long.MAX_VALUE) ? imageBinCount
+                     : Math.min(imageBinCount, storedMax);
+               long imageMin = Math.max(0, Math.min(imageMax - 1, storedMin));
+               fMin = imageRangeMin + imageMin * imageBinWidth;
+               fMax = imageRangeMin + imageMax * imageBinWidth;
+               double minSpan = imageBinWidth > 0.0 ? imageBinWidth : Math.ulp(fMin);
+               fMax = Math.max(fMin + minSpan, fMax);
             }
             histogram_.setComponentScaling(component, clampedMin, clampedMax);
+            histogram_.setComponentFloatDisplayScaling(component, fMin, fMax);
             return;
          }
          max = Math.min(componentStats.getHistogramRangeMax(),
@@ -730,8 +751,17 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          long rangeMin = componentStats.getHistogramRangeMin();
          min = Math.max(rangeMin, Math.min(max - 1,
                componentSettings.getScalingMinimum()));
+         histogram_.setComponentScaling(component, min, max);
+         // The handles above are clamped to the axis; the color bar needs the
+         // stored values to compute what is applied to the image.
+         histogram_.setComponentRawScaling(component,
+               componentSettings.getScalingMinimum(),
+               componentSettings.getScalingMaximum());
+         return;
       }
       histogram_.setComponentScaling(component, min, max);
+      // Autostretch: the same values DisplayUIController.applyAutostretch() applies
+      histogram_.setComponentRawScaling(component, min, max);
    }
 
    // Updates the white handle (HistogramView slot COMPONENT_WHITE) to show
@@ -828,11 +858,45 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
    @MustCallOnEDT
    void setStats(ImageStats stats) {
+      setStats(stats, null);
+   }
+
+   /**
+    * Sets new statistics, together with the image they were computed from.
+    *
+    * @param stats statistics, or null
+    * @param image the image the statistics were computed from, or null if unknown.
+    *              Used to find the sample maximum of its pixel format, which the
+    *              display caps the display maximum to.
+    */
+   @MustCallOnEDT
+   void setStats(ImageStats stats, Image image) {
+      if (image != null) {
+         histogram_.setSampleMax(sampleMaxOf(image));
+      }
       stats_ = stats;
       if (rgbAutostretchEnabled_) {
          applyRGBAutostretch();
       }
       statsOrRangeChanged();
+   }
+
+   /**
+    * Highest sample value of the image's pixel format, matching
+    * AbstractColorModeStrategy.getSampleMax(): 255 for 8-bit gray and RGB,
+    * 65535 for 16-bit gray, and no cap otherwise (float).
+    */
+   private static long sampleMaxOf(Image image) {
+      int bytesPerSample = image.getBytesPerPixel()
+            / Math.max(1, image.getNumComponents());
+      switch (bytesPerSample) {
+         case 1:
+            return 255;
+         case 2:
+            return 65535;
+         default:
+            return Integer.MAX_VALUE;
+      }
    }
 
    @MustCallOnEDT
@@ -891,6 +955,15 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       if (!isRGB) {
          whiteBalanceButton_.setVisible(false);
       }
+
+      // Switch the color bar mode here rather than relying on a later display
+      // settings event: if the settings do not change (e.g. saved RGB limits with
+      // autostretch off), no event arrives and the bar would stay in its old mode.
+      // In the grayscale case the LUT is set by newDisplaySettings() below.
+      if (isRGB) {
+         histogram_.setColorBarLut(null);
+      }
+      histogram_.setColorBarRgb(isRGB);
 
       if (isRGB && !wasRGB) {
          // Auto-select White when entering RGB mode for the first time.
@@ -1948,9 +2021,14 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       histoRangeComboBoxModel_.setBits(channelSettings);
 
       if (numComponents <= 1) {
-         histogram_.setGamma(channelSettings
-               .getComponentSettings(0)
-               .getScalingGamma());
+         double gamma = channelSettings.getComponentSettings(0).getScalingGamma();
+         histogram_.setGamma(gamma);
+         histogram_.setColorBarRgb(false);
+         histogram_.setColorBarLut(ColorBarLuts.forColorMode(
+               settings.getColorMode(), channelSettings.getColor(), gamma));
+      } else {
+         histogram_.setColorBarLut(null);
+         histogram_.setColorBarRgb(true);
       }
 
       boolean whiteMode = getSelectedComponent() == COMPONENT_WHITE;
