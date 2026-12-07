@@ -3,8 +3,10 @@ package org.micromanager.explorer;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Point;
+import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -3995,14 +3997,16 @@ public class ExplorerManager {
          return;
       }
 
-      if (computePxPerUm() <= 0) {
+      AffineTransform stageToPx = computePxPerUm() > 0
+            ? stageToPixelTransform(vesselAnchorStageX_, vesselAnchorStageY_) : null;
+      if (stageToPx == null) {
          vesselOutlinePending_ = true;
          return;
       }
       vesselOutlinePending_ = false;
 
-      // MM convention: a sample's top-left has the lowest stage X and Y. Build the rectangle
-      // in stage space, since the camera->stage affine may flip or rotate the display.
+      // MM convention: a sample's top-left has the lowest stage X and Y. Shapes are built in
+      // stage space and mapped through the affine, which may flip or rotate the display.
       double wUm = vesselType_.getWidthUm();
       double hUm = vesselType_.getHeightUm();
       double minStageX;
@@ -4037,58 +4041,49 @@ public class ExplorerManager {
                break;
          }
       }
-      Rectangle2D.Double outlinePx = stageRectToPixel(minStageX, minStageY, wUm, hUm);
-      if (outlinePx == null) {
-         vesselOutlinePending_ = true;
-         return;
-      }
-      List<Rectangle2D.Double> wellsPx = new ArrayList<>();
+      Shape outlinePx = stageToPx.createTransformedShape(
+            new Rectangle2D.Double(minStageX, minStageY, wUm, hUm));
+      List<Shape> wellsPx = new ArrayList<>();
       if (vesselType_.isMultiWell()) {
-         // Wells are placed in stage space so well A1 lands at the lowest stage X/Y.
          double wellW = vesselType_.getWellWidthUm();
          double wellH = vesselType_.getWellHeightUm();
          for (int r = 0; r < vesselType_.getWellRows(); r++) {
             for (int c = 0; c < vesselType_.getWellCols(); c++) {
-               double cx = minStageX + vesselType_.getFirstWellXUm()
-                     + c * vesselType_.getWellSpacingXUm();
-               double cy = minStageY + vesselType_.getFirstWellYUm()
-                     + r * vesselType_.getWellSpacingYUm();
-               Rectangle2D.Double wellPx = stageRectToPixel(
-                     cx - wellW / 2.0, cy - wellH / 2.0, wellW, wellH);
-               if (wellPx == null) {
-                  vesselOutlinePending_ = true;
-                  return;
-               }
-               wellsPx.add(wellPx);
+               double wx = minStageX + vesselType_.getFirstWellXUm()
+                     + c * vesselType_.getWellSpacingXUm() - wellW / 2.0;
+               double wy = minStageY + vesselType_.getFirstWellYUm()
+                     + r * vesselType_.getWellSpacingYUm() - wellH / 2.0;
+               Shape wellUm = vesselType_.isWellsCircular()
+                     ? new Ellipse2D.Double(wx, wy, wellW, wellH)
+                     : new Rectangle2D.Double(wx, wy, wellW, wellH);
+               wellsPx.add(stageToPx.createTransformedShape(wellUm));
             }
          }
       }
       dataSource_.setVesselOutline(vesselType_, outlinePx, wellsPx);
       redrawOverlay();
-      zoomToVessel(outlinePx.x, outlinePx.y, outlinePx.width, outlinePx.height);
+      Rectangle2D bounds = outlinePx.getBounds2D();
+      zoomToVessel(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
    }
 
    /**
-    * Pixel-space bounding box of a stage-space rectangle. Exact for flips and 90 deg
-    * rotations of the camera->stage affine; null if the pixel mapping is not ready.
+    * Affine equivalent of stageToPixel(), derived by probing it near (ox, oy) so it stays
+    * in sync with that method. Null if the pixel mapping is not ready.
     */
-   private Rectangle2D.Double stageRectToPixel(double x, double y, double w, double h) {
-      double[][] corners = {{x, y}, {x + w, y}, {x, y + h}, {x + w, y + h}};
-      double minPx = Double.POSITIVE_INFINITY;
-      double minPy = Double.POSITIVE_INFINITY;
-      double maxPx = Double.NEGATIVE_INFINITY;
-      double maxPy = Double.NEGATIVE_INFINITY;
-      for (double[] c : corners) {
-         Point2D.Double p = stageToPixel(c[0], c[1]);
-         if (p == null) {
-            return null;
-         }
-         minPx = Math.min(minPx, p.x);
-         minPy = Math.min(minPy, p.y);
-         maxPx = Math.max(maxPx, p.x);
-         maxPy = Math.max(maxPy, p.y);
+   private AffineTransform stageToPixelTransform(double ox, double oy) {
+      final double step = 1000.0;
+      Point2D.Double p0 = stageToPixel(ox, oy);
+      Point2D.Double px = stageToPixel(ox + step, oy);
+      Point2D.Double py = stageToPixel(ox, oy + step);
+      if (p0 == null || px == null || py == null) {
+         return null;
       }
-      return new Rectangle2D.Double(minPx, minPy, maxPx - minPx, maxPy - minPy);
+      double m00 = (px.x - p0.x) / step;
+      double m10 = (px.y - p0.y) / step;
+      double m01 = (py.x - p0.x) / step;
+      double m11 = (py.y - p0.y) / step;
+      return new AffineTransform(m00, m10, m01, m11,
+            p0.x - m00 * ox - m01 * oy, p0.y - m10 * ox - m11 * oy);
    }
 
    private double computePxPerUm() {

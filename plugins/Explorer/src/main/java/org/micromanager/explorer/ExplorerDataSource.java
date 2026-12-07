@@ -3,11 +3,14 @@ package org.micromanager.explorer;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Point;
+import java.awt.Shape;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -98,9 +101,9 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
 
    // Vessel outline — set by ExplorerManager when anchor is confirmed; null = not set.
    private VesselType vesselType_ = null;
-   private Rectangle2D.Double vesselOutlinePx_ = null;
-   // Well bounding boxes in pixel space, already placed by stage position (multi-well only).
-   private List<Rectangle2D.Double> vesselWellsPx_ = Collections.emptyList();
+   // Exact pixel-space shapes (may be rotated/flipped relative to the canvas axes).
+   private Shape vesselOutlinePx_ = null;
+   private List<Shape> vesselWellsPx_ = Collections.emptyList();
 
    /** Drawing tool for the Create-Positions ROI; NONE means draw mode is off. */
    public enum PositionTool { NONE, RECTANGLE, OVAL, POLYGON, FREEHAND }
@@ -243,10 +246,10 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
     * All coordinates are in full-resolution pixel space (tile-grid coordinates).
     */
    public synchronized void setVesselOutline(VesselType type,
-         Rectangle2D.Double outlinePx, List<Rectangle2D.Double> wellsPx) {
-      vesselType_       = type;
-      vesselOutlinePx_  = outlinePx;
-      vesselWellsPx_    = new ArrayList<>(wellsPx);
+         Shape outlinePx, List<Shape> wellsPx) {
+      vesselType_      = type;
+      vesselOutlinePx_ = outlinePx;
+      vesselWellsPx_   = new ArrayList<>(wellsPx);
    }
 
    /** Removes the vessel outline from the overlay. */
@@ -409,21 +412,43 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
     */
    public synchronized Area getVesselAreaPx() {
       VesselType vessel = vesselType_;
-      Rectangle2D.Double outline = vesselOutlinePx_;
+      Shape outline = vesselOutlinePx_;
       if (vessel == null || vessel.isNone() || outline == null
-            || outline.width <= 0 || outline.height <= 0) {
+            || outline.getBounds2D().isEmpty()) {
          return null;
       }
       if (!vessel.isMultiWell()) {
          return new Area(outline);
       }
       Area area = new Area();
-      for (Rectangle2D.Double w : vesselWellsPx_) {
-         area.add(vessel.isWellsCircular()
-               ? new Area(new Ellipse2D.Double(w.x, w.y, w.width, w.height))
-               : new Area(w));
+      for (Shape well : vesselWellsPx_) {
+         area.add(new Area(well));
       }
       return area;
+   }
+
+   /** Flattens a pixel-space shape (first closed subpath) into a screen-space polygon. */
+   private static Roi shapeToScreenRoi(Shape shapePx, AffineTransform toScreen) {
+      List<int[]> pts = new ArrayList<>();
+      double[] seg = new double[6];
+      PathIterator it = shapePx.getPathIterator(toScreen, 0.25);
+      while (!it.isDone()) {
+         int type = it.currentSegment(seg);
+         if (type == PathIterator.SEG_MOVETO && !pts.isEmpty()) {
+            break;
+         }
+         if (type == PathIterator.SEG_MOVETO || type == PathIterator.SEG_LINETO) {
+            pts.add(new int[] {(int) Math.round(seg[0]), (int) Math.round(seg[1])});
+         }
+         it.next();
+      }
+      int[] xs = new int[pts.size()];
+      int[] ys = new int[pts.size()];
+      for (int i = 0; i < xs.length; i++) {
+         xs[i] = pts.get(i)[0];
+         ys[i] = pts.get(i)[1];
+      }
+      return new PolygonRoi(xs, ys, true);
    }
 
    public void clearSelection() {
@@ -1174,33 +1199,25 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       // Green vessel outline, drawn over the tiles/stage-FOV. The generated-position FOVs,
       // Refine-Z overlays, and the in-progress ROI are added afterward so they appear on top.
       VesselType vessel;
-      Rectangle2D.Double outline;
-      List<Rectangle2D.Double> wells;
+      Shape outline;
+      List<Shape> wells;
       synchronized (this) {
          vessel  = vesselType_;
          outline = vesselOutlinePx_;
          wells   = vesselWellsPx_;
       }
       if (vessel != null && !vessel.isNone() && outline != null
-            && outline.width > 0 && outline.height > 0) {
-         int bx = (int) ((outline.x - viewOffset.x) * magnification);
-         int by = (int) ((outline.y - viewOffset.y) * magnification);
-         int bw = (int) (outline.width  * magnification);
-         int bh = (int) (outline.height * magnification);
-         Roi border = new Roi(bx, by, bw, bh);
+            && !outline.getBounds2D().isEmpty()) {
+         AffineTransform toScreen = AffineTransform.getScaleInstance(magnification, magnification);
+         toScreen.translate(-viewOffset.x, -viewOffset.y);
+         Roi border = shapeToScreenRoi(outline, toScreen);
          border.setStrokeColor(new Color(0, 220, 80));
          border.setStrokeWidth(3);
          overlay.add(border);
 
          if (vessel.isMultiWell()) {
-            for (Rectangle2D.Double w : wells) {
-               int wx = (int) ((w.x - viewOffset.x) * magnification);
-               int wy = (int) ((w.y - viewOffset.y) * magnification);
-               int ww = (int) (w.width  * magnification);
-               int wh = (int) (w.height * magnification);
-               Roi wellRoi = vessel.isWellsCircular()
-                     ? new OvalRoi(wx, wy, ww, wh)
-                     : new Roi(wx, wy, ww, wh);
+            for (Shape well : wells) {
+               Roi wellRoi = shapeToScreenRoi(well, toScreen);
                wellRoi.setStrokeColor(new Color(0, 180, 60));
                wellRoi.setStrokeWidth(1);
                overlay.add(wellRoi);
