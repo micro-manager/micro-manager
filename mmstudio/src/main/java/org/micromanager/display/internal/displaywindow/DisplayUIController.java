@@ -198,6 +198,9 @@ public final class DisplayUIController implements Closeable, WindowListener,
    private final Insets buttonInsets_ = new Insets(0, 5, 0, 5);
 
    private ImageJBridge ijBridge_;
+   // ImageJ channel count when display settings were last applied; channels added
+   // after that have no scaling/color/gamma in ImageJ until settings are re-applied.
+   private int appliedChannelCount_ = 0;
 
    // Data display state of the UI (which may lag behind the display
    // controller's notion of what's current)
@@ -833,6 +836,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
          // Still need to ensure ImageJ is informed about axis extents
          if (ijBridge_ != null) {
             ijBridge_.mm2ijEnsureDisplayAxisExtents();
+            applyDisplaySettingsIfChannelsAdded();
          }
          return;
       }
@@ -877,6 +881,14 @@ public final class DisplayUIController implements Closeable, WindowListener,
 
       if (ijBridge_ != null) {
          ijBridge_.mm2ijEnsureDisplayAxisExtents();
+         applyDisplaySettingsIfChannelsAdded();
+      }
+   }
+
+   @MustCallOnEDT
+   private void applyDisplaySettingsIfChannelsAdded() {
+      if (ijBridge_ != null && ijBridge_.getIJNumberOfChannels() > appliedChannelCount_) {
+         applyDisplaySettings(displayController_.getDisplaySettings());
       }
    }
 
@@ -1057,6 +1069,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       }
 
       int nChannels = ijBridge_.getIJNumberOfChannels();
+      appliedChannelCount_ = nChannels;
       boolean autostretch = settings.isAutostretchEnabled()
             && displayedImages_ != null;
 
