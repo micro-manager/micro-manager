@@ -116,6 +116,8 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
    // and ALL stats results (including scrollbar navigation) post the
    // accumulated histogram. Set to true for the entire explore session.
    private volatile boolean accumulateMode_ = false;
+   // {row, column} whose metadata the Inspector shows, or null for the latest tile.
+   private volatile int[] selectedTile_ = null;
 
    // Set of channel indices whose next stats result should be merged into the
    // accumulator. Replaces the old single boolean to correctly handle multiple
@@ -486,7 +488,7 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       }
       // Callers (e.g. Plane Metadata) treat the first image as the one shown, so
       // the channel selected on the slider goes first.
-      Image current = dataProvider_.getFullResImageAtPosition(position);
+      Image current = dataProvider_.getFullResImageAtPosition(position, selectedTile_);
       if (current != null) {
          images.add(current);
       }
@@ -993,9 +995,22 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       viewerInitialized_ = true;
       // Convert axes to Coords and update display position
       Object newChannel = axes.get(TiledDataViewer.CHANNEL_AXIS);
-      boolean channelChanged = newChannel != null && !newChannel.equals(prevChannelAxisValue_);
-      prevChannelAxisValue_ = newChannel;
-      Coords newPosition = axesBridge_.tiledDataViewerToCoords(axes);
+      final boolean channelChanged =
+            newChannel != null && !newChannel.equals(prevChannelAxisValue_);
+      if (newChannel != null) {
+         prevChannelAxisValue_ = newChannel;
+      }
+      // The hook passes only the axes that moved (possibly none): keep the others.
+      Coords moved = axesBridge_.tiledDataViewerToCoords(axes);
+      Coords current = getDisplayPosition();
+      Coords newPosition = moved;
+      if (current != null) {
+         Coords.Builder builder = current.copyBuilder();
+         for (String axis : axes.keySet()) {
+            builder.index(axis, moved.getIndex(axis));
+         }
+         newPosition = builder.build();
+      }
       setDisplayPosition(newPosition);
 
       // In grayscale mode the channel scrollbar selects which channel renders.
@@ -1031,12 +1046,32 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
     * Posts a DisplayDidShowImageEvent for the full-resolution image of the channel (and
     * z/time) at {@code position}, so the Plane Metadata/Comments panels show that plane.
     */
+   @Override
+   public void selectTile(int row, int column) {
+      selectedTile_ = new int[] {row, column};
+      if (closed_) {
+         return;
+      }
+      final Coords position = getDisplayPosition();
+      statsExecutor_.submit(() -> postShownImageEvent(position));
+   }
+
+   @Override
+   public void clearSelectedTile() {
+      selectedTile_ = null;
+      if (closed_) {
+         return;
+      }
+      final Coords position = getDisplayPosition();
+      statsExecutor_.submit(() -> postShownImageEvent(position));
+   }
+
    private void postShownImageEvent(Coords position) {
       if (closed_ || position == null) {
          return;
       }
       try {
-         Image image = dataProvider_.getFullResImageAtPosition(position);
+         Image image = dataProvider_.getFullResImageAtPosition(position, selectedTile_);
          if (image == null) {
             return;
          }
@@ -1163,6 +1198,8 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
          ImageStatsRequest request = ImageStatsRequest.create(
                nominalPosition, tagged, BoundsRectAndMask.unselected());
          computeQueue_.submitRequest(request);
+         final Coords shownPosition = nominalPosition;
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       });
    }
 

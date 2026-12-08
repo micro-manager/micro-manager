@@ -2216,6 +2216,23 @@ public class ExplorerManager {
       }
    }
 
+   /**
+    * Lets the Inspector's per-image panels show the selected tile (x = row, y = column).
+    *
+    * @param tile the selection's anchor tile, or null when nothing is selected
+    */
+   public void onSelectedTileChanged(Point tile) {
+      final TiledDataViewerDataViewerAPI viewer = mm2Viewer_;
+      if (viewer == null) {
+         return;
+      }
+      if (tile == null) {
+         viewer.clearSelectedTile();
+      } else {
+         viewer.selectTile(tile.x, tile.y);
+      }
+   }
+
    public boolean isExploring() {
       return exploring_;
    }

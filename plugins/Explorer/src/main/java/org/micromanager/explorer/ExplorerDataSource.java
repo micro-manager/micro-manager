@@ -454,7 +454,13 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
    public void clearSelection() {
       selectionStart_ = null;
       selectionEnd_ = null;
+      selectionAnchorChanged();
       manager_.redrawOverlay();
+   }
+
+   // The anchor (first right-clicked) tile is the one the Inspector's metadata panel shows.
+   private void selectionAnchorChanged() {
+      manager_.onSelectedTileChanged(selectionStart_);
    }
 
    public void setReadOnly(boolean readOnly) {
@@ -783,11 +789,12 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       }
       if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
          isRightDragging_ = false;
-         if (!readOnly_ && tileWidth_ > 0 && tileHeight_ > 0) {
+         if (tileWidth_ > 0 && tileHeight_ > 0) {
             Point tile = getTileFromDisplayCoords(e.getX(), e.getY());
             if (tile != null) {
                selectionStart_ = tile;
                selectionEnd_ = null;
+               selectionAnchorChanged();
                manager_.redrawOverlay();
             }
          }
@@ -843,11 +850,12 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
          return;
       }
       if (javax.swing.SwingUtilities.isRightMouseButton(e) && !isRightDragging_) {
-         if (!readOnly_ && !settingsMismatch_ && tileWidth_ > 0 && tileHeight_ > 0) {
+         if ((readOnly_ || !settingsMismatch_) && tileWidth_ > 0 && tileHeight_ > 0) {
             Point tile = getTileFromDisplayCoords(e.getX(), e.getY());
             if (tile != null) {
                selectionStart_ = tile;
                selectionEnd_ = null;
+               selectionAnchorChanged();
                manager_.redrawOverlay();
             }
          }
@@ -858,7 +866,12 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
                // In refine-Z mode this navigates to a tile so the operator can focus it.
                manager_.moveStageToPixelPosition(pixelPos.x, pixelPos.y);
             }
-         } else if (!readOnly_ && !refineZActive_ && !settingsMismatch_) {
+         } else if (readOnly_) {
+            // Reopened datasets: selection only drives the metadata panel; a click clears it.
+            if (selectionStart_ != null) {
+               clearSelection();
+            }
+         } else if (!refineZActive_ && !settingsMismatch_) {
             // Plain left-click acquires selected tiles, but not while refining Z or when the
             // image dimensions have changed from session start (the selection stays visible with
             // a "revert to original" message instead).
@@ -867,6 +880,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
                manager_.acquireMultipleTiles(selectedTiles);
                selectionStart_ = null;
                selectionEnd_ = null;
+               selectionAnchorChanged();
             }
          }
       }
@@ -952,9 +966,9 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       int dy = dragStart_.y - current.y;
 
       if (javax.swing.SwingUtilities.isRightMouseButton(e)) {
-         // Right-drag creates and extends the selection — blocked in read-only mode.
+         // Right-drag creates and extends the selection.
          // Right-press already set selectionStart_ to the tile under the cursor.
-         if (!readOnly_ && selectionStart_ != null
+         if (selectionStart_ != null
                  && tileWidth_ > 0 && tileHeight_ > 0) {
             if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
                isRightDragging_ = true;
@@ -1149,7 +1163,9 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
          int textY = (int) ((centerPixelY - viewOffset.y) * magnification);
 
          String instructions;
-         if (settingsMismatch_) {
+         if (readOnly_) {
+            instructions = "Left-click to clear selection";
+         } else if (settingsMismatch_) {
             instructions = "Pixel size or camera ROI has changed. Revert to original to continue";
          } else if (selectionEnd_ == null) {
             instructions = acquisitionInProgress_
