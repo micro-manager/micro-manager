@@ -44,6 +44,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import org.apache.commons.lang3.event.EventListenerSupport;
+import org.micromanager.display.internal.RgbScaling;
 
 
 /**
@@ -100,6 +101,17 @@ public final class HistogramView extends JPanel {
       long scalingMax_ = rangeMax_;
       // Non-null for float images: converts bin-index longs to pixel-value strings.
       FloatCoordinateMapper floatMapper_ = null;
+      // Float images only: the display limits in pixel values exactly as applied to
+      // the image (not rounded or clamped to the axis). NaN = unknown; the color bar
+      // then falls back to the handle positions.
+      double floatDisplayMin_ = Double.NaN;
+      double floatDisplayMax_ = Double.NaN;
+      // Integer images: the stored scaling limits before the histogram clamps them
+      // to its axis. The RGB color bar derives the limits applied to the image from
+      // these. Unset (hasRawScaling_ false) = fall back to the handle positions.
+      boolean hasRawScaling_ = false;
+      long rawScalingMin_ = 0;
+      long rawScalingMax_ = 0;
       // Optional label override for the range-max tick (e.g. "1.000" for bin-index 256).
       String rangeMaxLabel_ = null;
       // Optional label override for the range-min tick, drawn at the left of the axis.
@@ -116,6 +128,13 @@ public final class HistogramView extends JPanel {
    private boolean plotLogIntensity_ = false;
    private boolean roiIndicatorEnabled_ = false;
    private String overlayText_ = null;
+   // 256 packed RGB values used by the color bar of single-component images.
+   private int[] colorBarLut_ = null;
+   private boolean colorBarRgb_ = false;
+   // Highest sample value of the image processor (255 for 8-bit, 65535 for 16-bit).
+   // The display caps the integer display maximum to this, independent of camera
+   // bit depth, so the color bar does too.
+   private long sampleMax_ = Integer.MAX_VALUE;
 
    // Layout state
    // All in coords relative to the panel:
@@ -155,6 +174,8 @@ public final class HistogramView extends JPanel {
    private static final int LUT_HANDLE_SIZE = 10;
    private static final int LUT_MINI_HANDLE_SIZE = 5;
    private static final int GAMMA_HANDLE_RADIUS = 5;
+   private static final int COLOR_BAR_HEIGHT = 4;
+   private static final int RGB_COLOR_BAR_ROW_HEIGHT = 2;
    private static final float INTENSITY_FONT_SIZE = 11.0f;
    private static final float OVERLAY_FONT_SIZE = 12.0f;
    private static final int OVERLAY_FONT_STYLE = Font.BOLD;
@@ -276,6 +297,9 @@ public final class HistogramView extends JPanel {
       state.scalingMin_ = 0;
       state.scalingMax_ = 0;
       state.floatMapper_ = null;
+      state.floatDisplayMin_ = Double.NaN;
+      state.floatDisplayMax_ = Double.NaN;
+      state.hasRawScaling_ = false;
       state.rangeMaxLabel_ = null;
       state.rangeMinLabel_ = null;
       state.cachedInterpolatedLogScaledGraph_ = null;
@@ -312,9 +336,54 @@ public final class HistogramView extends JPanel {
       ComponentState state = componentStates_.get(component);
       state.scalingMin_ = scalingMin;
       state.scalingMax_ = scalingMax;
+      // Any exact float limits set earlier no longer describe these handles;
+      // callers that know them set them again after this call.
+      state.floatDisplayMin_ = Double.NaN;
+      state.floatDisplayMax_ = Double.NaN;
+      state.hasRawScaling_ = false;
       if (component == selectedComponent_) { // Invalidate layout
          nullRectsAndMappingPath();
       }
+      repaint();
+   }
+
+   /**
+    * Sets the display limits of a float component in pixel values, as applied to
+    * the image. The handles drawn by setComponentScaling() are rounded and clamped
+    * to the axis; the color bar uses these unclamped values instead. Must be called
+    * after setComponentScaling(), which clears them.
+    *
+    * @param component component index
+    * @param min lowest displayed pixel value
+    * @param max highest displayed pixel value
+    */
+   public void setComponentFloatDisplayScaling(int component, double min, double max) {
+      Preconditions.checkArgument(component >= 0);
+      addComponentIfNecessary(component);
+      ComponentState state = componentStates_.get(component);
+      state.floatDisplayMin_ = min;
+      state.floatDisplayMax_ = max;
+      repaint();
+   }
+
+   /**
+    * Sets the scaling limits of an integer component as stored in the display
+    * settings, before they are clamped to the histogram axis. The RGB color bar
+    * derives the limits applied to the image from these, so that it matches the
+    * image even when the stored limits lie outside the axis. Must be called after
+    * setComponentScaling(), which clears them.
+    *
+    * @param component component index
+    * @param min stored scaling minimum
+    * @param max stored scaling maximum
+    */
+   public void setComponentRawScaling(int component, long min, long max) {
+      Preconditions.checkArgument(component >= 0);
+      addComponentIfNecessary(component);
+      ComponentState state = componentStates_.get(component);
+      state.hasRawScaling_ = true;
+      state.rawScalingMin_ = min;
+      state.rawScalingMax_ = max;
       repaint();
    }
 
@@ -416,6 +485,41 @@ public final class HistogramView extends JPanel {
    public void setOverlayText(String text) {
       overlayText_ = text;
       repaint();
+   }
+
+   /**
+    * Sets the display LUT shown in the color bar at the top of the graph.
+    *
+    * @param lut 256 packed RGB values, or null to show no bar
+    */
+   public void setColorBarLut(int[] lut) {
+      colorBarLut_ = lut == null ? null : Arrays.copyOf(lut, lut.length);
+      repaint();
+   }
+
+   /**
+    * Makes the color bar show RGB output, using the scaling of components 0-2.
+    *
+    * @param rgb whether the image is RGB
+    */
+   public void setColorBarRgb(boolean rgb) {
+      colorBarRgb_ = rgb;
+      repaint();
+   }
+
+   /**
+    * Sets the highest sample value of the displayed image's pixel format (255 for
+    * 8-bit, 65535 for 16-bit). The image display caps the integer display maximum
+    * to this value, regardless of the camera bit depth, and the color bar of
+    * single-component integer images does the same.
+    *
+    * @param sampleMax highest sample value of the pixel format
+    */
+   public void setSampleMax(long sampleMax) {
+      if (sampleMax_ != sampleMax) {
+         sampleMax_ = sampleMax;
+         repaint();
+      }
    }
 
    private void addComponentIfNecessary(int component) {
@@ -628,6 +732,7 @@ public final class HistogramView extends JPanel {
       }
       if (numComponents > 0) {
          drawComponentGraph(selectedComponent_, g);
+         drawColorBar(g);
       }
 
       for (int i = 0; i < componentStates_.size(); ++i) {
@@ -756,6 +861,130 @@ public final class HistogramView extends JPanel {
          g2d.setStroke(new BasicStroke(2.0f));
          g2d.draw(path);
       }
+   }
+
+   private void drawColorBar(Graphics2D g) {
+      int[] lut = colorBarLut_;
+      if (!colorBarRgb_ && lut == null) {
+         return;
+      }
+      if (colorBarRgb_ && componentStates_.size() < 3) {
+         return;
+      }
+      // The x axis follows the selected graph (in RGB mode this may be the
+      // White component, whose range can differ from the RGB components'),
+      // so sample along its range. Components 0-2 are used only for scaling.
+      ComponentState axisState = componentStates_.get(selectedComponent_);
+      if (axisState.rangeMax_ <= 0 || axisState.rangeMax_ <= axisState.rangeMin_) {
+         return;
+      }
+      Rectangle rect = getGraphRect();
+      Graphics2D g2d = (Graphics2D) g.create();
+      g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+            RenderingHints.VALUE_ANTIALIAS_OFF);
+      g2d.setClip(rect.x, rect.y, rect.width, rect.height);
+      double span = axisState.rangeMax_ - axisState.rangeMin_;
+      for (int x = rect.x; x < rect.x + rect.width; ++x) {
+         double v = axisState.rangeMin_ + graphXPosToIntensityFraction(x + 0.5f) * span;
+         if (colorBarRgb_) {
+            // One row per component, red on top
+            for (int c = 0; c < 3; ++c) {
+               ComponentState s = componentStates_.get(c);
+               int out = Math.round(255.0f * rgbDisplayFraction(v, s));
+               g2d.setColor(new Color(out << (8 * (2 - c))));
+               g2d.fillRect(x, rect.y + c * RGB_COLOR_BAR_ROW_HEIGHT,
+                     1, RGB_COLOR_BAR_ROW_HEIGHT);
+            }
+         } else {
+            // Same LUT index as ImageJ's conversion to 8 bits: (v - min) * 256 / range
+            int idx = (int) (lutFraction(v, componentStates_.get(selectedComponent_),
+                  sampleMax_)
+                  * 256.0);
+            g2d.setColor(new Color(lut[Math.max(0, Math.min(255, idx))]));
+            g2d.fillRect(x, rect.y, 1, COLOR_BAR_HEIGHT);
+         }
+      }
+   }
+
+   private int getColorBarHeight() {
+      if (colorBarRgb_) {
+         return 3 * RGB_COLOR_BAR_ROW_HEIGHT;
+      }
+      return colorBarLut_ == null ? 0 : COLOR_BAR_HEIGHT;
+   }
+
+   /**
+    * Output fraction (0-1) the RGB display applies to the given input value.
+    * Uses the limits applied to the image (RgbScaling.effectiveLimits() of the
+    * stored settings), not the histogram handle limits, which are clamped to the
+    * histogram axis. The arithmetic mirrors RGBColorModeStrategy.getRGBLUTs().
+    */
+   private static float rgbDisplayFraction(double value, ComponentState state) {
+      int[] limits = state.hasRawScaling_
+            ? RgbScaling.effectiveLimits(state.rawScalingMin_, state.rawScalingMax_)
+            : RgbScaling.effectiveLimits(state.scalingMin_, state.scalingMax_);
+      float fMin = limits[0];
+      float fMax = Math.min(RgbScaling.COMPONENT_MAX, limits[1]);
+      return (float) Math.max(Math.min(1.0, (value - fMin) / (fMax - fMin)), 0.0);
+   }
+
+   /**
+    * Fraction of the display range at the given axis position, for the LUT color bar.
+    * For float images the axis position (a bin index) is mapped back to a pixel value
+    * and scaled with the display limits applied to the image, which may lie outside
+    * the axis.
+    */
+   private static double lutFraction(double axisValue, ComponentState state,
+                                     long sampleMax) {
+      FloatCoordinateMapper mapper = state.floatMapper_;
+      if (mapper == null) {
+         if (state.hasRawScaling_) {
+            return integerDisplayFraction(axisValue, state.rawScalingMin_,
+                  state.rawScalingMax_, sampleMax);
+         }
+         return scalingFraction(axisValue, state);
+      }
+      double pixelValue = mapper.getRangeMin() + axisValue * mapper.getBinWidth();
+      double min = state.floatDisplayMin_;
+      double max = state.floatDisplayMax_;
+      if (Double.isNaN(min) || Double.isNaN(max)) {
+         min = mapper.binIndexToPixelValue(state.scalingMin_);
+         max = mapper.binIndexToPixelValue(state.scalingMax_);
+      }
+      double range = max - min;
+      if (range <= 0) {
+         return pixelValue >= max ? 1.0 : 0.0;
+      }
+      return Math.max(0.0, Math.min(1.0, (pixelValue - min) / range));
+   }
+
+   /**
+    * Fraction of the display range at the given pixel value of an integer image,
+    * using the limits the display applies rather than the histogram handle limits
+    * (which are clamped to the histogram axis, e.g. 4095 for a 12-bit camera, while
+    * the display applies stored limits up to the processor's sample maximum).
+    * Mirrors DisplayUIController.applyDisplaySettings() and
+    * AbstractColorModeStrategy.getMaxDouble().
+    */
+   private static double integerDisplayFraction(double value, long storedMin,
+                                                long storedMax, long sampleMax) {
+      int max = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, storedMax));
+      int min = Math.min(max - 1, (int) Math.max(Integer.MIN_VALUE,
+            Math.min(Integer.MAX_VALUE, storedMin)));
+      double effectiveMax = Math.min(sampleMax, max);
+      double range = effectiveMax - min;
+      if (range <= 0) {
+         return value >= effectiveMax ? 1.0 : 0.0;
+      }
+      return Math.max(0.0, Math.min(1.0, (value - min) / range));
+   }
+
+   private static double scalingFraction(double value, ComponentState state) {
+      double range = state.scalingMax_ - state.scalingMin_;
+      if (range <= 0) {
+         return value >= state.scalingMax_ ? 1.0 : 0.0;
+      }
+      return Math.max(0.0, Math.min(1.0, (value - state.scalingMin_) / range));
    }
 
    private void drawComponentScalingLimits(int component, Graphics2D g) {
@@ -920,7 +1149,7 @@ public final class HistogramView extends JPanel {
       g2d.setFont(g.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphTopRight.x - metrics.stringWidth(text) - 3,
-            graphTopRight.y + metrics.getAscent());
+            graphTopRight.y + getColorBarHeight() + metrics.getAscent());
    }
 
    private void drawGammaIndicator(Graphics2D g) {
@@ -968,7 +1197,7 @@ public final class HistogramView extends JPanel {
       g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphTop.x - metrics.stringWidth(text) / 2,
-            graphTop.y + metrics.getAscent());
+            graphTop.y + getColorBarHeight() + metrics.getAscent());
    }
 
    private Path2D.Float getComponentGraphPath(int component) {

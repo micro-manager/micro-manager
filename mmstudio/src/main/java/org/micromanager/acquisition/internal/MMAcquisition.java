@@ -66,6 +66,7 @@ import org.micromanager.display.DisplayWindowControlsFactory;
 import org.micromanager.display.internal.DefaultDisplayManager;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
+import org.micromanager.display.internal.displaywindow.DisplayController;
 import org.micromanager.internal.propertymap.NonPropertyMapJSONFormats;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
@@ -213,6 +214,9 @@ public final class MMAcquisition extends DataViewerListener {
             } else {
                displaySettingsBuilder.colorModeComposite();
             }
+            // No images exist yet; the camera tells whether they will be RGB. RGB
+            // images use their own remembered settings (see RememberedDisplaySettings).
+            final boolean rgb = studio_.core().getNumberOfComponents() > 1;
             for (int channelIndex = 0; channelIndex < nrChannels; channelIndex++) {
                displaySettingsBuilder.channel(channelIndex,
                         RememberedDisplaySettings.loadChannel(studio_,
@@ -220,7 +224,8 @@ public final class MMAcquisition extends DataViewerListener {
                                  store_.getSummaryMetadata().getChannelNameList().get(channelIndex),
                                  channelIndex < acquisitionSettings.channels().size()
                                           ? acquisitionSettings.channels().get(channelIndex).color()
-                                          : null));
+                                          : null,
+                                 rgb));
             }
          } else {
             int tmpNrChannels = summaryMetadata.getChannelNameList().size();
@@ -233,6 +238,10 @@ public final class MMAcquisition extends DataViewerListener {
                   displaySettingsBuilder.build());
          display_.setWindowPositionKey(DefaultDisplayManager.MDA_DISPLAY);
          display_.setDisplaySettingsProfileKey(PropertyKey.ACQUISITION_DISPLAY_SETTINGS.key());
+         if (display_ instanceof DisplayController) {
+            // Settings changed during an acquisition become the defaults for new ones.
+            ((DisplayController) display_).setRememberChannelSettings(true);
+         }
 
          // It is a bit funny that there are listeners and events
          // The listener provides the canClose functionality (which needs to be

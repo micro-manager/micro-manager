@@ -72,6 +72,7 @@ import org.micromanager.display.DisplaySettings;
 import org.micromanager.display.DisplayWindow;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
+import org.micromanager.display.internal.displaywindow.DisplayController;
 import org.micromanager.events.NewPositionListEvent;
 import org.micromanager.events.internal.InternalShutdownCommencingEvent;
 import org.micromanager.internal.MMStudio;
@@ -259,18 +260,26 @@ public class TestAcqAdapter extends DataViewerListener implements
          if (nrChannels > 0) {
             // the do-while loop is a way to set display settings in a thread
             // safe way.  See docs to compareAndSetDisplaySettings.
+            // The camera tells whether the images will be RGB. RGB images use
+            // their own remembered settings (see RememberedDisplaySettings).
+            final boolean rgb = studio_.core().getNumberOfComponents() > 1;
             for (int channelIndex = 0; channelIndex < nrChannels
                      && channelIndex < acquisitionSettings.channels().size(); channelIndex++) {
                displaySettingsBuilder.channel(channelIndex,
                         RememberedDisplaySettings.loadChannel(studio_,
                                  summaryMetadata.getChannelGroup(),
                                  summaryMetadata.getChannelNameList().get(channelIndex),
-                                 acquisitionSettings.channels().get(channelIndex).color()));
+                                 acquisitionSettings.channels().get(channelIndex).color(),
+                                 rgb));
             }
          }
          displayWindow_.getWindow().toFront();
          displayWindow_.setDisplaySettings(displaySettingsBuilder.build());
          displayWindow_.setDisplaySettingsProfileKey(TEST_ACQUISITION_DISPLAY_SETTINGS);
+         if (displayWindow_ instanceof DisplayController) {
+            // Settings changed during an acquisition become the defaults for new ones.
+            ((DisplayController) displayWindow_).setRememberChannelSettings(true);
+         }
          displayWindow_.addListener(this, 1);
 
          sink.setDatastore(curStore_);

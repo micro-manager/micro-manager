@@ -28,6 +28,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.Studio;
 import org.micromanager.data.Coords;
 import org.micromanager.data.DataProviderHasNewImageEvent;
+import org.micromanager.data.Image;
 import org.micromanager.display.ChannelDisplaySettings;
 import org.micromanager.display.DataViewer;
 import org.micromanager.display.DisplaySettings;
@@ -428,8 +429,6 @@ public class IntensityInspectorPanelController
       if (!enabled) {
          // Freeze the current autoscaled values into DisplaySettings before disabling,
          // so the image doesn't snap back to the prior manual range.
-         // Also clear rgbAutostretchEnabled here — we can't detect the transition via
-         // DisplaySettings.isAutostretchEnabled() because we keep that false for RGB.
          // Use try/finally so displaySettingsUpdateSuspended_ is always cleared even
          // if a channel controller has null stats and handleAutoscale() throws NPE.
          displaySettingsUpdateSuspended_ = true;
@@ -438,7 +437,6 @@ public class IntensityInspectorPanelController
                if (ch.hasStats()) {
                   ch.handleAutoscale();
                }
-               ch.setRgbAutostretchEnabled(false);
             }
          } finally {
             displaySettingsUpdateSuspended_ = false;
@@ -477,15 +475,15 @@ public class IntensityInspectorPanelController
                }
                for (ImageStats channelStats : stats.getResult()) {
                   int channel = -1;
+                  Image image = null;
                   // avoid index out of bounds exception
                   if (stats.getRequest().getNumberOfImages()
                         > channelStats.getIndex()) {
-                     channel = stats.getRequest()
-                           .getImage(channelStats.getIndex())
-                           .getCoords().getChannel();
+                     image = stats.getRequest().getImage(channelStats.getIndex());
+                     channel = image.getCoords().getChannel();
                   }
                   if (channel == i) {
-                     channelControllers_.get(i).setStats(channelStats);
+                     channelControllers_.get(i).setStats(channelStats, image);
                      break;
                   }
                }
@@ -518,6 +516,10 @@ public class IntensityInspectorPanelController
       }
       detachDataViewer();
       viewer_ = viewer;
+      if (viewer instanceof DisplayController) {
+         // RGB autostretch is handled by our ChannelIntensityControllers.
+         ((DisplayController) viewer).setMultiComponentAutostretchManagedExternally(true);
+      }
       viewer.registerForEvents(this);
       viewer.getDataProvider().registerForEvents(this);
       SwingUtilities.invokeLater(() -> {
@@ -545,6 +547,9 @@ public class IntensityInspectorPanelController
       }
       viewer_.getDataProvider().unregisterForEvents(this);
       viewer_.unregisterForEvents(this);
+      if (viewer_ instanceof DisplayController) {
+         ((DisplayController) viewer_).setMultiComponentAutostretchManagedExternally(false);
+      }
       setUpChannelHistogramsPanel(0);
       viewer_ = null;
    }
@@ -575,13 +580,7 @@ public class IntensityInspectorPanelController
       // or something external. So sync to the panel UI first, but do so
       // without generating UI actions.
       gearMenuUseROIItem_.setSelected(settings.isROIAutoscaleEnabled());
-      // For RGB images, autostretch is managed by ChannelIntensityController (kept off
-      // in DisplaySettings to prevent the display engine from interfering). Use
-      // rgbAutostretchEnabled_ from the first channel controller as the authoritative state.
-      boolean autostretchOn = settings.isAutostretchEnabled()
-            || (!channelControllers_.isEmpty()
-                  && channelControllers_.get(0).isRgbAutostretchEnabled());
-      autostretchCheckBox_.setSelected(autostretchOn);
+      autostretchCheckBox_.setSelected(settings.isAutostretchEnabled());
 
       // A spinner's change listener, unlike an action listener, gets notified
       // upon programmatic changes. Use a flag to suppress re-entrant handling.
