@@ -11,7 +11,6 @@ import java.util.function.IntConsumer;
 import java.util.function.UnaryOperator;
 import mmcorej.TaggedImage;
 import mmcorej.org.json.JSONObject;
-import org.micromanager.ndtiffstorage.NDTiffStorage;
 import org.micromanager.tileddataprovider.TiledDataProviderAPI;
 
 /**
@@ -769,8 +768,8 @@ public class TileBlender {
    private HashMap<String, Object> buildAxesForTile(int row, int col, String chName) {
       for (HashMap<String, Object> stored : storage_.getAxesSet()) {
          // The stored set must contain row and column axes
-         if (!stored.containsKey(NDTiffStorage.ROW_AXIS)
-                 || !stored.containsKey(NDTiffStorage.COL_AXIS)) {
+         if (!stored.containsKey(TiledDataProviderAPI.ROW_AXIS)
+                 || !stored.containsKey(TiledDataProviderAPI.COL_AXIS)) {
             continue;
          }
          // Every axis present in baseAxes_ must match the stored entry
@@ -798,8 +797,8 @@ public class TileBlender {
          }
          // Found a compatible entry — copy it and set the desired row/col
          HashMap<String, Object> axes = new HashMap<>(stored);
-         axes.put(NDTiffStorage.ROW_AXIS, row);
-         axes.put(NDTiffStorage.COL_AXIS, col);
+         axes.put(TiledDataProviderAPI.ROW_AXIS, row);
+         axes.put(TiledDataProviderAPI.COL_AXIS, col);
          return axes;
       }
       return null;
@@ -813,8 +812,8 @@ public class TileBlender {
    private Set<Point> getTilesWithData() {
       Set<Point> result = new java.util.HashSet<>();
       for (HashMap<String, Object> stored : storage_.getAxesSet()) {
-         if (!stored.containsKey(NDTiffStorage.ROW_AXIS)
-                 || !stored.containsKey(NDTiffStorage.COL_AXIS)) {
+         if (!stored.containsKey(TiledDataProviderAPI.ROW_AXIS)
+                 || !stored.containsKey(TiledDataProviderAPI.COL_AXIS)) {
             continue;
          }
          boolean matches = true;
@@ -830,8 +829,8 @@ public class TileBlender {
             }
          }
          if (matches) {
-            int r = ((Number) stored.get(NDTiffStorage.ROW_AXIS)).intValue();
-            int c = ((Number) stored.get(NDTiffStorage.COL_AXIS)).intValue();
+            int r = ((Number) stored.get(TiledDataProviderAPI.ROW_AXIS)).intValue();
+            int c = ((Number) stored.get(TiledDataProviderAPI.COL_AXIS)).intValue();
             result.add(new Point(c, r)); // Point(x=col, y=row)
          }
       }

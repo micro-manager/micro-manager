@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import mmcorej.TaggedImage;
 import mmcorej.org.json.JSONArray;
 import mmcorej.org.json.JSONException;
@@ -42,6 +44,12 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
    private final EventBus eventBus_ = new EventBus(EVENT_BUS_EXCEPTION_HANDLER);
    private final String name_;
    private final SummaryMetadata summaryMetadata_;
+   // {row, column} of the most recently arrived tile, or null.
+   private volatile int[] latestTile_;
+   // Image keys per tile, so a tile lookup need not copy and scan the whole key set. Built
+   // from the key set on first use, then kept current by newImageArrived(axes).
+   private final Map<Long, Set<HashMap<String, Object>>> keysByTile_ = new ConcurrentHashMap<>();
+   private volatile boolean tileIndexBuilt_ = false;
 
    /**
     * Construct a data provider wrapping the given NDTiff storage.
@@ -132,6 +140,105 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
       }
       Coords coords = axesBridge_.tiledDataViewerToCoords(axes);
       return convertOrNull(ti, coords);
+   }
+
+   /**
+    * Full-resolution image of the channel/z/time/... selected by {@code position}. Display
+    * positions carry no row/column, so {@link #getImage(Coords)} cannot find tiled images;
+    * pyramid levels lack the per-image metadata tags. The tile is, in order of preference:
+    * {@code preferredTile}, the most recently arrived tile, any tile.
+    *
+    * @param position      display position; an absent axis means index 0 (Coords drops zeros)
+    * @param preferredTile {row, column} to look in first, or null
+    * @return the matching stored image, or null if there is none
+    */
+   public Image getFullResImageAtPosition(Coords position, int[] preferredTile)
+         throws IOException {
+      Image image = preferredTile == null ? null : findImage(position, preferredTile);
+      final int[] latest = latestTile_;
+      if (image == null && latest != null) {
+         image = findImage(position, latest);
+      }
+      return image != null ? image : findImage(position, null);
+   }
+
+   private Image findImage(Coords position, int[] tile) throws IOException {
+      Iterable<HashMap<String, Object>> keys;
+      if (tile == null) {
+         keys = storage_.getAxesSet();
+      } else {
+         buildTileIndexOnce();
+         keys = keysByTile_.get(tileId(tile[0], tile[1]));
+         if (keys == null) {
+            return null;
+         }
+      }
+      Object channel = axesBridge_.getChannelValue(position.getChannel());
+      for (HashMap<String, Object> key : keys) {
+         boolean matches = true;
+         for (Map.Entry<String, Object> e : key.entrySet()) {
+            String axis = e.getKey();
+            Object value = e.getValue();
+            if (TiledDataProviderAPI.ROW_AXIS.equals(axis)) {
+               matches = tile == null
+                     || (value instanceof Number && ((Number) value).intValue() == tile[0]);
+            } else if (TiledDataProviderAPI.COL_AXIS.equals(axis)) {
+               matches = tile == null
+                     || (value instanceof Number && ((Number) value).intValue() == tile[1]);
+            } else if (TiledDataViewer.CHANNEL_AXIS.equals(axis)) {
+               matches = channel == null || channel.equals(value);
+            } else if (value instanceof Number) {
+               matches = ((Number) value).intValue() == position.getIndex(axis);
+            }
+            if (!matches) {
+               break;
+            }
+         }
+         if (matches) {
+            TaggedImage ti = storage_.getImage(key);
+            if (ti != null && ti.pix != null) {
+               return convertOrNull(ti, axesBridge_.tiledDataViewerToCoords(key));
+            }
+         }
+      }
+      return null;
+   }
+
+   private static long tileId(int row, int column) {
+      return ((long) row << 32) | (column & 0xFFFFFFFFL);
+   }
+
+   private void buildTileIndexOnce() {
+      if (tileIndexBuilt_) {
+         return;
+      }
+      synchronized (keysByTile_) {
+         if (!tileIndexBuilt_) {
+            for (HashMap<String, Object> key : storage_.getAxesSet()) {
+               indexKey(key);
+            }
+            tileIndexBuilt_ = true;
+         }
+      }
+   }
+
+   private void indexKey(HashMap<String, Object> axes) {
+      Object row = axes.get(TiledDataProviderAPI.ROW_AXIS);
+      Object col = axes.get(TiledDataProviderAPI.COL_AXIS);
+      if (row instanceof Number && col instanceof Number) {
+         keysByTile_.computeIfAbsent(
+               tileId(((Number) row).intValue(), ((Number) col).intValue()),
+               k -> ConcurrentHashMap.newKeySet()).add(new HashMap<>(axes));
+      }
+   }
+
+   private void recordLatestTile(HashMap<String, Object> axes) {
+      Object row = axes.get(TiledDataProviderAPI.ROW_AXIS);
+      Object col = axes.get(TiledDataProviderAPI.COL_AXIS);
+      if (row instanceof Number && col instanceof Number) {
+         indexKey(axes);
+         latestTile_ = new int[] {((Number) row).intValue(), ((Number) col).intValue()};
+      }
    }
 
    @Override
@@ -365,6 +472,7 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
     * @param axes the TileDataViewer axes of the new image
     */
    public void newImageArrived(HashMap<String, Object> axes) {
+      recordLatestTile(axes);
       // Register any new channel
       Object ch = axes.get(TiledDataViewer.CHANNEL_AXIS);
       if (ch != null) {
@@ -392,6 +500,7 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
     */
    @Override
    public void newImageArrived(Image image, HashMap<String, Object> axes) {
+      recordLatestTile(axes);
       Object ch = axes.get(TiledDataViewer.CHANNEL_AXIS);
       if (ch != null) {
          axesBridge_.registerChannel(ch);

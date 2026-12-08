@@ -116,6 +116,8 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
    // and ALL stats results (including scrollbar navigation) post the
    // accumulated histogram. Set to true for the entire explore session.
    private volatile boolean accumulateMode_ = false;
+   // {row, column} whose metadata the Inspector shows, or null for the latest tile.
+   private volatile int[] selectedTile_ = null;
 
    // Set of channel indices whose next stats result should be merged into the
    // accumulator. Replaces the old single boolean to correctly handle multiple
@@ -484,24 +486,23 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       if (position == null) {
          return images;
       }
-      // Fetch one image per active channel
+      // Callers (e.g. Plane Metadata) treat the first image as the one shown, so
+      // the channel selected on the slider goes first.
+      final int[] tile = selectedTile_;
+      Image current = dataProvider_.getFullResImageAtPosition(position, tile);
+      if (current != null) {
+         images.add(current);
+      }
       List<String> channels = axesBridge_.getChannelNames();
       DisplaySettings ds = getDisplaySettings();
       for (int i = 0; i < channels.size(); i++) {
          boolean visible = (i < ds.getNumberOfChannels())
                ? ds.isChannelVisible(i) : true;
-         if (!visible) {
+         if (!visible || (current != null && i == position.getChannel())) {
             continue;
          }
          Coords chCoords = position.copyBuilder().channel(i).build();
-         Image img = dataProvider_.getImage(chCoords);
-         if (img != null) {
-            images.add(img);
-         }
-      }
-      // If no multi-channel data, try getting the image at exact position
-      if (images.isEmpty()) {
-         Image img = dataProvider_.getImage(position);
+         Image img = dataProvider_.getFullResImageAtPosition(chCoords, tile);
          if (img != null) {
             images.add(img);
          }
@@ -603,11 +604,10 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Post the event on the EDT
       SwingUtilities.invokeLater(() -> {
          postEvent(ImageStatsChangedEvent.create(finalResult));
-         // Post DisplayDidShowImageEvent so the Inspector "Plane Metadata" panel updates.
-         List<Image> imgs = finalResult.getRequest().getImages();
-         if (!imgs.isEmpty()) {
-            postEvent(DefaultDisplayDidShowImageEvent.create(this, imgs, imgs.get(0)));
-         }
+         // Let the Inspector "Plane Metadata" panel follow the displayed channel. Not the
+         // stats images: they are pyramid-level copies without the per-image metadata.
+         final Coords shownPosition = getDisplayPosition();
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       });
       return MIN_REPAINT_PERIOD_NS;
    }
@@ -989,9 +989,22 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       viewerInitialized_ = true;
       // Convert axes to Coords and update display position
       Object newChannel = axes.get(TiledDataViewer.CHANNEL_AXIS);
-      boolean channelChanged = newChannel != null && !newChannel.equals(prevChannelAxisValue_);
-      prevChannelAxisValue_ = newChannel;
-      Coords newPosition = axesBridge_.tiledDataViewerToCoords(axes);
+      final boolean channelChanged =
+            newChannel != null && !newChannel.equals(prevChannelAxisValue_);
+      if (newChannel != null) {
+         prevChannelAxisValue_ = newChannel;
+      }
+      // The hook passes only the axes that moved (possibly none): keep the others.
+      Coords moved = axesBridge_.tiledDataViewerToCoords(axes);
+      Coords current = getDisplayPosition();
+      Coords newPosition = moved;
+      if (current != null) {
+         Coords.Builder builder = current.copyBuilder();
+         for (String axis : axes.keySet()) {
+            builder.index(axis, moved.getIndex(axis));
+         }
+         newPosition = builder.build();
+      }
       setDisplayPosition(newPosition);
 
       // In grayscale mode the channel scrollbar selects which channel renders.
@@ -1002,6 +1015,12 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
             && channelChanged) {
          pushRenderSettings(getDisplaySettings());
          tiledDataViewer_.update();
+      }
+
+      // Not tied to the stats below: those are skipped while autostretch is off.
+      if (current == null || !current.equals(newPosition)) {
+         final Coords shownPosition = newPosition;
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       }
 
       // Skip redundant stats when accumulate mode has a pending new-image
@@ -1016,6 +1035,50 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // block TiledDataViewer's render thread
       final Coords statsPosition = newPosition;
       statsExecutor_.submit(() -> submitStatsRequest(statsPosition));
+   }
+
+   @Override
+   public void selectTile(int row, int column) {
+      selectedTile_ = new int[] {row, column};
+      if (closed_) {
+         return;
+      }
+      final Coords position = getDisplayPosition();
+      statsExecutor_.submit(() -> postShownImageEvent(position));
+   }
+
+   @Override
+   public void clearSelectedTile() {
+      selectedTile_ = null;
+      if (closed_) {
+         return;
+      }
+      final Coords position = getDisplayPosition();
+      statsExecutor_.submit(() -> postShownImageEvent(position));
+   }
+
+   /**
+    * Posts a DisplayDidShowImageEvent for the full-resolution image of the channel (and
+    * z/time) at {@code position}, so the Plane Metadata/Comments panels show that plane.
+    */
+   private void postShownImageEvent(Coords position) {
+      if (closed_ || position == null) {
+         return;
+      }
+      try {
+         Image image = dataProvider_.getFullResImageAtPosition(position, selectedTile_);
+         if (image == null) {
+            return;
+         }
+         final List<Image> images = Collections.singletonList(image);
+         SwingUtilities.invokeLater(() -> {
+            if (!closed_) {
+               postEvent(DefaultDisplayDidShowImageEvent.create(this, images, image));
+            }
+         });
+      } catch (IOException e) {
+         // Non-critical: the metadata panel keeps showing the previous plane
+      }
    }
 
    private void submitStatsRequest(Coords position) {
@@ -1120,14 +1183,18 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Delay submission until after pending EDT tasks (e.g. histogram panel
       // creation from DataProviderHasNewImageEvent) so panels exist first.
       SwingUtilities.invokeLater(() -> {
-         // Use channel=0 as the nominal display position for the request;
-         // the Inspector routes each ImageStats to its panel via the individual
-         // image coords, not the request's nominal position.
-         Coords nominalPosition = tagged.get(0).getCoords();
-         setDisplayPosition(nominalPosition);
+         // The Inspector routes each ImageStats via the image coords, not the request's
+         // nominal position; keep the slider's channel so Plane Metadata stays on it.
+         Coords nominalPosition = getDisplayPosition();
+         if (nominalPosition == null) {
+            nominalPosition = tagged.get(0).getCoords();
+            setDisplayPosition(nominalPosition);
+         }
          ImageStatsRequest request = ImageStatsRequest.create(
                nominalPosition, tagged, BoundsRectAndMask.unselected());
          computeQueue_.submitRequest(request);
+         final Coords shownPosition = nominalPosition;
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       });
    }
 

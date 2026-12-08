@@ -20,8 +20,8 @@ import org.junit.Test;
  */
 public class OMEBigTiffTiledStorageRgbTest {
 
-   private static final String ROW = org.micromanager.ndtiffstorage.NDTiffStorage.ROW_AXIS;
-   private static final String COL = org.micromanager.ndtiffstorage.NDTiffStorage.COL_AXIS;
+   private static final String ROW = TiledDataProviderAPI.ROW_AXIS;
+   private static final String COL = TiledDataProviderAPI.COL_AXIS;
 
    /** A single-tile canvas; the tile size must be a positive multiple of 16. */
    private static final int TILE = 16;

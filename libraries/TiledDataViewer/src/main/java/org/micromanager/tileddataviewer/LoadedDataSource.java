@@ -6,7 +6,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import mmcorej.TaggedImage;
 import org.micromanager.ndtiffstorage.MultiresNDTiffAPI;
-import org.micromanager.ndtiffstorage.NDTiffStorage;
+import org.micromanager.tileddataprovider.TiledDataProviderAPI;
 
 /**
  * A {@link TiledDataViewerDataSource} for a dataset that is being read from disk.
@@ -95,8 +95,8 @@ public class LoadedDataSource implements TiledDataViewerDataSource {
       Set<HashMap<String, Object>> fresh = storage_.getAxesSet().stream()
             .map(axes -> {
                HashMap<String, Object> copy = new HashMap<>(axes);
-               copy.remove(NDTiffStorage.ROW_AXIS);
-               copy.remove(NDTiffStorage.COL_AXIS);
+               copy.remove(TiledDataProviderAPI.ROW_AXIS);
+               copy.remove(TiledDataProviderAPI.COL_AXIS);
                return copy;
             })
             .collect(Collectors.toSet());

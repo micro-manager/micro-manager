@@ -61,6 +61,7 @@ import org.micromanager.propertymap.MutablePropertyMapView;
 import org.micromanager.tileddataprovider.NDTiffProviderAdapter;
 import org.micromanager.tileddataprovider.OMEBigTiffTiledStorage;
 import org.micromanager.tileddataprovider.OMEZarrMultiresStorage;
+import org.micromanager.tileddataprovider.TiledDataProviderAPI;
 import org.micromanager.tileddataviewer.TiledDataViewerAPI;
 import org.micromanager.tileddataviewer.TiledDataViewerDataProviderAPI;
 import org.micromanager.tileddataviewer.TiledDataViewerDataSource;
@@ -1246,8 +1247,8 @@ public class StitchFrame extends JDialog {
                   sortedTiles = new ArrayList<>();
                   Set<Point> realTiles = new HashSet<>();
                   for (HashMap<String, Object> stored : adapter.getAxesSet()) {
-                     Object rowObj = stored.get(NDTiffStorage.ROW_AXIS);
-                     Object colObj = stored.get(NDTiffStorage.COL_AXIS);
+                     Object rowObj = stored.get(TiledDataProviderAPI.ROW_AXIS);
+                     Object colObj = stored.get(TiledDataProviderAPI.COL_AXIS);
                      if (rowObj instanceof Integer && colObj instanceof Integer) {
                         realTiles.add(new Point((Integer) colObj, (Integer) rowObj));
                      }
@@ -1648,8 +1649,8 @@ public class StitchFrame extends JDialog {
             int stepY = Math.max(1, srcTileH - realOverlapY);
             Map<Point, Point2D.Float> nominalOrigins = new HashMap<>();
             for (HashMap<String, Object> stored : adapter.getAxesSet()) {
-               Object rowObj = stored.get(NDTiffStorage.ROW_AXIS);
-               Object colObj = stored.get(NDTiffStorage.COL_AXIS);
+               Object rowObj = stored.get(TiledDataProviderAPI.ROW_AXIS);
+               Object colObj = stored.get(TiledDataProviderAPI.COL_AXIS);
                if (rowObj instanceof Integer && colObj instanceof Integer) {
                   int r = (Integer) rowObj;
                   int c = (Integer) colObj;
@@ -2906,8 +2907,8 @@ public class StitchFrame extends JDialog {
             HashMap<String, Object> sample = stored.iterator().next();
             for (Map.Entry<String, Object> e : sample.entrySet()) {
                String key = e.getKey();
-               if (!key.equals(NDTiffStorage.ROW_AXIS)
-                     && !key.equals(NDTiffStorage.COL_AXIS)
+               if (!key.equals(TiledDataProviderAPI.ROW_AXIS)
+                     && !key.equals(TiledDataProviderAPI.COL_AXIS)
                      && !fullAxes.containsKey(key)) {
                   fullAxes.put(key, e.getValue());
                }
@@ -2928,8 +2929,8 @@ public class StitchFrame extends JDialog {
          Set<HashMap<String, Object>> result = new HashSet<>();
          for (HashMap<String, Object> axes : storage_.getAxesSet()) {
             HashMap<String, Object> copy = new HashMap<>(axes);
-            copy.remove(NDTiffStorage.ROW_AXIS);
-            copy.remove(NDTiffStorage.COL_AXIS);
+            copy.remove(TiledDataProviderAPI.ROW_AXIS);
+            copy.remove(TiledDataProviderAPI.COL_AXIS);
             result.add(copy);
          }
          imageKeysCache_ = result;

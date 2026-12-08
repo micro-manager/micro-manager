@@ -3,8 +3,10 @@ package org.micromanager.explorer;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Point;
+import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Area;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -25,12 +27,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import javax.swing.JFileChooser;
@@ -52,9 +57,13 @@ import org.micromanager.acquisition.SequenceSettings;
 import org.micromanager.data.Coords;
 import org.micromanager.data.Datastore;
 import org.micromanager.data.Image;
+import org.micromanager.data.Metadata;
 import org.micromanager.data.SummaryMetadata;
+import org.micromanager.data.internal.DefaultMetadata;
 import org.micromanager.data.internal.DefaultSummaryMetadata;
+import org.micromanager.display.ChannelDisplaySettings;
 import org.micromanager.display.DisplaySettings;
+import org.micromanager.display.DisplaySettingsChangedEvent;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
 import org.micromanager.events.NewPositionListEvent;
@@ -104,6 +113,8 @@ public class ExplorerManager {
 
    private static final int SAVING_QUEUE_SIZE = 30;
    private static final String MM_DISPLAY_SETTINGS_FILE = "mm_display_settings.json";
+   // Profile key of the viewer-wide display settings (autostretch etc.) of live sessions.
+   private static final String EXPLORER_DISPLAY_SETTINGS_KEY = "ExplorerDisplaySettings";
    private static final String VIEW_STATE_FILE = "view_state.json";
    private static final java.time.format.DateTimeFormatter RECEIVED_TIME_FORMAT =
          java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS Z")
@@ -152,6 +163,7 @@ public class ExplorerManager {
    private boolean loadedData_ = false;
    private volatile boolean keepTempDataOnClose_ = false;
    private DisplaySettings pendingMMDisplaySettings_ = null;
+   private final DisplaySettingsRecorder displaySettingsRecorder_ = new DisplaySettingsRecorder();
    private JSONObject pendingViewState_ = null;
    private String storageDir_;
    private String acqName_;
@@ -425,6 +437,7 @@ public class ExplorerManager {
          mm2Viewer_.setAccumulateStats(true);
 
          initDisplaySettings(summaryMetadataJson);
+         mm2Viewer_.registerForEvents(displaySettingsRecorder_);
 
          viewer_ = mm2Viewer_.getTiledDataViewer();
          dataSource_.setViewer(viewer_);
@@ -610,6 +623,7 @@ public class ExplorerManager {
                studio_, dataSource_, acqInterface, mm2DataProvider_,
                summaryMetadata, pixelSizeUm_, isRGB_);
          mm2Viewer_.setAccumulateStats(true);
+         mm2Viewer_.registerForEvents(displaySettingsRecorder_);
 
          // Load saved MM display settings or derive from heuristics. Applying these is
          // deferred until after initializeViewerToLoaded() has registered the channels
@@ -838,6 +852,7 @@ public class ExplorerManager {
       pendingViewState_ = null;
 
       if (mm2Viewer_ != null) {
+         mm2Viewer_.unregisterForEvents(displaySettingsRecorder_);
          mm2Viewer_.close();
          mm2Viewer_ = null;
       }
@@ -988,7 +1003,13 @@ public class ExplorerManager {
          return;
       }
       viewerClosing_ = true;
+      capturePendingViewerState();
+      closeViewerReferences();
+      stopExplore(!loadedData_ && !keepTempDataOnClose_);
+   }
 
+   /** Records the viewer's display settings and view for writeSettingsToTempDir(). */
+   private void capturePendingViewerState() {
       if (mm2Viewer_ != null) {
          try {
             pendingMMDisplaySettings_ = mm2Viewer_.getDisplaySettings();
@@ -1003,9 +1024,6 @@ public class ExplorerManager {
             studio_.logs().logError(e);
          }
       }
-
-      closeViewerReferences();
-      stopExplore(!loadedData_ && !keepTempDataOnClose_);
    }
 
    /**
@@ -1067,6 +1085,8 @@ public class ExplorerManager {
             if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
                File destDir = chooser.getSelectedFile();
                FileDialogs.storePath(FileDialogs.MM_DATA_SET, destDir);
+               // The viewer is still open here: onViewerClosed() has not captured anything.
+               capturePendingViewerState();
                writeSettingsToTempDir();
                if (saveDataTo(destDir)) {
                   return true;
@@ -1080,6 +1100,7 @@ public class ExplorerManager {
 
    private void closeViewerReferences() {
       if (mm2Viewer_ != null) {
+         mm2Viewer_.unregisterForEvents(displaySettingsRecorder_);
          mm2Viewer_.closeWithoutTiledDataViewer();
       }
       mm2Viewer_ = null;
@@ -1415,9 +1436,10 @@ public class ExplorerManager {
     * Moves the stage to tile (row, col) on the session's tile grid and acquires it. Callers must
     * submit this to {@code acquisitionExecutor_} so stage moves stay serialized.
     *
-    * @return true if the tile was acquired and stored; see {@link #acquireSingleTileBlocking}.
+    * @return completes with true once the tile is stored; see {@link #acquireSingleTile}.
     */
-   private boolean moveStageAndAcquireTile(int row, int col) throws Exception {
+   private CompletableFuture<Boolean> moveStageAndAcquireTile(int row, int col)
+         throws Exception {
       // Stage step in microns: derived from camera FOV (not pipeline-output tile size).
       // The pipeline may resize images, but the stage still moves by the camera FOV.
       double overlapFraction = overlapPercentage_ / 100.0;
@@ -1445,7 +1467,7 @@ public class ExplorerManager {
       studio_.core().waitForDevice(studio_.core().getXYStageDevice());
       Thread.sleep(100);
 
-      return acquireSingleTileBlocking(row, col);
+      return acquireSingleTile(row, col, targetX, targetY);
    }
 
    /**
@@ -1486,16 +1508,16 @@ public class ExplorerManager {
             redrawOverlay();
          });
 
-         Future<Boolean> future = acquisitionExecutor_.submit(
+         Future<CompletableFuture<Boolean>> future = acquisitionExecutor_.submit(
                () -> moveStageAndAcquireTile(row, col));
-         boolean acquired;
+         CompletableFuture<Boolean> stored;
          try {
-            acquired = future.get();
+            stored = future.get();
          } catch (ExecutionException ee) {
             Throwable cause = ee.getCause();
             throw cause instanceof Exception ? (Exception) cause : ee;
          }
-         if (!acquired) {
+         if (!waitForTileStored(stored)) {
             throw new IOException("Explorer: failed to acquire or store tile at row="
                     + row + ", col=" + col);
          }
@@ -1505,6 +1527,22 @@ public class ExplorerManager {
                dataSource_.setAcquisitionInProgress(false);
                frame_.setAcquisitionInProgress(false);
             });
+         }
+      }
+   }
+
+   /**
+    * Waits for a tile's background write. Polls so a session stopped meanwhile (whose
+    * shutdownNow() drops the queued completion task) cannot hang the caller.
+    */
+   private boolean waitForTileStored(CompletableFuture<Boolean> stored) throws Exception {
+      while (true) {
+         try {
+            return stored.get(500, TimeUnit.MILLISECONDS);
+         } catch (TimeoutException e) {
+            if (!exploring_) {
+               throw new IOException("Explorer: session stopped before the tile was stored");
+            }
          }
       }
    }
@@ -1523,14 +1561,19 @@ public class ExplorerManager {
    }
 
    /**
-    * Acquires a single tile synchronously via the MM acquisition engine.
+    * Acquires a single tile via the MM acquisition engine and hands its images to storage.
+    * Returns once the images are acquired; the disk write (and the tile's marking/display)
+    * finishes on displayExecutor_, so the next stage move overlaps the write.
     * Images pass through the active application pipeline automatically.
     * This is called from within the acquisition executor.
     *
-    * @return true if at least one image for this tile was acquired and stored; false if the
-    *     test acquisition failed, produced no images, or every image failed to store
+    * @param targetX commanded stage X of this tile, used when the image metadata has none
+    * @param targetY commanded stage Y of this tile, used when the image metadata has none
+    * @return completes with true if at least one image for this tile was stored; false if
+    *     the test acquisition failed, produced no images, or every image failed to store
     */
-   private boolean acquireSingleTileBlocking(int row, int col) {
+   private CompletableFuture<Boolean> acquireSingleTile(int row, int col,
+                                                        double targetX, double targetY) {
       try {
          SequenceSettings settings = studio_.acquisitions().getAcquisitionSettings();
 
@@ -1593,14 +1636,14 @@ public class ExplorerManager {
          if (testStore == null) {
             studio_.logs().showError("Explorer: test acquisition failed at row="
                     + row + ", col=" + col);
-            return false;
+            return CompletableFuture.completedFuture(false);
          }
 
          if (testStore.getNumImages() == 0) {
             studio_.logs().showError("Explorer: test acquisition produced no images at row="
                     + row + ", col=" + col);
             freezeAndClose(testStore);
-            return false;
+            return CompletableFuture.completedFuture(false);
          }
 
          // If this is the first tile, update tile dimensions from actual pipeline output
@@ -1682,8 +1725,7 @@ public class ExplorerManager {
 
          // Store each channel image
          SummaryMetadata summaryMeta = testStore.getSummaryMetadata();
-         List<HashMap<String, Object>> storedAxes = new ArrayList<>();
-         List<Image> storedImages = new ArrayList<>();
+         List<PendingStore> submitted = new ArrayList<>();
 
          List<Coords> allCoords = new ArrayList<>();
          testStore.getUnorderedImageCoords().forEach(allCoords::add);
@@ -1706,6 +1748,11 @@ public class ExplorerManager {
          // what grows the Inspector's histogram panels, so no panel appears until its
          // channel actually has data.
          String currentModeChannel = sessionUseCurrentSettings_ ? currentChannelName() : null;
+
+         // Focus position from the core, read at most once per tile and only for images
+         // whose metadata lacks Z (each device query can cost tens of ms).
+         Double tileCoreZ = null;
+         boolean tileCoreZRead = false;
 
          for (Coords c : allCoords) {
             Image img = testStore.getImage(c);
@@ -1734,82 +1781,56 @@ public class ExplorerManager {
                     ? currentModeChannel : summaryMeta.getSafeChannelName(channelIndex);
             // Pass the z-slice index only for z-stacks (-1 means "no z axis").
             int zIndex = isZStack ? c.getZSlice() : -1;
-            HashMap<String, Object> axes = storeImage(img, row, col, channelName, zIndex);
-            if (axes != null) {
-               storedAxes.add(axes);
-               storedImages.add(img);
+            Double zUm = img.getMetadata() != null ? img.getMetadata().getZPositionUm() : null;
+            if (zUm == null) {
+               if (!tileCoreZRead) {
+                  tileCoreZRead = true;
+                  tileCoreZ = readCoreZ();
+               }
+               zUm = tileCoreZ;
             }
-         }
-
-         // Marking an empty tile acquired would make the overlay/read path treat it as complete.
-         if (!storedAxes.isEmpty()) {
-            dataSource_.markTileAcquired(row, col);
-         }
-
-         if (displayExecutor_ != null && viewer_ != null && !storedAxes.isEmpty()) {
-            final List<Image> tileImages = storedImages;
-            final List<HashMap<String, Object>> fullAxesList = new ArrayList<>(storedAxes);
-            final List<HashMap<String, Object>> displayAxesList = new ArrayList<>();
-            for (HashMap<String, Object> axes : storedAxes) {
-               HashMap<String, Object> displayAxes = new HashMap<>(axes);
-               displayAxes.remove("row");
-               displayAxes.remove("column");
-               displayAxesList.add(displayAxes);
+            PendingStore pending = submitImage(img, row, col, channelName, zIndex,
+                  targetX, targetY, zUm);
+            if (pending != null) {
+               submitted.add(pending);
             }
-            final int tileRow = row;
-            final int tileCol = col;
-            displayExecutor_.submit(() -> {
-               // Snapshot every field this task touches: stopExplore() nulls them from
-               // another thread, and its shutdownNow() only interrupts this task, it does
-               // not wait for it to finish. Re-reading a field mid-task can therefore see
-               // it change from non-null to null between the guard and the call.
-               final TiledDataViewerDataViewerAPI viewerRef = mm2Viewer_;
-               final TiledDataViewerDataProviderAPI providerRef = mm2DataProvider_;
-               final ExplorerDataSource dataSourceRef = dataSource_;
-               for (int i = 0; i < tileImages.size() && i < displayAxesList.size(); i++) {
-                  if (providerRef != null) {
-                     // Use axes-only overload so the image is re-read from storage,
-                     // ensuring per-image metadata tags are included.
-                     providerRef.newImageArrived(fullAxesList.get(i));
-                  }
-                  try {
-                     viewer_.newImageArrived(displayAxesList.get(i));
-                  } catch (NullPointerException e) {
-                     // NDViewer histogram not yet initialized
-                  }
-               }
-               if (viewerRef != null) {
-                  viewerRef.newTileArrived(tileImages, displayAxesList);
-                  // newTileArrived has now assigned an MM channel index to any channel this
-                  // tile introduced; give it its name so the Inspector does not label it
-                  // "channel <n>" (only the session's first channel is in the metadata).
-                  if (providerRef != null) {
-                     for (HashMap<String, Object> axes : displayAxesList) {
-                        Object ch = axes.get("channel");
-                        if (ch instanceof String) {
-                           nameChannelInDisplaySettings((String) ch,
-                                   providerRef.getChannelIndex((String) ch));
-                        }
-                     }
-                  }
-               }
-               try {
-                  viewer_.update();
-               } catch (NullPointerException e) {
-                  // NDViewer histogram not yet initialized
-               }
-               if (dataSourceRef != null) {
-                  dataSourceRef.removePendingTile(tileRow, tileCol);
-               }
-               redrawOverlay();
-            });
-         } else {
-            dataSource_.removePendingTile(row, col);
-            redrawOverlay();
          }
 
          freezeAndClose(testStore);
-         return !storedAxes.isEmpty();
+
+         CompletableFuture<Boolean> result = new CompletableFuture<>();
+         Runnable completion = () -> {
+            List<HashMap<String, Object>> storedAxes = new ArrayList<>();
+            List<Image> storedImages = new ArrayList<>();
+            try {
+               for (PendingStore p : submitted) {
+                  try {
+                     p.write.get();
+                     storedAxes.add(p.axes);
+                     storedImages.add(p.image);
+                  } catch (ExecutionException e) {
+                     reportStoreError(e.getCause() instanceof Exception
+                           ? (Exception) e.getCause() : e);
+                  }
+               }
+               finishStoredTile(row, col, storedAxes, storedImages);
+            } catch (InterruptedException e) {
+               Thread.currentThread().interrupt();
+            } finally {
+               result.complete(!storedAxes.isEmpty());
+            }
+         };
+         ExecutorService completionExecutor = displayExecutor_;
+         try {
+            if (completionExecutor == null) {
+               throw new RejectedExecutionException("session stopped");
+            }
+            completionExecutor.submit(completion);
+         } catch (RejectedExecutionException e) {
+            // Session is stopping; storage still flushes the writes in finishedWriting().
+            result.complete(false);
+         }
+         return result;
 
       } catch (Exception e) {
          studio_.logs().logError(e,
@@ -1819,7 +1840,86 @@ public class ExplorerManager {
             studio_.logs().showError(e, "Explorer: error acquiring tile at row="
                     + row + ", col=" + col);
          }
-         return false;
+         return CompletableFuture.completedFuture(false);
+      }
+   }
+
+   /**
+    * Runs on displayExecutor_ once a tile's images are on disk: marks the tile acquired and
+    * pushes it to the viewer, so the overlay/read path never sees a half-written tile.
+    */
+   private void finishStoredTile(int row, int col, List<HashMap<String, Object>> storedAxes,
+                                 List<Image> storedImages) {
+      // Snapshot every field this task touches: stopExplore() nulls them from another
+      // thread, and its shutdownNow() only interrupts this task, it does not wait for it.
+      final TiledDataViewerDataViewerAPI viewerRef = mm2Viewer_;
+      final TiledDataViewerDataProviderAPI providerRef = mm2DataProvider_;
+      final ExplorerDataSource dataSourceRef = dataSource_;
+      if (dataSourceRef != null) {
+         dataSourceRef.invalidateImageKeysCache();
+         // Marking an empty tile acquired would make the overlay/read path treat it as
+         // complete.
+         if (!storedAxes.isEmpty()) {
+            dataSourceRef.markTileAcquired(row, col);
+         }
+      }
+      if (viewer_ != null && !storedAxes.isEmpty()) {
+         final List<HashMap<String, Object>> displayAxesList = new ArrayList<>();
+         for (HashMap<String, Object> axes : storedAxes) {
+            HashMap<String, Object> displayAxes = new HashMap<>(axes);
+            displayAxes.remove("row");
+            displayAxes.remove("column");
+            displayAxesList.add(displayAxes);
+         }
+         for (int i = 0; i < storedImages.size() && i < displayAxesList.size(); i++) {
+            if (providerRef != null) {
+               // Use axes-only overload so the image is re-read from storage,
+               // ensuring per-image metadata tags are included.
+               providerRef.newImageArrived(storedAxes.get(i));
+            }
+            try {
+               viewer_.newImageArrived(displayAxesList.get(i));
+            } catch (NullPointerException e) {
+               // NDViewer histogram not yet initialized
+            }
+         }
+         if (viewerRef != null) {
+            viewerRef.newTileArrived(storedImages, displayAxesList);
+            // newTileArrived has now assigned an MM channel index to any channel this
+            // tile introduced; give it its name so the Inspector does not label it
+            // "channel <n>" (only the session's first channel is in the metadata).
+            if (providerRef != null) {
+               for (HashMap<String, Object> axes : displayAxesList) {
+                  Object ch = axes.get("channel");
+                  if (ch instanceof String) {
+                     nameChannelInDisplaySettings((String) ch,
+                             providerRef.getChannelIndex((String) ch));
+                  }
+               }
+            }
+         }
+         try {
+            viewer_.update();
+         } catch (NullPointerException e) {
+            // NDViewer histogram not yet initialized
+         }
+      }
+      if (dataSourceRef != null) {
+         dataSourceRef.removePendingTile(row, col);
+      }
+      redrawOverlay();
+   }
+
+   /** An image handed to storage whose disk write may still be in progress. */
+   private static final class PendingStore {
+      final Image image;
+      final HashMap<String, Object> axes;
+      final Future<?> write;
+
+      PendingStore(Image image, HashMap<String, Object> axes, Future<?> write) {
+         this.image = image;
+         this.axes = axes;
+         this.write = write;
       }
    }
 
@@ -1837,19 +1937,26 @@ public class ExplorerManager {
    }
 
    /**
-    * Stores a single image at the specified tile position and channel.
+    * Hands a single image to storage at the specified tile position and channel, without
+    * waiting for the disk write.
     *
     * @param zIndex z-slice index for a z-stack, or -1 when there is no z axis
     *               (single-plane acquisition).
+    * @param fallbackX stage X to record when the image metadata has none
+    * @param fallbackY stage Y to record when the image metadata has none
+    * @param zUm focus position to record, or null if unknown
+    * @return the pending write, or null if the image could not be submitted
     */
-   private HashMap<String, Object> storeImage(Image image, int row, int col,
-                                               String channelName, int zIndex) {
+   private PendingStore submitImage(Image image, int row, int col,
+                                    String channelName, int zIndex,
+                                    double fallbackX, double fallbackY, Double zUm) {
       if (storage_ == null) {
          studio_.logs().logError("Explorer: storage is null, cannot store image");
          return null;
       }
       try {
-         JSONObject tags = new JSONObject();
+         Metadata md = image.getMetadata();
+         JSONObject tags = initialTags(md);
          tags.put("ElapsedTime-ms", System.currentTimeMillis());
          tags.put("Width", image.getWidth());
          tags.put("Height", image.getHeight());
@@ -1861,46 +1968,42 @@ public class ExplorerManager {
          tags.put("NumComponents", isRGB_ ? 3 : 1);
          tags.put("PixelSizeUm", pixelSizeUm_);
 
-         // Per-image metadata for MM Inspector "Plane Metadata" panel
-         try {
-            tags.put("Camera", studio_.core().getCameraDevice());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("Camera")) {
-               studio_.logs().logError("Explorer: camera device not found");
+         // Per-image metadata for MM Inspector "Plane Metadata" panel. Values the engine
+         // recorded with the image win; device queries are slow on some controllers.
+         String camera = md != null ? md.getCamera() : null;
+         if (camera == null || camera.isEmpty()) {
+            try {
+               camera = studio_.core().getCameraDevice();
+            } catch (Exception ignore) {
+               if (loggedMetadataWarnings_.add("Camera")) {
+                  studio_.logs().logError("Explorer: camera device not found");
+               }
             }
          }
-         try {
-            tags.put("Exposure-ms", studio_.core().getExposure());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("Exposure-ms")) {
-               studio_.logs().logError("Explorer: exposure not found");
+         if (camera != null) {
+            tags.put("Camera", camera);
+         }
+         Double exposureMs = md != null ? md.getExposureMs() : null;
+         if (exposureMs == null) {
+            try {
+               exposureMs = studio_.core().getExposure();
+            } catch (Exception ignore) {
+               if (loggedMetadataWarnings_.add("Exposure-ms")) {
+                  studio_.logs().logError("Explorer: exposure not found");
+               }
             }
          }
-         try {
-            tags.put("XPositionUm", studio_.core().getXPosition());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("XPositionUm")) {
-               studio_.logs().logError("Explorer: X position not found");
-            }
+         if (exposureMs != null) {
+            tags.put("Exposure-ms", exposureMs);
          }
-         try {
-            tags.put("YPositionUm", studio_.core().getYPosition());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("YPositionUm")) {
-               studio_.logs().logError("Explorer: Y position not found");
-            }
-         }
-         // For a z-stack, prefer the plane's true Z from the image metadata, since the
-         // engine moves Z asynchronously and the stage may not be settled at store time.
-         Double planeZum = (zIndex >= 0 && image.getMetadata() != null)
-                 ? image.getMetadata().getZPositionUm() : null;
-         try {
-            tags.put("ZPositionUm",
-                  planeZum != null ? planeZum : studio_.core().getPosition());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("ZPositionUm")) {
-               studio_.logs().logError("Explorer: Z position not found");
-            }
+         // Fallback is the tile's commanded position: the stage finished moving there
+         // (waitForDevice) just before the acquisition.
+         Double mdX = md != null ? md.getXPositionUm() : null;
+         Double mdY = md != null ? md.getYPositionUm() : null;
+         tags.put("XPositionUm", mdX != null ? mdX : fallbackX);
+         tags.put("YPositionUm", mdY != null ? mdY : fallbackY);
+         if (zUm != null) {
+            tags.put("ZPositionUm", zUm);
          }
          tags.put("UUID", java.util.UUID.randomUUID().toString());
          tags.put("ReceivedTime", RECEIVED_TIME_FORMAT.format(java.time.Instant.now()));
@@ -1914,7 +2017,6 @@ public class ExplorerManager {
          }
 
          HashMap<String, Object> axes = AcqEngMetadata.getAxes(tags);
-
          Future<?> future = storage_.putImageMultiRes(
                  image.getRawPixels(),
                  tags,
@@ -1923,21 +2025,51 @@ public class ExplorerManager {
                  bitDepth_,
                  image.getHeight(),
                  image.getWidth());
-
-         future.get();
+         // Only queues work on the storage's writer thread (a no-op once the level exists).
          storage_.increaseMaxResolutionLevel(4);
-         if (dataSource_ != null) {
-            dataSource_.invalidateImageKeysCache();
-         }
-         return axes;
+         return new PendingStore(image, axes, future);
 
       } catch (Exception e) {
-         studio_.logs().logError(e, "Explorer: failed to store image");
-         if (!storeImageErrorShown_) {
-            storeImageErrorShown_ = true;
-            studio_.logs().showError(e, "Explorer: failed to store image");
+         reportStoreError(e);
+         return null;
+      }
+   }
+
+   /**
+    * Tags holding everything the engine recorded with the image (incl. the system state when
+    * the core is set to include it), as an MDA would save it; the caller adds its own on top.
+    */
+   private JSONObject initialTags(Metadata md) {
+      if (md instanceof DefaultMetadata) {
+         try {
+            return new JSONObject(NonPropertyMapJSONFormats.metadata()
+                  .toJSON(((DefaultMetadata) md).toPropertyMap()));
+         } catch (Exception e) {
+            if (loggedMetadataWarnings_.add("ImageMetadata")) {
+               studio_.logs().logError(e, "Explorer: could not copy image metadata");
+            }
+         }
+      }
+      return new JSONObject();
+   }
+
+   /** Current focus position from the core, or null (logged once) if it cannot be read. */
+   private Double readCoreZ() {
+      try {
+         return studio_.core().getPosition();
+      } catch (Exception e) {
+         if (loggedMetadataWarnings_.add("ZPositionUm")) {
+            studio_.logs().logError("Explorer: Z position not found");
          }
          return null;
+      }
+   }
+
+   private void reportStoreError(Exception e) {
+      studio_.logs().logError(e, "Explorer: failed to store image");
+      if (!storeImageErrorShown_) {
+         storeImageErrorShown_ = true;
+         studio_.logs().showError(e, "Explorer: failed to store image");
       }
    }
 
@@ -2081,6 +2213,23 @@ public class ExplorerManager {
    public void redrawOverlay() {
       if (viewer_ != null) {
          viewer_.redrawOverlay();
+      }
+   }
+
+   /**
+    * Lets the Inspector's per-image panels show the selected tile (x = row, y = column).
+    *
+    * @param tile the selection's anchor tile, or null when nothing is selected
+    */
+   public void onSelectedTileChanged(Point tile) {
+      final TiledDataViewerDataViewerAPI viewer = mm2Viewer_;
+      if (viewer == null) {
+         return;
+      }
+      if (tile == null) {
+         viewer.clearSelectedTile();
+      } else {
+         viewer.selectTile(tile.x, tile.y);
       }
    }
 
@@ -3664,10 +3813,17 @@ public class ExplorerManager {
                     existing != null ? existing.copyBuilder()
                             : studio_.displays().channelDisplaySettingsBuilder();
             chBuilder.groupName(group).name(channelName);
-            org.micromanager.display.ChannelDisplaySettings remembered =
-                    RememberedDisplaySettings.loadChannel(studio_, group, channelName, null);
-            if (remembered != null && !remembered.getColor().equals(Color.WHITE)) {
-               chBuilder.color(remembered.getColor());
+            // First appearance of this channel (named above only once): use its remembered
+            // contrast and gamma as well, as initDisplaySettings() does for known channels.
+            ChannelDisplaySettings remembered = RememberedDisplaySettings.loadChannel(
+                    studio_, group, channelName, null, isRGB_);
+            if (remembered != null) {
+               if (!remembered.getColor().equals(Color.WHITE)) {
+                  chBuilder.color(remembered.getColor());
+               }
+               for (int c = 0; c < remembered.getNumberOfComponents(); c++) {
+                  chBuilder.component(c, remembered.getComponentSettings(c));
+               }
             }
             updated = current.copyBuilderWithChannelSettings(index, chBuilder.build()).build();
          } while (!viewer.compareAndSetDisplaySettings(current, updated));
@@ -3696,7 +3852,7 @@ public class ExplorerManager {
             // In current-settings mode, name the channel after the preset the scope is set to,
             // as Snap does. Outside that mode keep the plain "Default" fallback: the rest of
             // the code (initDisplaySettings() and the per-tile naming in
-            // acquireSingleTileBlocking()) uses "Default" there, and the names must agree.
+            // acquireSingleTile()) uses "Default" there, and the names must agree.
             // Only this one name is declared: TiledDataViewerDataProvider seeds its AxesBridge
             // from every name listed here and the Intensity Inspector sizes its histogram
             // panels to that count, so listing more would open a panel per unacquired preset.
@@ -3759,6 +3915,8 @@ public class ExplorerManager {
       try {
          SequenceSettings settings = studio_.acquisitions().getAcquisitionSettings();
          DisplaySettings.Builder dsBuilder = studio_.displays().displaySettingsBuilder();
+         copyViewerWideSettings(studio_.displays().displaySettingsFromProfile(
+               EXPLORER_DISPLAY_SETTINGS_KEY), dsBuilder);
          int displayChannelIndex = 0;
          // As in buildSummaryMetadata(): in current-settings mode the channels come from the
          // channel group, not the MDA, so fall through to the branch below.
@@ -3771,17 +3929,15 @@ public class ExplorerManager {
                   Color channelColor = settings.channels().get(i).color();
                   org.micromanager.display.ChannelDisplaySettings remembered =
                         RememberedDisplaySettings.loadChannel(
-                              studio_, channelGroup, channelName, null);
+                              studio_, channelGroup, channelName, null, isRGB_);
+                  // Everything remembered (contrast, gamma, visibility); the color is the
+                  // one in the MDA channel table.
                   org.micromanager.display.ChannelDisplaySettings.Builder chBuilder =
-                        studio_.displays().channelDisplaySettingsBuilder()
+                        (remembered != null ? remembered.copyBuilder()
+                              : studio_.displays().channelDisplaySettingsBuilder())
                               .groupName(channelGroup)
                               .name(channelName)
                               .color(channelColor);
-                  if (remembered != null) {
-                     for (int c = 0; c < remembered.getNumberOfComponents(); c++) {
-                        chBuilder.component(c, remembered.getComponentSettings(c));
-                     }
-                  }
                   dsBuilder.channel(displayChannelIndex, chBuilder.build());
                   displayChannelIndex++;
                }
@@ -3801,7 +3957,7 @@ public class ExplorerManager {
                     ? currentChannelName() : "Default";
             org.micromanager.display.ChannelDisplaySettings remembered =
                   RememberedDisplaySettings.loadChannel(
-                        studio_, channelGroup, channelName, null);
+                        studio_, channelGroup, channelName, null, isRGB_);
             if (remembered != null) {
                dsBuilder.channel(0, remembered);
                displayChannelIndex = 1;
@@ -3813,6 +3969,77 @@ public class ExplorerManager {
          }
       } catch (Exception e) {
          studio_.logs().logError(e, "Explorer: failed to init display settings");
+      }
+   }
+
+   /** Copies the settings that are not per channel; channels and color mode stay as built. */
+   private static void copyViewerWideSettings(DisplaySettings from, DisplaySettings.Builder to) {
+      if (from == null) {
+         return;
+      }
+      to.autostretch(from.isAutostretchEnabled())
+            .roiAutoscale(from.isROIAutoscaleEnabled())
+            .autoscaleIgnoredQuantile(from.getAutoscaleIgnoredQuantile())
+            .autoscaleIgnoringZeros(from.isAutoscaleIgnoringZeros())
+            .uniformChannelScaling(from.isUniformChannelScalingEnabled())
+            .histogramLogarithmic(from.isHistogramLogarithmic());
+   }
+
+   /**
+    * Remembers display settings changes in the profile, with the policy of MM's own viewers:
+    * live sessions are acquisitions and remember everything; reopened datasets only colors.
+    */
+   private void rememberDisplaySettings(DisplaySettingsChangedEvent event) {
+      final TiledDataViewerDataViewerAPI viewer = mm2Viewer_;
+      if (viewer == null || event.getDataViewer() != viewer) {
+         return;
+      }
+      final boolean live = !loadedData_;
+      DisplaySettings newSettings = event.getDisplaySettings();
+      DisplaySettings oldSettings = event.getPreviousDisplaySettings();
+      // Autostretched ranges can be updated in place, so on this transition unchanged-looking
+      // channels still hold ranges that were never stored (see SnapLiveManager).
+      boolean autostretchTurnedOff = oldSettings != null
+            && oldSettings.isAutostretchEnabled() && !newSettings.isAutostretchEnabled();
+      String summaryGroup = null;
+      try {
+         summaryGroup = viewer.getDataProvider().getSummaryMetadata().getChannelGroup();
+      } catch (Exception e) {
+         // Fall back to the group stored in the channel settings only
+      }
+      for (int ch = 0; ch < newSettings.getNumberOfChannels(); ch++) {
+         ChannelDisplaySettings cds = newSettings.getChannelSettings(ch);
+         if (!autostretchTurnedOff && oldSettings != null
+               && ch < oldSettings.getNumberOfChannels()
+               && cds.equals(oldSettings.getChannelSettings(ch))) {
+            continue;
+         }
+         String name = cds.getName();
+         if (name == null || name.isEmpty()) {
+            continue; // not yet named (nameChannelInDisplaySettings): no stable key
+         }
+         String group = cds.getGroupName();
+         if ((group == null || group.isEmpty()) && summaryGroup != null) {
+            group = summaryGroup;
+         }
+         if (live) {
+            RememberedDisplaySettings.storeChannel(studio_, group, name, cds, isRGB_);
+         } else {
+            RememberedDisplaySettings.storeChannelColor(studio_, group, name, cds.getColor());
+         }
+      }
+      if (live && newSettings instanceof DefaultDisplaySettings) {
+         ((DefaultDisplaySettings) newSettings).saveToProfile(EXPLORER_DISPLAY_SETTINGS_KEY);
+      }
+   }
+
+   /** Subscriber on the viewer's event bus, kept apart from this class's Studio subscribers. */
+   private final class DisplaySettingsRecorder {
+      @Subscribe
+      public void onDisplaySettingsChanged(DisplaySettingsChangedEvent event) {
+         // Posted from the EDT, the render thread and the display executor; the profile
+         // writes are serialized on the EDT.
+         SwingUtilities.invokeLater(() -> rememberDisplaySettings(event));
       }
    }
 
@@ -3995,61 +4222,93 @@ public class ExplorerManager {
          return;
       }
 
-      double pxPerUm = computePxPerUm();
-      if (pxPerUm <= 0) {
+      AffineTransform stageToPx = computePxPerUm() > 0
+            ? stageToPixelTransform(vesselAnchorStageX_, vesselAnchorStageY_) : null;
+      if (stageToPx == null) {
          vesselOutlinePending_ = true;
          return;
       }
       vesselOutlinePending_ = false;
 
-      double widthPx  = vesselType_.getWidthUm()  * pxPerUm;
-      double heightPx = vesselType_.getHeightUm() * pxPerUm;
-
-      double tlX;
-      double tlY;
+      // MM convention: a sample's top-left has the lowest stage X and Y. Shapes are built in
+      // stage space and mapped through the affine, which may flip or rotate the display.
+      double wUm = vesselType_.getWidthUm();
+      double hUm = vesselType_.getHeightUm();
+      double minStageX;
+      double minStageY;
       if (vesselType_.isMultiWell()) {
          // vesselAnchorStageX_/Y_ holds the plate top-left in stage coordinates
          // (set by applyHcsCalibration or setVesselWellAnchor).
-         Point2D.Double plateTlPx = stageToPixel(vesselAnchorStageX_, vesselAnchorStageY_);
-         if (plateTlPx == null) {
-            vesselOutlinePending_ = true;
-            return;
-         }
-         tlX = plateTlPx.x;
-         tlY = plateTlPx.y;
+         minStageX = vesselAnchorStageX_;
+         minStageY = vesselAnchorStageY_;
       } else {
-         Point2D.Double anchorPx = stageToPixel(vesselAnchorStageX_, vesselAnchorStageY_);
-         if (anchorPx == null) {
-            vesselOutlinePending_ = true;
-            return;
-         }
          switch (vesselAnchorType_) {
             case TOP_LEFT:
-               tlX = anchorPx.x;
-               tlY = anchorPx.y;
+               minStageX = vesselAnchorStageX_;
+               minStageY = vesselAnchorStageY_;
                break;
             case TOP_RIGHT:
-               tlX = anchorPx.x - widthPx;
-               tlY = anchorPx.y;
+               minStageX = vesselAnchorStageX_ - wUm;
+               minStageY = vesselAnchorStageY_;
                break;
             case BOTTOM_LEFT:
-               tlX = anchorPx.x;
-               tlY = anchorPx.y - heightPx;
+               minStageX = vesselAnchorStageX_;
+               minStageY = vesselAnchorStageY_ - hUm;
                break;
             case BOTTOM_RIGHT:
-               tlX = anchorPx.x - widthPx;
-               tlY = anchorPx.y - heightPx;
+               minStageX = vesselAnchorStageX_ - wUm;
+               minStageY = vesselAnchorStageY_ - hUm;
                break;
             case CENTER:
             default:
-               tlX = anchorPx.x - widthPx / 2.0;
-               tlY = anchorPx.y - heightPx / 2.0;
+               minStageX = vesselAnchorStageX_ - wUm / 2.0;
+               minStageY = vesselAnchorStageY_ - hUm / 2.0;
                break;
          }
       }
-      dataSource_.setVesselOutline(vesselType_, tlX, tlY, widthPx, heightPx);
+      Shape outlinePx = stageToPx.createTransformedShape(
+            new Rectangle2D.Double(minStageX, minStageY, wUm, hUm));
+      List<Shape> wellsPx = new ArrayList<>();
+      if (vesselType_.isMultiWell()) {
+         double wellW = vesselType_.getWellWidthUm();
+         double wellH = vesselType_.getWellHeightUm();
+         for (int r = 0; r < vesselType_.getWellRows(); r++) {
+            for (int c = 0; c < vesselType_.getWellCols(); c++) {
+               double wx = minStageX + vesselType_.getFirstWellXUm()
+                     + c * vesselType_.getWellSpacingXUm() - wellW / 2.0;
+               double wy = minStageY + vesselType_.getFirstWellYUm()
+                     + r * vesselType_.getWellSpacingYUm() - wellH / 2.0;
+               Shape wellUm = vesselType_.isWellsCircular()
+                     ? new Ellipse2D.Double(wx, wy, wellW, wellH)
+                     : new Rectangle2D.Double(wx, wy, wellW, wellH);
+               wellsPx.add(stageToPx.createTransformedShape(wellUm));
+            }
+         }
+      }
+      dataSource_.setVesselOutline(vesselType_, outlinePx, wellsPx);
       redrawOverlay();
-      zoomToVessel(tlX, tlY, widthPx, heightPx);
+      Rectangle2D bounds = outlinePx.getBounds2D();
+      zoomToVessel(bounds.getX(), bounds.getY(), bounds.getWidth(), bounds.getHeight());
+   }
+
+   /**
+    * Affine equivalent of stageToPixel(), derived by probing it near (ox, oy) so it stays
+    * in sync with that method. Null if the pixel mapping is not ready.
+    */
+   private AffineTransform stageToPixelTransform(double ox, double oy) {
+      final double step = 1000.0;
+      Point2D.Double p0 = stageToPixel(ox, oy);
+      Point2D.Double px = stageToPixel(ox + step, oy);
+      Point2D.Double py = stageToPixel(ox, oy + step);
+      if (p0 == null || px == null || py == null) {
+         return null;
+      }
+      double m00 = (px.x - p0.x) / step;
+      double m10 = (px.y - p0.y) / step;
+      double m01 = (py.x - p0.x) / step;
+      double m11 = (py.y - p0.y) / step;
+      return new AffineTransform(m00, m10, m01, m11,
+            p0.x - m00 * ox - m01 * oy, p0.y - m10 * ox - m11 * oy);
    }
 
    private double computePxPerUm() {

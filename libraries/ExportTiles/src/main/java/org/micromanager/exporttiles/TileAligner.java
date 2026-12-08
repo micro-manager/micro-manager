@@ -15,7 +15,6 @@ import java.util.function.IntConsumer;
 import mmcorej.TaggedImage;
 import mmcorej.org.json.JSONObject;
 import org.micromanager.imageprocessing.ImageTransformUtils;
-import org.micromanager.ndtiffstorage.NDTiffStorage;
 import org.micromanager.tileddataprovider.TiledDataProviderAPI;
 
 /**
@@ -242,8 +241,8 @@ public class TileAligner {
    private Set<Point> collectTiles() {
       Set<Point> result = new HashSet<>();
       for (HashMap<String, Object> stored : storage_.getAxesSet()) {
-         if (!stored.containsKey(NDTiffStorage.ROW_AXIS)
-                 || !stored.containsKey(NDTiffStorage.COL_AXIS)) {
+         if (!stored.containsKey(TiledDataProviderAPI.ROW_AXIS)
+                 || !stored.containsKey(TiledDataProviderAPI.COL_AXIS)) {
             continue;
          }
          boolean matches = true;
@@ -259,8 +258,8 @@ public class TileAligner {
             }
          }
          if (matches) {
-            int r = ((Number) stored.get(NDTiffStorage.ROW_AXIS)).intValue();
-            int c = ((Number) stored.get(NDTiffStorage.COL_AXIS)).intValue();
+            int r = ((Number) stored.get(TiledDataProviderAPI.ROW_AXIS)).intValue();
+            int c = ((Number) stored.get(TiledDataProviderAPI.COL_AXIS)).intValue();
             result.add(new Point(c, r)); // x=col, y=row
          }
       }
@@ -971,8 +970,8 @@ public class TileAligner {
 
    private HashMap<String, Object> buildAxesForTile(int row, int col, String chName) {
       for (HashMap<String, Object> stored : storage_.getAxesSet()) {
-         if (!stored.containsKey(NDTiffStorage.ROW_AXIS)
-                 || !stored.containsKey(NDTiffStorage.COL_AXIS)) {
+         if (!stored.containsKey(TiledDataProviderAPI.ROW_AXIS)
+                 || !stored.containsKey(TiledDataProviderAPI.COL_AXIS)) {
             continue;
          }
          boolean matches = true;
@@ -997,8 +996,8 @@ public class TileAligner {
             }
          }
          HashMap<String, Object> axes = new HashMap<>(stored);
-         axes.put(NDTiffStorage.ROW_AXIS, row);
-         axes.put(NDTiffStorage.COL_AXIS, col);
+         axes.put(TiledDataProviderAPI.ROW_AXIS, row);
+         axes.put(TiledDataProviderAPI.COL_AXIS, col);
          return axes;
       }
       return null;
