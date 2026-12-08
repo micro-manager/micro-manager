@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import mmcorej.TaggedImage;
 import mmcorej.org.json.JSONArray;
 import mmcorej.org.json.JSONException;
@@ -44,6 +46,10 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
    private final SummaryMetadata summaryMetadata_;
    // {row, column} of the most recently arrived tile, or null.
    private volatile int[] latestTile_;
+   // Image keys per tile, so a tile lookup need not copy and scan the whole key set. Built
+   // from the key set on first use, then kept current by newImageArrived(axes).
+   private final Map<Long, Set<HashMap<String, Object>>> keysByTile_ = new ConcurrentHashMap<>();
+   private volatile boolean tileIndexBuilt_ = false;
 
    /**
     * Construct a data provider wrapping the given NDTiff storage.
@@ -157,10 +163,20 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
    }
 
    private Image findImage(Coords position, int[] tile) throws IOException {
+      Iterable<HashMap<String, Object>> keys;
+      if (tile == null) {
+         keys = storage_.getAxesSet();
+      } else {
+         buildTileIndexOnce();
+         keys = keysByTile_.get(tileId(tile[0], tile[1]));
+         if (keys == null) {
+            return null;
+         }
+      }
       Object channel = axesBridge_.getChannelValue(position.getChannel());
-      for (HashMap<String, Object> key : storage_.getAxesSet()) {
+      for (HashMap<String, Object> key : keys) {
          boolean matches = true;
-         for (java.util.Map.Entry<String, Object> e : key.entrySet()) {
+         for (Map.Entry<String, Object> e : key.entrySet()) {
             String axis = e.getKey();
             Object value = e.getValue();
             if (TiledDataProviderAPI.ROW_AXIS.equals(axis)) {
@@ -188,10 +204,39 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
       return null;
    }
 
+   private static long tileId(int row, int column) {
+      return ((long) row << 32) | (column & 0xFFFFFFFFL);
+   }
+
+   private void buildTileIndexOnce() {
+      if (tileIndexBuilt_) {
+         return;
+      }
+      synchronized (keysByTile_) {
+         if (!tileIndexBuilt_) {
+            for (HashMap<String, Object> key : storage_.getAxesSet()) {
+               indexKey(key);
+            }
+            tileIndexBuilt_ = true;
+         }
+      }
+   }
+
+   private void indexKey(HashMap<String, Object> axes) {
+      Object row = axes.get(TiledDataProviderAPI.ROW_AXIS);
+      Object col = axes.get(TiledDataProviderAPI.COL_AXIS);
+      if (row instanceof Number && col instanceof Number) {
+         keysByTile_.computeIfAbsent(
+               tileId(((Number) row).intValue(), ((Number) col).intValue()),
+               k -> ConcurrentHashMap.newKeySet()).add(new HashMap<>(axes));
+      }
+   }
+
    private void recordLatestTile(HashMap<String, Object> axes) {
       Object row = axes.get(TiledDataProviderAPI.ROW_AXIS);
       Object col = axes.get(TiledDataProviderAPI.COL_AXIS);
       if (row instanceof Number && col instanceof Number) {
+         indexKey(axes);
          latestTile_ = new int[] {((Number) row).intValue(), ((Number) col).intValue()};
       }
    }

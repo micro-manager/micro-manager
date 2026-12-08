@@ -488,7 +488,8 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       }
       // Callers (e.g. Plane Metadata) treat the first image as the one shown, so
       // the channel selected on the slider goes first.
-      Image current = dataProvider_.getFullResImageAtPosition(position, selectedTile_);
+      final int[] tile = selectedTile_;
+      Image current = dataProvider_.getFullResImageAtPosition(position, tile);
       if (current != null) {
          images.add(current);
       }
@@ -501,14 +502,7 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
             continue;
          }
          Coords chCoords = position.copyBuilder().channel(i).build();
-         Image img = dataProvider_.getImage(chCoords);
-         if (img != null) {
-            images.add(img);
-         }
-      }
-      // If no multi-channel data, try getting the image at exact position
-      if (images.isEmpty()) {
-         Image img = dataProvider_.getImage(position);
+         Image img = dataProvider_.getFullResImageAtPosition(chCoords, tile);
          if (img != null) {
             images.add(img);
          }
@@ -1023,6 +1017,12 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
          tiledDataViewer_.update();
       }
 
+      // Not tied to the stats below: those are skipped while autostretch is off.
+      if (current == null || !current.equals(newPosition)) {
+         final Coords shownPosition = newPosition;
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
+      }
+
       // Skip redundant stats when accumulate mode has a pending new-image
       // request for the current channel (newImageArrived already submitted one)
       if (accumulateMode_) {
@@ -1034,18 +1034,9 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Submit stats computation request asynchronously so disk I/O does not
       // block TiledDataViewer's render thread
       final Coords statsPosition = newPosition;
-      if (channelChanged) {
-         // Stats (and their DisplayDidShowImageEvent) are skipped while autostretch is
-         // off, so tell the Plane Metadata/Comments panels about the new channel here.
-         statsExecutor_.submit(() -> postShownImageEvent(statsPosition));
-      }
       statsExecutor_.submit(() -> submitStatsRequest(statsPosition));
    }
 
-   /**
-    * Posts a DisplayDidShowImageEvent for the full-resolution image of the channel (and
-    * z/time) at {@code position}, so the Plane Metadata/Comments panels show that plane.
-    */
    @Override
    public void selectTile(int row, int column) {
       selectedTile_ = new int[] {row, column};
@@ -1066,6 +1057,10 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       statsExecutor_.submit(() -> postShownImageEvent(position));
    }
 
+   /**
+    * Posts a DisplayDidShowImageEvent for the full-resolution image of the channel (and
+    * z/time) at {@code position}, so the Plane Metadata/Comments panels show that plane.
+    */
    private void postShownImageEvent(Coords position) {
       if (closed_ || position == null) {
          return;
