@@ -61,7 +61,9 @@ import org.micromanager.data.Metadata;
 import org.micromanager.data.SummaryMetadata;
 import org.micromanager.data.internal.DefaultMetadata;
 import org.micromanager.data.internal.DefaultSummaryMetadata;
+import org.micromanager.display.ChannelDisplaySettings;
 import org.micromanager.display.DisplaySettings;
+import org.micromanager.display.DisplaySettingsChangedEvent;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
 import org.micromanager.events.NewPositionListEvent;
@@ -111,6 +113,8 @@ public class ExplorerManager {
 
    private static final int SAVING_QUEUE_SIZE = 30;
    private static final String MM_DISPLAY_SETTINGS_FILE = "mm_display_settings.json";
+   // Profile key of the viewer-wide display settings (autostretch etc.) of live sessions.
+   private static final String EXPLORER_DISPLAY_SETTINGS_KEY = "ExplorerDisplaySettings";
    private static final String VIEW_STATE_FILE = "view_state.json";
    private static final java.time.format.DateTimeFormatter RECEIVED_TIME_FORMAT =
          java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS Z")
@@ -159,6 +163,7 @@ public class ExplorerManager {
    private boolean loadedData_ = false;
    private volatile boolean keepTempDataOnClose_ = false;
    private DisplaySettings pendingMMDisplaySettings_ = null;
+   private final DisplaySettingsRecorder displaySettingsRecorder_ = new DisplaySettingsRecorder();
    private JSONObject pendingViewState_ = null;
    private String storageDir_;
    private String acqName_;
@@ -432,6 +437,7 @@ public class ExplorerManager {
          mm2Viewer_.setAccumulateStats(true);
 
          initDisplaySettings(summaryMetadataJson);
+         mm2Viewer_.registerForEvents(displaySettingsRecorder_);
 
          viewer_ = mm2Viewer_.getTiledDataViewer();
          dataSource_.setViewer(viewer_);
@@ -617,6 +623,7 @@ public class ExplorerManager {
                studio_, dataSource_, acqInterface, mm2DataProvider_,
                summaryMetadata, pixelSizeUm_, isRGB_);
          mm2Viewer_.setAccumulateStats(true);
+         mm2Viewer_.registerForEvents(displaySettingsRecorder_);
 
          // Load saved MM display settings or derive from heuristics. Applying these is
          // deferred until after initializeViewerToLoaded() has registered the channels
@@ -845,6 +852,7 @@ public class ExplorerManager {
       pendingViewState_ = null;
 
       if (mm2Viewer_ != null) {
+         mm2Viewer_.unregisterForEvents(displaySettingsRecorder_);
          mm2Viewer_.close();
          mm2Viewer_ = null;
       }
@@ -995,7 +1003,13 @@ public class ExplorerManager {
          return;
       }
       viewerClosing_ = true;
+      capturePendingViewerState();
+      closeViewerReferences();
+      stopExplore(!loadedData_ && !keepTempDataOnClose_);
+   }
 
+   /** Records the viewer's display settings and view for writeSettingsToTempDir(). */
+   private void capturePendingViewerState() {
       if (mm2Viewer_ != null) {
          try {
             pendingMMDisplaySettings_ = mm2Viewer_.getDisplaySettings();
@@ -1010,9 +1024,6 @@ public class ExplorerManager {
             studio_.logs().logError(e);
          }
       }
-
-      closeViewerReferences();
-      stopExplore(!loadedData_ && !keepTempDataOnClose_);
    }
 
    /**
@@ -1074,6 +1085,8 @@ public class ExplorerManager {
             if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) {
                File destDir = chooser.getSelectedFile();
                FileDialogs.storePath(FileDialogs.MM_DATA_SET, destDir);
+               // The viewer is still open here: onViewerClosed() has not captured anything.
+               capturePendingViewerState();
                writeSettingsToTempDir();
                if (saveDataTo(destDir)) {
                   return true;
@@ -1087,6 +1100,7 @@ public class ExplorerManager {
 
    private void closeViewerReferences() {
       if (mm2Viewer_ != null) {
+         mm2Viewer_.unregisterForEvents(displaySettingsRecorder_);
          mm2Viewer_.closeWithoutTiledDataViewer();
       }
       mm2Viewer_ = null;
@@ -3782,10 +3796,17 @@ public class ExplorerManager {
                     existing != null ? existing.copyBuilder()
                             : studio_.displays().channelDisplaySettingsBuilder();
             chBuilder.groupName(group).name(channelName);
-            org.micromanager.display.ChannelDisplaySettings remembered =
-                    RememberedDisplaySettings.loadChannel(studio_, group, channelName, null);
-            if (remembered != null && !remembered.getColor().equals(Color.WHITE)) {
-               chBuilder.color(remembered.getColor());
+            // First appearance of this channel (named above only once): use its remembered
+            // contrast and gamma as well, as initDisplaySettings() does for known channels.
+            ChannelDisplaySettings remembered = RememberedDisplaySettings.loadChannel(
+                    studio_, group, channelName, null, isRGB_);
+            if (remembered != null) {
+               if (!remembered.getColor().equals(Color.WHITE)) {
+                  chBuilder.color(remembered.getColor());
+               }
+               for (int c = 0; c < remembered.getNumberOfComponents(); c++) {
+                  chBuilder.component(c, remembered.getComponentSettings(c));
+               }
             }
             updated = current.copyBuilderWithChannelSettings(index, chBuilder.build()).build();
          } while (!viewer.compareAndSetDisplaySettings(current, updated));
@@ -3877,6 +3898,8 @@ public class ExplorerManager {
       try {
          SequenceSettings settings = studio_.acquisitions().getAcquisitionSettings();
          DisplaySettings.Builder dsBuilder = studio_.displays().displaySettingsBuilder();
+         copyViewerWideSettings(studio_.displays().displaySettingsFromProfile(
+               EXPLORER_DISPLAY_SETTINGS_KEY), dsBuilder);
          int displayChannelIndex = 0;
          // As in buildSummaryMetadata(): in current-settings mode the channels come from the
          // channel group, not the MDA, so fall through to the branch below.
@@ -3889,17 +3912,15 @@ public class ExplorerManager {
                   Color channelColor = settings.channels().get(i).color();
                   org.micromanager.display.ChannelDisplaySettings remembered =
                         RememberedDisplaySettings.loadChannel(
-                              studio_, channelGroup, channelName, null);
+                              studio_, channelGroup, channelName, null, isRGB_);
+                  // Everything remembered (contrast, gamma, visibility); the color is the
+                  // one in the MDA channel table.
                   org.micromanager.display.ChannelDisplaySettings.Builder chBuilder =
-                        studio_.displays().channelDisplaySettingsBuilder()
+                        (remembered != null ? remembered.copyBuilder()
+                              : studio_.displays().channelDisplaySettingsBuilder())
                               .groupName(channelGroup)
                               .name(channelName)
                               .color(channelColor);
-                  if (remembered != null) {
-                     for (int c = 0; c < remembered.getNumberOfComponents(); c++) {
-                        chBuilder.component(c, remembered.getComponentSettings(c));
-                     }
-                  }
                   dsBuilder.channel(displayChannelIndex, chBuilder.build());
                   displayChannelIndex++;
                }
@@ -3919,7 +3940,7 @@ public class ExplorerManager {
                     ? currentChannelName() : "Default";
             org.micromanager.display.ChannelDisplaySettings remembered =
                   RememberedDisplaySettings.loadChannel(
-                        studio_, channelGroup, channelName, null);
+                        studio_, channelGroup, channelName, null, isRGB_);
             if (remembered != null) {
                dsBuilder.channel(0, remembered);
                displayChannelIndex = 1;
@@ -3931,6 +3952,77 @@ public class ExplorerManager {
          }
       } catch (Exception e) {
          studio_.logs().logError(e, "Explorer: failed to init display settings");
+      }
+   }
+
+   /** Copies the settings that are not per channel; channels and color mode stay as built. */
+   private static void copyViewerWideSettings(DisplaySettings from, DisplaySettings.Builder to) {
+      if (from == null) {
+         return;
+      }
+      to.autostretch(from.isAutostretchEnabled())
+            .roiAutoscale(from.isROIAutoscaleEnabled())
+            .autoscaleIgnoredQuantile(from.getAutoscaleIgnoredQuantile())
+            .autoscaleIgnoringZeros(from.isAutoscaleIgnoringZeros())
+            .uniformChannelScaling(from.isUniformChannelScalingEnabled())
+            .histogramLogarithmic(from.isHistogramLogarithmic());
+   }
+
+   /**
+    * Remembers display settings changes in the profile, with the policy of MM's own viewers:
+    * live sessions are acquisitions and remember everything; reopened datasets only colors.
+    */
+   private void rememberDisplaySettings(DisplaySettingsChangedEvent event) {
+      final TiledDataViewerDataViewerAPI viewer = mm2Viewer_;
+      if (viewer == null || event.getDataViewer() != viewer) {
+         return;
+      }
+      final boolean live = !loadedData_;
+      DisplaySettings newSettings = event.getDisplaySettings();
+      DisplaySettings oldSettings = event.getPreviousDisplaySettings();
+      // Autostretched ranges can be updated in place, so on this transition unchanged-looking
+      // channels still hold ranges that were never stored (see SnapLiveManager).
+      boolean autostretchTurnedOff = oldSettings != null
+            && oldSettings.isAutostretchEnabled() && !newSettings.isAutostretchEnabled();
+      String summaryGroup = null;
+      try {
+         summaryGroup = viewer.getDataProvider().getSummaryMetadata().getChannelGroup();
+      } catch (Exception e) {
+         // Fall back to the group stored in the channel settings only
+      }
+      for (int ch = 0; ch < newSettings.getNumberOfChannels(); ch++) {
+         ChannelDisplaySettings cds = newSettings.getChannelSettings(ch);
+         if (!autostretchTurnedOff && oldSettings != null
+               && ch < oldSettings.getNumberOfChannels()
+               && cds.equals(oldSettings.getChannelSettings(ch))) {
+            continue;
+         }
+         String name = cds.getName();
+         if (name == null || name.isEmpty()) {
+            continue; // not yet named (nameChannelInDisplaySettings): no stable key
+         }
+         String group = cds.getGroupName();
+         if ((group == null || group.isEmpty()) && summaryGroup != null) {
+            group = summaryGroup;
+         }
+         if (live) {
+            RememberedDisplaySettings.storeChannel(studio_, group, name, cds, isRGB_);
+         } else {
+            RememberedDisplaySettings.storeChannelColor(studio_, group, name, cds.getColor());
+         }
+      }
+      if (live && newSettings instanceof DefaultDisplaySettings) {
+         ((DefaultDisplaySettings) newSettings).saveToProfile(EXPLORER_DISPLAY_SETTINGS_KEY);
+      }
+   }
+
+   /** Subscriber on the viewer's event bus, kept apart from this class's Studio subscribers. */
+   private final class DisplaySettingsRecorder {
+      @Subscribe
+      public void onDisplaySettingsChanged(DisplaySettingsChangedEvent event) {
+         // Posted from the EDT, the render thread and the display executor; the profile
+         // writes are serialized on the EDT.
+         SwingUtilities.invokeLater(() -> rememberDisplaySettings(event));
       }
    }
 
