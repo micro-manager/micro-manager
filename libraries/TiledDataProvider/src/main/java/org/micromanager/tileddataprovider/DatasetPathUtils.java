@@ -145,8 +145,8 @@ public final class DatasetPathUtils {
             return true;
          }
          for (HashMap<String, Object> axes : storage.getAxesSet()) {
-            if (axes.containsKey(NDTiffStorage.ROW_AXIS)
-                  || axes.containsKey(NDTiffStorage.COL_AXIS)) {
+            if (axes.containsKey(TiledDataProviderAPI.ROW_AXIS)
+                  || axes.containsKey(TiledDataProviderAPI.COL_AXIS)) {
                return true;
             }
          }

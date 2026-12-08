@@ -28,9 +28,9 @@ import mmcorej.org.json.JSONObject;
  *       <td>Time-point index (0-based).</td></tr>
  *   <tr><td>{@code "position"}</td><td>{@code Integer}</td>
  *       <td>Stage-position index (0-based), used in multi-position acquisitions.</td></tr>
- *   <tr><td>{@code NDTiffStorage.ROW_AXIS} ({@code "row"})</td><td>{@code Integer}</td>
+ *   <tr><td>{@link #ROW_AXIS} ({@code "row"})</td><td>{@code Integer}</td>
  *       <td>Tile row index, present only in tiled/explore datasets.</td></tr>
- *   <tr><td>{@code NDTiffStorage.COL_AXIS} ({@code "column"})</td><td>{@code Integer}</td>
+ *   <tr><td>{@link #COL_AXIS} ({@code "column"})</td><td>{@code Integer}</td>
  *       <td>Tile column index, present only in tiled/explore datasets.</td></tr>
  * </table>
  *
@@ -70,8 +70,8 @@ public interface TiledDataProviderAPI {
     * concurrently with ongoing writes, though a snapshot is returned and may be
     * stale by the time it is used.</p>
     *
-    * <p>For tiled datasets every map will contain {@code NDTiffStorage.ROW_AXIS}
-    * and {@code NDTiffStorage.COL_AXIS} in addition to any channel / z / time axes.
+    * <p>For tiled datasets every map will contain {@link #ROW_AXIS}
+    * and {@link #COL_AXIS} in addition to any channel / z / time axes.
     * Do not modify the returned maps; copy them before making changes.</p>
     *
     * @return an unmodifiable-or-defensive snapshot of all stored image keys

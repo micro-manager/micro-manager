@@ -29,8 +29,8 @@ public class DatasetPathUtilsTest {
 
    private static HashMap<String, Object> tileAxes(int row, int col) {
       HashMap<String, Object> axes = new HashMap<>();
-      axes.put(NDTiffStorage.ROW_AXIS, row);
-      axes.put(NDTiffStorage.COL_AXIS, col);
+      axes.put(TiledDataProviderAPI.ROW_AXIS, row);
+      axes.put(TiledDataProviderAPI.COL_AXIS, col);
       return axes;
    }
 

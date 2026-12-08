@@ -51,8 +51,8 @@ import org.micromanager.ndtiffstorage.MultiresNDTiffAPI;
  */
 public final class OMEBigTiffTiledStorage implements MultiresNDTiffAPI {
 
-   private static final String ROW = org.micromanager.ndtiffstorage.NDTiffStorage.ROW_AXIS;
-   private static final String COL = org.micromanager.ndtiffstorage.NDTiffStorage.COL_AXIS;
+   private static final String ROW = TiledDataProviderAPI.ROW_AXIS;
+   private static final String COL = TiledDataProviderAPI.COL_AXIS;
    private static final String DISPLAY_SETTINGS_KEY = "mmDisplaySettings";
    private static final String DESCRIPTOR_FILE = "mm-bigtiff.json";
    private static final long MAX_ARRAY = Integer.MAX_VALUE - 8L;
