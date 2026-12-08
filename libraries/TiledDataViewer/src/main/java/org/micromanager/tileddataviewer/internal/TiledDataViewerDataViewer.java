@@ -484,13 +484,18 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       if (position == null) {
          return images;
       }
-      // Fetch one image per active channel
+      // Callers (e.g. Plane Metadata) treat the first image as the one shown, so
+      // the channel selected on the slider goes first.
+      Image current = dataProvider_.getFullResImageAtPosition(position);
+      if (current != null) {
+         images.add(current);
+      }
       List<String> channels = axesBridge_.getChannelNames();
       DisplaySettings ds = getDisplaySettings();
       for (int i = 0; i < channels.size(); i++) {
          boolean visible = (i < ds.getNumberOfChannels())
                ? ds.isChannelVisible(i) : true;
-         if (!visible) {
+         if (!visible || (current != null && i == position.getChannel())) {
             continue;
          }
          Coords chCoords = position.copyBuilder().channel(i).build();
@@ -1148,11 +1153,13 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Delay submission until after pending EDT tasks (e.g. histogram panel
       // creation from DataProviderHasNewImageEvent) so panels exist first.
       SwingUtilities.invokeLater(() -> {
-         // Use channel=0 as the nominal display position for the request;
-         // the Inspector routes each ImageStats to its panel via the individual
-         // image coords, not the request's nominal position.
-         Coords nominalPosition = tagged.get(0).getCoords();
-         setDisplayPosition(nominalPosition);
+         // The Inspector routes each ImageStats via the image coords, not the request's
+         // nominal position; keep the slider's channel so Plane Metadata stays on it.
+         Coords nominalPosition = getDisplayPosition();
+         if (nominalPosition == null) {
+            nominalPosition = tagged.get(0).getCoords();
+            setDisplayPosition(nominalPosition);
+         }
          ImageStatsRequest request = ImageStatsRequest.create(
                nominalPosition, tagged, BoundsRectAndMask.unselected());
          computeQueue_.submitRequest(request);
