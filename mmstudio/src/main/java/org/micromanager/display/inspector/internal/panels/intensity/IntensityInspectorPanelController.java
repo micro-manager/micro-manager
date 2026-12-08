@@ -111,6 +111,9 @@ public class IntensityInspectorPanelController
    private final JSpinner percentileSpinner_ = new JSpinner();
    private final JLabel ignoreLabel_ = new JLabel(")");
    private boolean ignoreSpinnerChangeEvents_ = false;
+   // Showing queued (possibly stale) settings must not write them back to the viewer: two
+   // stale events would otherwise flip the color mode back and forth forever.
+   private boolean ignoreColorModeEvents_ = false;
    private Boolean displaySettingsUpdateSuspended_ = false;
    private final JPanel channelHistogramsPanel_ = new JPanel();
 
@@ -234,7 +237,11 @@ public class IntensityInspectorPanelController
       colorModeComboBox_.addItem(ColorModeCell.Item.INVERTED_GRAYSCALE_LUT);
       // Prevent "Composite" from slowly flashing
       colorModeComboBox_.getModel().setSelectedItem(null);
-      colorModeComboBox_.addActionListener((ActionEvent e) -> handleColorMode());
+      colorModeComboBox_.addActionListener((ActionEvent e) -> {
+         if (!ignoreColorModeEvents_) {
+            handleColorMode();
+         }
+      });
 
       autostretchCheckBox_.setText("Autostretch");
       autostretchCheckBox_.addActionListener((ActionEvent e) -> handleAutostretch());
@@ -605,29 +612,34 @@ public class IntensityInspectorPanelController
 
       // TODO Disable color mode and show RGB if image is RGB
 
-      switch (settings.getColorMode()) {
-         case COLOR:
-            colorModeComboBox_.setSelectedItem(ColorModeCell.Item.COLOR);
-            break;
-         case COMPOSITE:
-            colorModeComboBox_.setSelectedItem(ColorModeCell.Item.COMPOSITE);
-            break;
-         case HIGHLIGHT_LIMITS:
-            colorModeComboBox_.setSelectedItem(ColorModeCell.Item.HILIGHT_SAT);
-            break;
-         case FIRE:
-            colorModeComboBox_.setSelectedItem(ColorModeCell.Item.FIRE_LUT);
-            break;
-         case RED_HOT:
-            colorModeComboBox_.setSelectedItem(ColorModeCell.Item.RED_HOT_LUT);
-            break;
-         case INVERTED_GRAYSCALE:
-            colorModeComboBox_.setSelectedItem(ColorModeCell.Item.INVERTED_GRAYSCALE_LUT);
-            break;
-         case GRAYSCALE:
-         default: // Use grayscale for unknown mode
-            colorModeComboBox_.setSelectedItem(ColorModeCell.Item.GRAYSCALE);
-            break;
+      ignoreColorModeEvents_ = true;
+      try {
+         switch (settings.getColorMode()) {
+            case COLOR:
+               colorModeComboBox_.setSelectedItem(ColorModeCell.Item.COLOR);
+               break;
+            case COMPOSITE:
+               colorModeComboBox_.setSelectedItem(ColorModeCell.Item.COMPOSITE);
+               break;
+            case HIGHLIGHT_LIMITS:
+               colorModeComboBox_.setSelectedItem(ColorModeCell.Item.HILIGHT_SAT);
+               break;
+            case FIRE:
+               colorModeComboBox_.setSelectedItem(ColorModeCell.Item.FIRE_LUT);
+               break;
+            case RED_HOT:
+               colorModeComboBox_.setSelectedItem(ColorModeCell.Item.RED_HOT_LUT);
+               break;
+            case INVERTED_GRAYSCALE:
+               colorModeComboBox_.setSelectedItem(ColorModeCell.Item.INVERTED_GRAYSCALE_LUT);
+               break;
+            case GRAYSCALE:
+            default: // Use grayscale for unknown mode
+               colorModeComboBox_.setSelectedItem(ColorModeCell.Item.GRAYSCALE);
+               break;
+         }
+      } finally {
+         ignoreColorModeEvents_ = false;
       }
       ((ColorModeCell) colorModeComboBox_.getRenderer())
             .setChannelColors(settings.getAllChannelColors());
