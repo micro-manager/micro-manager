@@ -27,12 +27,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import javax.swing.JFileChooser;
@@ -1417,9 +1420,10 @@ public class ExplorerManager {
     * Moves the stage to tile (row, col) on the session's tile grid and acquires it. Callers must
     * submit this to {@code acquisitionExecutor_} so stage moves stay serialized.
     *
-    * @return true if the tile was acquired and stored; see {@link #acquireSingleTileBlocking}.
+    * @return completes with true once the tile is stored; see {@link #acquireSingleTile}.
     */
-   private boolean moveStageAndAcquireTile(int row, int col) throws Exception {
+   private CompletableFuture<Boolean> moveStageAndAcquireTile(int row, int col)
+         throws Exception {
       // Stage step in microns: derived from camera FOV (not pipeline-output tile size).
       // The pipeline may resize images, but the stage still moves by the camera FOV.
       double overlapFraction = overlapPercentage_ / 100.0;
@@ -1447,7 +1451,7 @@ public class ExplorerManager {
       studio_.core().waitForDevice(studio_.core().getXYStageDevice());
       Thread.sleep(100);
 
-      return acquireSingleTileBlocking(row, col);
+      return acquireSingleTile(row, col);
    }
 
    /**
@@ -1488,16 +1492,16 @@ public class ExplorerManager {
             redrawOverlay();
          });
 
-         Future<Boolean> future = acquisitionExecutor_.submit(
+         Future<CompletableFuture<Boolean>> future = acquisitionExecutor_.submit(
                () -> moveStageAndAcquireTile(row, col));
-         boolean acquired;
+         CompletableFuture<Boolean> stored;
          try {
-            acquired = future.get();
+            stored = future.get();
          } catch (ExecutionException ee) {
             Throwable cause = ee.getCause();
             throw cause instanceof Exception ? (Exception) cause : ee;
          }
-         if (!acquired) {
+         if (!waitForTileStored(stored)) {
             throw new IOException("Explorer: failed to acquire or store tile at row="
                     + row + ", col=" + col);
          }
@@ -1507,6 +1511,22 @@ public class ExplorerManager {
                dataSource_.setAcquisitionInProgress(false);
                frame_.setAcquisitionInProgress(false);
             });
+         }
+      }
+   }
+
+   /**
+    * Waits for a tile's background write. Polls so a session stopped meanwhile (whose
+    * shutdownNow() drops the queued completion task) cannot hang the caller.
+    */
+   private boolean waitForTileStored(CompletableFuture<Boolean> stored) throws Exception {
+      while (true) {
+         try {
+            return stored.get(500, TimeUnit.MILLISECONDS);
+         } catch (TimeoutException e) {
+            if (!exploring_) {
+               throw new IOException("Explorer: session stopped before the tile was stored");
+            }
          }
       }
    }
@@ -1525,14 +1545,16 @@ public class ExplorerManager {
    }
 
    /**
-    * Acquires a single tile synchronously via the MM acquisition engine.
+    * Acquires a single tile via the MM acquisition engine and hands its images to storage.
+    * Returns once the images are acquired; the disk write (and the tile's marking/display)
+    * finishes on displayExecutor_, so the next stage move overlaps the write.
     * Images pass through the active application pipeline automatically.
     * This is called from within the acquisition executor.
     *
-    * @return true if at least one image for this tile was acquired and stored; false if the
-    *     test acquisition failed, produced no images, or every image failed to store
+    * @return completes with true if at least one image for this tile was stored; false if
+    *     the test acquisition failed, produced no images, or every image failed to store
     */
-   private boolean acquireSingleTileBlocking(int row, int col) {
+   private CompletableFuture<Boolean> acquireSingleTile(int row, int col) {
       try {
          SequenceSettings settings = studio_.acquisitions().getAcquisitionSettings();
 
@@ -1595,14 +1617,14 @@ public class ExplorerManager {
          if (testStore == null) {
             studio_.logs().showError("Explorer: test acquisition failed at row="
                     + row + ", col=" + col);
-            return false;
+            return CompletableFuture.completedFuture(false);
          }
 
          if (testStore.getNumImages() == 0) {
             studio_.logs().showError("Explorer: test acquisition produced no images at row="
                     + row + ", col=" + col);
             freezeAndClose(testStore);
-            return false;
+            return CompletableFuture.completedFuture(false);
          }
 
          // If this is the first tile, update tile dimensions from actual pipeline output
@@ -1684,8 +1706,7 @@ public class ExplorerManager {
 
          // Store each channel image
          SummaryMetadata summaryMeta = testStore.getSummaryMetadata();
-         List<HashMap<String, Object>> storedAxes = new ArrayList<>();
-         List<Image> storedImages = new ArrayList<>();
+         List<PendingStore> submitted = new ArrayList<>();
 
          List<Coords> allCoords = new ArrayList<>();
          testStore.getUnorderedImageCoords().forEach(allCoords::add);
@@ -1736,82 +1757,47 @@ public class ExplorerManager {
                     ? currentModeChannel : summaryMeta.getSafeChannelName(channelIndex);
             // Pass the z-slice index only for z-stacks (-1 means "no z axis").
             int zIndex = isZStack ? c.getZSlice() : -1;
-            HashMap<String, Object> axes = storeImage(img, row, col, channelName, zIndex);
-            if (axes != null) {
-               storedAxes.add(axes);
-               storedImages.add(img);
+            PendingStore pending = submitImage(img, row, col, channelName, zIndex);
+            if (pending != null) {
+               submitted.add(pending);
             }
-         }
-
-         // Marking an empty tile acquired would make the overlay/read path treat it as complete.
-         if (!storedAxes.isEmpty()) {
-            dataSource_.markTileAcquired(row, col);
-         }
-
-         if (displayExecutor_ != null && viewer_ != null && !storedAxes.isEmpty()) {
-            final List<Image> tileImages = storedImages;
-            final List<HashMap<String, Object>> fullAxesList = new ArrayList<>(storedAxes);
-            final List<HashMap<String, Object>> displayAxesList = new ArrayList<>();
-            for (HashMap<String, Object> axes : storedAxes) {
-               HashMap<String, Object> displayAxes = new HashMap<>(axes);
-               displayAxes.remove("row");
-               displayAxes.remove("column");
-               displayAxesList.add(displayAxes);
-            }
-            final int tileRow = row;
-            final int tileCol = col;
-            displayExecutor_.submit(() -> {
-               // Snapshot every field this task touches: stopExplore() nulls them from
-               // another thread, and its shutdownNow() only interrupts this task, it does
-               // not wait for it to finish. Re-reading a field mid-task can therefore see
-               // it change from non-null to null between the guard and the call.
-               final TiledDataViewerDataViewerAPI viewerRef = mm2Viewer_;
-               final TiledDataViewerDataProviderAPI providerRef = mm2DataProvider_;
-               final ExplorerDataSource dataSourceRef = dataSource_;
-               for (int i = 0; i < tileImages.size() && i < displayAxesList.size(); i++) {
-                  if (providerRef != null) {
-                     // Use axes-only overload so the image is re-read from storage,
-                     // ensuring per-image metadata tags are included.
-                     providerRef.newImageArrived(fullAxesList.get(i));
-                  }
-                  try {
-                     viewer_.newImageArrived(displayAxesList.get(i));
-                  } catch (NullPointerException e) {
-                     // NDViewer histogram not yet initialized
-                  }
-               }
-               if (viewerRef != null) {
-                  viewerRef.newTileArrived(tileImages, displayAxesList);
-                  // newTileArrived has now assigned an MM channel index to any channel this
-                  // tile introduced; give it its name so the Inspector does not label it
-                  // "channel <n>" (only the session's first channel is in the metadata).
-                  if (providerRef != null) {
-                     for (HashMap<String, Object> axes : displayAxesList) {
-                        Object ch = axes.get("channel");
-                        if (ch instanceof String) {
-                           nameChannelInDisplaySettings((String) ch,
-                                   providerRef.getChannelIndex((String) ch));
-                        }
-                     }
-                  }
-               }
-               try {
-                  viewer_.update();
-               } catch (NullPointerException e) {
-                  // NDViewer histogram not yet initialized
-               }
-               if (dataSourceRef != null) {
-                  dataSourceRef.removePendingTile(tileRow, tileCol);
-               }
-               redrawOverlay();
-            });
-         } else {
-            dataSource_.removePendingTile(row, col);
-            redrawOverlay();
          }
 
          freezeAndClose(testStore);
-         return !storedAxes.isEmpty();
+
+         CompletableFuture<Boolean> result = new CompletableFuture<>();
+         Runnable completion = () -> {
+            List<HashMap<String, Object>> storedAxes = new ArrayList<>();
+            List<Image> storedImages = new ArrayList<>();
+            try {
+               for (PendingStore p : submitted) {
+                  try {
+                     p.write.get();
+                     storedAxes.add(p.axes);
+                     storedImages.add(p.image);
+                  } catch (ExecutionException e) {
+                     reportStoreError(e.getCause() instanceof Exception
+                           ? (Exception) e.getCause() : e);
+                  }
+               }
+               finishStoredTile(row, col, storedAxes, storedImages);
+            } catch (InterruptedException e) {
+               Thread.currentThread().interrupt();
+            } finally {
+               result.complete(!storedAxes.isEmpty());
+            }
+         };
+         ExecutorService completionExecutor = displayExecutor_;
+         try {
+            if (completionExecutor == null) {
+               throw new RejectedExecutionException("session stopped");
+            }
+            completionExecutor.submit(completion);
+         } catch (RejectedExecutionException e) {
+            // Session is stopping; storage still flushes the writes in finishedWriting().
+            result.complete(false);
+         }
+         return result;
 
       } catch (Exception e) {
          studio_.logs().logError(e,
@@ -1821,7 +1807,86 @@ public class ExplorerManager {
             studio_.logs().showError(e, "Explorer: error acquiring tile at row="
                     + row + ", col=" + col);
          }
-         return false;
+         return CompletableFuture.completedFuture(false);
+      }
+   }
+
+   /**
+    * Runs on displayExecutor_ once a tile's images are on disk: marks the tile acquired and
+    * pushes it to the viewer, so the overlay/read path never sees a half-written tile.
+    */
+   private void finishStoredTile(int row, int col, List<HashMap<String, Object>> storedAxes,
+                                 List<Image> storedImages) {
+      // Snapshot every field this task touches: stopExplore() nulls them from another
+      // thread, and its shutdownNow() only interrupts this task, it does not wait for it.
+      final TiledDataViewerDataViewerAPI viewerRef = mm2Viewer_;
+      final TiledDataViewerDataProviderAPI providerRef = mm2DataProvider_;
+      final ExplorerDataSource dataSourceRef = dataSource_;
+      if (dataSourceRef != null) {
+         dataSourceRef.invalidateImageKeysCache();
+         // Marking an empty tile acquired would make the overlay/read path treat it as
+         // complete.
+         if (!storedAxes.isEmpty()) {
+            dataSourceRef.markTileAcquired(row, col);
+         }
+      }
+      if (viewer_ != null && !storedAxes.isEmpty()) {
+         final List<HashMap<String, Object>> displayAxesList = new ArrayList<>();
+         for (HashMap<String, Object> axes : storedAxes) {
+            HashMap<String, Object> displayAxes = new HashMap<>(axes);
+            displayAxes.remove("row");
+            displayAxes.remove("column");
+            displayAxesList.add(displayAxes);
+         }
+         for (int i = 0; i < storedImages.size() && i < displayAxesList.size(); i++) {
+            if (providerRef != null) {
+               // Use axes-only overload so the image is re-read from storage,
+               // ensuring per-image metadata tags are included.
+               providerRef.newImageArrived(storedAxes.get(i));
+            }
+            try {
+               viewer_.newImageArrived(displayAxesList.get(i));
+            } catch (NullPointerException e) {
+               // NDViewer histogram not yet initialized
+            }
+         }
+         if (viewerRef != null) {
+            viewerRef.newTileArrived(storedImages, displayAxesList);
+            // newTileArrived has now assigned an MM channel index to any channel this
+            // tile introduced; give it its name so the Inspector does not label it
+            // "channel <n>" (only the session's first channel is in the metadata).
+            if (providerRef != null) {
+               for (HashMap<String, Object> axes : displayAxesList) {
+                  Object ch = axes.get("channel");
+                  if (ch instanceof String) {
+                     nameChannelInDisplaySettings((String) ch,
+                             providerRef.getChannelIndex((String) ch));
+                  }
+               }
+            }
+         }
+         try {
+            viewer_.update();
+         } catch (NullPointerException e) {
+            // NDViewer histogram not yet initialized
+         }
+      }
+      if (dataSourceRef != null) {
+         dataSourceRef.removePendingTile(row, col);
+      }
+      redrawOverlay();
+   }
+
+   /** An image handed to storage whose disk write may still be in progress. */
+   private static final class PendingStore {
+      final Image image;
+      final HashMap<String, Object> axes;
+      final Future<?> write;
+
+      PendingStore(Image image, HashMap<String, Object> axes, Future<?> write) {
+         this.image = image;
+         this.axes = axes;
+         this.write = write;
       }
    }
 
@@ -1839,13 +1904,15 @@ public class ExplorerManager {
    }
 
    /**
-    * Stores a single image at the specified tile position and channel.
+    * Hands a single image to storage at the specified tile position and channel, without
+    * waiting for the disk write.
     *
     * @param zIndex z-slice index for a z-stack, or -1 when there is no z axis
     *               (single-plane acquisition).
+    * @return the pending write, or null if the image could not be submitted
     */
-   private HashMap<String, Object> storeImage(Image image, int row, int col,
-                                               String channelName, int zIndex) {
+   private PendingStore submitImage(Image image, int row, int col,
+                                    String channelName, int zIndex) {
       if (storage_ == null) {
          studio_.logs().logError("Explorer: storage is null, cannot store image");
          return null;
@@ -1878,15 +1945,19 @@ public class ExplorerManager {
                studio_.logs().logError("Explorer: exposure not found");
             }
          }
+         // Prefer the stage position the engine recorded with the image: each stage
+         // query can cost tens of ms on slow controllers.
+         Double mdX = image.getMetadata() != null ? image.getMetadata().getXPositionUm() : null;
+         Double mdY = image.getMetadata() != null ? image.getMetadata().getYPositionUm() : null;
          try {
-            tags.put("XPositionUm", studio_.core().getXPosition());
+            tags.put("XPositionUm", mdX != null ? mdX : studio_.core().getXPosition());
          } catch (Exception ignore) {
             if (loggedMetadataWarnings_.add("XPositionUm")) {
                studio_.logs().logError("Explorer: X position not found");
             }
          }
          try {
-            tags.put("YPositionUm", studio_.core().getYPosition());
+            tags.put("YPositionUm", mdY != null ? mdY : studio_.core().getYPosition());
          } catch (Exception ignore) {
             if (loggedMetadataWarnings_.add("YPositionUm")) {
                studio_.logs().logError("Explorer: Y position not found");
@@ -1916,7 +1987,6 @@ public class ExplorerManager {
          }
 
          HashMap<String, Object> axes = AcqEngMetadata.getAxes(tags);
-
          Future<?> future = storage_.putImageMultiRes(
                  image.getRawPixels(),
                  tags,
@@ -1925,21 +1995,21 @@ public class ExplorerManager {
                  bitDepth_,
                  image.getHeight(),
                  image.getWidth());
-
-         future.get();
+         // Only queues work on the storage's writer thread (a no-op once the level exists).
          storage_.increaseMaxResolutionLevel(4);
-         if (dataSource_ != null) {
-            dataSource_.invalidateImageKeysCache();
-         }
-         return axes;
+         return new PendingStore(image, axes, future);
 
       } catch (Exception e) {
-         studio_.logs().logError(e, "Explorer: failed to store image");
-         if (!storeImageErrorShown_) {
-            storeImageErrorShown_ = true;
-            studio_.logs().showError(e, "Explorer: failed to store image");
-         }
+         reportStoreError(e);
          return null;
+      }
+   }
+
+   private void reportStoreError(Exception e) {
+      studio_.logs().logError(e, "Explorer: failed to store image");
+      if (!storeImageErrorShown_) {
+         storeImageErrorShown_ = true;
+         studio_.logs().showError(e, "Explorer: failed to store image");
       }
    }
 
@@ -3698,7 +3768,7 @@ public class ExplorerManager {
             // In current-settings mode, name the channel after the preset the scope is set to,
             // as Snap does. Outside that mode keep the plain "Default" fallback: the rest of
             // the code (initDisplaySettings() and the per-tile naming in
-            // acquireSingleTileBlocking()) uses "Default" there, and the names must agree.
+            // acquireSingleTile()) uses "Default" there, and the names must agree.
             // Only this one name is declared: TiledDataViewerDataProvider seeds its AxesBridge
             // from every name listed here and the Intensity Inspector sizes its histogram
             // panels to that count, so listing more would open a panel per unacquired preset.
