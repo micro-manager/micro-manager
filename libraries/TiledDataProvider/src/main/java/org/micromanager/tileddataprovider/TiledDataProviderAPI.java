@@ -55,6 +55,12 @@ import mmcorej.org.json.JSONObject;
  */
 public interface TiledDataProviderAPI {
 
+   /** Axis key of the tile row index in tiled datasets, for every storage backend. */
+   String ROW_AXIS = "row";
+
+   /** Axis key of the tile column index in tiled datasets, for every storage backend. */
+   String COL_AXIS = "column";
+
    /**
     * Returns the set of axes maps for every image currently in the storage.
     *

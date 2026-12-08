@@ -603,11 +603,10 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Post the event on the EDT
       SwingUtilities.invokeLater(() -> {
          postEvent(ImageStatsChangedEvent.create(finalResult));
-         // Post DisplayDidShowImageEvent so the Inspector "Plane Metadata" panel updates.
-         List<Image> imgs = finalResult.getRequest().getImages();
-         if (!imgs.isEmpty()) {
-            postEvent(DefaultDisplayDidShowImageEvent.create(this, imgs, imgs.get(0)));
-         }
+         // Let the Inspector "Plane Metadata" panel follow the displayed channel. Not the
+         // stats images: they are pyramid-level copies without the per-image metadata.
+         final Coords shownPosition = getDisplayPosition();
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       });
       return MIN_REPAINT_PERIOD_NS;
    }
@@ -1015,7 +1014,36 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Submit stats computation request asynchronously so disk I/O does not
       // block TiledDataViewer's render thread
       final Coords statsPosition = newPosition;
+      if (channelChanged) {
+         // Stats (and their DisplayDidShowImageEvent) are skipped while autostretch is
+         // off, so tell the Plane Metadata/Comments panels about the new channel here.
+         statsExecutor_.submit(() -> postShownImageEvent(statsPosition));
+      }
       statsExecutor_.submit(() -> submitStatsRequest(statsPosition));
+   }
+
+   /**
+    * Posts a DisplayDidShowImageEvent for the full-resolution image of the channel (and
+    * z/time) at {@code position}, so the Plane Metadata/Comments panels show that plane.
+    */
+   private void postShownImageEvent(Coords position) {
+      if (closed_ || position == null) {
+         return;
+      }
+      try {
+         Image image = dataProvider_.getFullResImageAtPosition(position);
+         if (image == null) {
+            return;
+         }
+         final List<Image> images = Collections.singletonList(image);
+         SwingUtilities.invokeLater(() -> {
+            if (!closed_) {
+               postEvent(DefaultDisplayDidShowImageEvent.create(this, images, image));
+            }
+         });
+      } catch (IOException e) {
+         // Non-critical: the metadata panel keeps showing the previous plane
+      }
    }
 
    private void submitStatsRequest(Coords position) {

@@ -57,7 +57,9 @@ import org.micromanager.acquisition.SequenceSettings;
 import org.micromanager.data.Coords;
 import org.micromanager.data.Datastore;
 import org.micromanager.data.Image;
+import org.micromanager.data.Metadata;
 import org.micromanager.data.SummaryMetadata;
+import org.micromanager.data.internal.DefaultMetadata;
 import org.micromanager.data.internal.DefaultSummaryMetadata;
 import org.micromanager.display.DisplaySettings;
 import org.micromanager.display.internal.DefaultDisplaySettings;
@@ -1451,7 +1453,7 @@ public class ExplorerManager {
       studio_.core().waitForDevice(studio_.core().getXYStageDevice());
       Thread.sleep(100);
 
-      return acquireSingleTile(row, col);
+      return acquireSingleTile(row, col, targetX, targetY);
    }
 
    /**
@@ -1551,10 +1553,13 @@ public class ExplorerManager {
     * Images pass through the active application pipeline automatically.
     * This is called from within the acquisition executor.
     *
+    * @param targetX commanded stage X of this tile, used when the image metadata has none
+    * @param targetY commanded stage Y of this tile, used when the image metadata has none
     * @return completes with true if at least one image for this tile was stored; false if
     *     the test acquisition failed, produced no images, or every image failed to store
     */
-   private CompletableFuture<Boolean> acquireSingleTile(int row, int col) {
+   private CompletableFuture<Boolean> acquireSingleTile(int row, int col,
+                                                        double targetX, double targetY) {
       try {
          SequenceSettings settings = studio_.acquisitions().getAcquisitionSettings();
 
@@ -1730,6 +1735,11 @@ public class ExplorerManager {
          // channel actually has data.
          String currentModeChannel = sessionUseCurrentSettings_ ? currentChannelName() : null;
 
+         // Focus position from the core, read at most once per tile and only for images
+         // whose metadata lacks Z (each device query can cost tens of ms).
+         Double tileCoreZ = null;
+         boolean tileCoreZRead = false;
+
          for (Coords c : allCoords) {
             Image img = testStore.getImage(c);
             if (img == null) {
@@ -1757,7 +1767,16 @@ public class ExplorerManager {
                     ? currentModeChannel : summaryMeta.getSafeChannelName(channelIndex);
             // Pass the z-slice index only for z-stacks (-1 means "no z axis").
             int zIndex = isZStack ? c.getZSlice() : -1;
-            PendingStore pending = submitImage(img, row, col, channelName, zIndex);
+            Double zUm = img.getMetadata() != null ? img.getMetadata().getZPositionUm() : null;
+            if (zUm == null) {
+               if (!tileCoreZRead) {
+                  tileCoreZRead = true;
+                  tileCoreZ = readCoreZ();
+               }
+               zUm = tileCoreZ;
+            }
+            PendingStore pending = submitImage(img, row, col, channelName, zIndex,
+                  targetX, targetY, zUm);
             if (pending != null) {
                submitted.add(pending);
             }
@@ -1909,16 +1928,21 @@ public class ExplorerManager {
     *
     * @param zIndex z-slice index for a z-stack, or -1 when there is no z axis
     *               (single-plane acquisition).
+    * @param fallbackX stage X to record when the image metadata has none
+    * @param fallbackY stage Y to record when the image metadata has none
+    * @param zUm focus position to record, or null if unknown
     * @return the pending write, or null if the image could not be submitted
     */
    private PendingStore submitImage(Image image, int row, int col,
-                                    String channelName, int zIndex) {
+                                    String channelName, int zIndex,
+                                    double fallbackX, double fallbackY, Double zUm) {
       if (storage_ == null) {
          studio_.logs().logError("Explorer: storage is null, cannot store image");
          return null;
       }
       try {
-         JSONObject tags = new JSONObject();
+         Metadata md = image.getMetadata();
+         JSONObject tags = initialTags(md);
          tags.put("ElapsedTime-ms", System.currentTimeMillis());
          tags.put("Width", image.getWidth());
          tags.put("Height", image.getHeight());
@@ -1930,50 +1954,42 @@ public class ExplorerManager {
          tags.put("NumComponents", isRGB_ ? 3 : 1);
          tags.put("PixelSizeUm", pixelSizeUm_);
 
-         // Per-image metadata for MM Inspector "Plane Metadata" panel
-         try {
-            tags.put("Camera", studio_.core().getCameraDevice());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("Camera")) {
-               studio_.logs().logError("Explorer: camera device not found");
+         // Per-image metadata for MM Inspector "Plane Metadata" panel. Values the engine
+         // recorded with the image win; device queries are slow on some controllers.
+         String camera = md != null ? md.getCamera() : null;
+         if (camera == null || camera.isEmpty()) {
+            try {
+               camera = studio_.core().getCameraDevice();
+            } catch (Exception ignore) {
+               if (loggedMetadataWarnings_.add("Camera")) {
+                  studio_.logs().logError("Explorer: camera device not found");
+               }
             }
          }
-         try {
-            tags.put("Exposure-ms", studio_.core().getExposure());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("Exposure-ms")) {
-               studio_.logs().logError("Explorer: exposure not found");
+         if (camera != null) {
+            tags.put("Camera", camera);
+         }
+         Double exposureMs = md != null ? md.getExposureMs() : null;
+         if (exposureMs == null) {
+            try {
+               exposureMs = studio_.core().getExposure();
+            } catch (Exception ignore) {
+               if (loggedMetadataWarnings_.add("Exposure-ms")) {
+                  studio_.logs().logError("Explorer: exposure not found");
+               }
             }
          }
-         // Prefer the stage position the engine recorded with the image: each stage
-         // query can cost tens of ms on slow controllers.
-         Double mdX = image.getMetadata() != null ? image.getMetadata().getXPositionUm() : null;
-         Double mdY = image.getMetadata() != null ? image.getMetadata().getYPositionUm() : null;
-         try {
-            tags.put("XPositionUm", mdX != null ? mdX : studio_.core().getXPosition());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("XPositionUm")) {
-               studio_.logs().logError("Explorer: X position not found");
-            }
+         if (exposureMs != null) {
+            tags.put("Exposure-ms", exposureMs);
          }
-         try {
-            tags.put("YPositionUm", mdY != null ? mdY : studio_.core().getYPosition());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("YPositionUm")) {
-               studio_.logs().logError("Explorer: Y position not found");
-            }
-         }
-         // For a z-stack, prefer the plane's true Z from the image metadata, since the
-         // engine moves Z asynchronously and the stage may not be settled at store time.
-         Double planeZum = (zIndex >= 0 && image.getMetadata() != null)
-                 ? image.getMetadata().getZPositionUm() : null;
-         try {
-            tags.put("ZPositionUm",
-                  planeZum != null ? planeZum : studio_.core().getPosition());
-         } catch (Exception ignore) {
-            if (loggedMetadataWarnings_.add("ZPositionUm")) {
-               studio_.logs().logError("Explorer: Z position not found");
-            }
+         // Fallback is the tile's commanded position: the stage finished moving there
+         // (waitForDevice) just before the acquisition.
+         Double mdX = md != null ? md.getXPositionUm() : null;
+         Double mdY = md != null ? md.getYPositionUm() : null;
+         tags.put("XPositionUm", mdX != null ? mdX : fallbackX);
+         tags.put("YPositionUm", mdY != null ? mdY : fallbackY);
+         if (zUm != null) {
+            tags.put("ZPositionUm", zUm);
          }
          tags.put("UUID", java.util.UUID.randomUUID().toString());
          tags.put("ReceivedTime", RECEIVED_TIME_FORMAT.format(java.time.Instant.now()));
@@ -2001,6 +2017,36 @@ public class ExplorerManager {
 
       } catch (Exception e) {
          reportStoreError(e);
+         return null;
+      }
+   }
+
+   /**
+    * Tags holding everything the engine recorded with the image (incl. the system state when
+    * the core is set to include it), as an MDA would save it; the caller adds its own on top.
+    */
+   private JSONObject initialTags(Metadata md) {
+      if (md instanceof DefaultMetadata) {
+         try {
+            return new JSONObject(NonPropertyMapJSONFormats.metadata()
+                  .toJSON(((DefaultMetadata) md).toPropertyMap()));
+         } catch (Exception e) {
+            if (loggedMetadataWarnings_.add("ImageMetadata")) {
+               studio_.logs().logError(e, "Explorer: could not copy image metadata");
+            }
+         }
+      }
+      return new JSONObject();
+   }
+
+   /** Current focus position from the core, or null (logged once) if it cannot be read. */
+   private Double readCoreZ() {
+      try {
+         return studio_.core().getPosition();
+      } catch (Exception e) {
+         if (loggedMetadataWarnings_.add("ZPositionUm")) {
+            studio_.logs().logError("Explorer: Z position not found");
+         }
          return null;
       }
    }

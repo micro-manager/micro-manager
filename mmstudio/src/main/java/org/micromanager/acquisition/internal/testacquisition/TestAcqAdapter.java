@@ -471,6 +471,10 @@ public class TestAcqAdapter extends DataViewerListener implements
          } else if (AcqEngMetadata.hasStageZIntended(imageMD)) {
             imageMD.put(PropertyKey.Z_POSITION_UM.key(), AcqEngMetadata.getStageZIntended(imageMD));
          }
+         // AcqEngJ records each image's exposure as "Exposure"; MM reads "Exposure-ms".
+         if (imageMD.has(AcqEngMetadata.EXPOSURE) && !imageMD.has(PropertyKey.EXPOSURE_MS.key())) {
+            imageMD.put(PropertyKey.EXPOSURE_MS.key(), AcqEngMetadata.getExposure(imageMD));
+         }
          // Add this in to avoid many errors being printed to the log, but probably this should
          // not be a required field
          imageMD.put(PropertyKey.FILE_NAME.key(), "Unknown");

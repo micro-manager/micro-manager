@@ -134,6 +134,43 @@ public final class TiledDataViewerDataProvider implements TiledDataViewerDataPro
       return convertOrNull(ti, coords);
    }
 
+   /**
+    * Full-resolution image of the channel/z/time/... selected by {@code position}, from any
+    * tile. Display positions carry no row/column, so {@link #getImage(Coords)} cannot find
+    * tiled images; pyramid levels lack the per-image metadata tags.
+    *
+    * @param position display position; an absent axis means index 0 (Coords drops zeros)
+    * @return the first matching stored image, or null if there is none
+    */
+   public Image getFullResImageAtPosition(Coords position) throws IOException {
+      Object channel = axesBridge_.getChannelValue(position.getChannel());
+      for (HashMap<String, Object> key : storage_.getAxesSet()) {
+         boolean matches = true;
+         for (java.util.Map.Entry<String, Object> e : key.entrySet()) {
+            String axis = e.getKey();
+            if (TiledDataProviderAPI.ROW_AXIS.equals(axis)
+                  || TiledDataProviderAPI.COL_AXIS.equals(axis)) {
+               continue;
+            }
+            if (TiledDataViewer.CHANNEL_AXIS.equals(axis)) {
+               matches = channel == null || channel.equals(e.getValue());
+            } else if (e.getValue() instanceof Number) {
+               matches = ((Number) e.getValue()).intValue() == position.getIndex(axis);
+            }
+            if (!matches) {
+               break;
+            }
+         }
+         if (matches) {
+            TaggedImage ti = storage_.getImage(key);
+            if (ti != null && ti.pix != null) {
+               return convertOrNull(ti, axesBridge_.tiledDataViewerToCoords(key));
+            }
+         }
+      }
+      return null;
+   }
+
    @Override
    public Image getAnyImage() throws IOException {
       Set<HashMap<String, Object>> keys = storage_.getAxesSet();
