@@ -372,13 +372,18 @@ public final class ProblemReportController {
       textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
       textArea.setCaretPosition(0);
 
+      JDialog dialog = new JDialog(frame_, "Problem Report", false);
+
       JButton saveButton = new JButton("Save...");
-      saveButton.addActionListener(e -> saveReport(report));
+      saveButton.addActionListener(e -> {
+         if (saveReport(report, dialog)) {
+            dialog.dispose();
+         }
+      });
 
       JPanel buttonPanel = new JPanel();
       buttonPanel.add(saveButton);
 
-      JDialog dialog = new JDialog(frame_, "Problem Report", false);
       URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
          dialog.setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
@@ -391,7 +396,7 @@ public final class ProblemReportController {
       dialog.setVisible(true);
    }
 
-   private void saveReport(String report) {
+   private boolean saveReport(String report, java.awt.Component parent) {
       JFileChooser chooser = new JFileChooser();
       chooser.setDialogTitle("Save Problem Report");
       File lastDir = getLastSaveDirectory();
@@ -419,24 +424,41 @@ public final class ProblemReportController {
             @Override public void ancestorMoved(javax.swing.event.AncestorEvent e) {}
          });
       }
-      if (chooser.showSaveDialog(frame_) != JFileChooser.APPROVE_OPTION) {
-         return;
-      }
-      File file = chooser.getSelectedFile();
-      if (!file.getName().contains(".")) {
-         file = new File(file.getPath() + ".txt");
+      File file;
+      while (true) {
+         if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return false;
+         }
+         file = chooser.getSelectedFile();
+         if (!file.getName().contains(".")) {
+            file = new File(file.getPath() + ".txt");
+         }
+         if (!file.exists()) {
+            break;
+         }
+         int answer = JOptionPane.showConfirmDialog(parent,
+               "File " + file.getName() + " already exists. Overwrite?",
+               "Save Problem Report", JOptionPane.YES_NO_CANCEL_OPTION,
+               JOptionPane.WARNING_MESSAGE);
+         if (answer == JOptionPane.YES_OPTION) {
+            break;
+         }
+         if (answer != JOptionPane.NO_OPTION) {
+            return false;
+         }
       }
       try (FileWriter fw = new FileWriter(file)) {
          fw.write(report);
       } catch (IOException ex) {
-         JOptionPane.showMessageDialog(frame_,
+         JOptionPane.showMessageDialog(parent,
                "Failed to save report: " + ex.getMessage(),
                "Save Error", JOptionPane.ERROR_MESSAGE);
-         return;
+         return false;
       }
       // Later description edits set this again via markDescriptionModified().
       hasContent_ = false;
       setLastSaveDirectory(file.getAbsoluteFile().getParentFile());
+      return true;
    }
 
    private static File getLastSaveDirectory() {
