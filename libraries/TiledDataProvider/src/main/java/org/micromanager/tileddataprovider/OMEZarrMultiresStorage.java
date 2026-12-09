@@ -362,8 +362,6 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
 
       int strideX0 = Math.max(1, tileWidth_ - overlapX_);
       int strideY0 = Math.max(1, tileHeight_ - overlapY_);
-      int strideXL = Math.max(1, strideX0 >> resolutionLevel);
-      int strideYL = Math.max(1, strideY0 >> resolutionLevel);
 
       boolean isByte = bitDepth_ <= 8;
       int n = imageWidth * imageHeight;
@@ -394,14 +392,18 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
          // makes the painted tile the same size as the red stage-position square, which the viewer
          // draws at (tile - overlap). Blitting the full tile instead paints each frame ~overlap
          // wider/taller than that square.
-         int overlapXL = Math.max(0, overlapX_ >> resolutionLevel);
-         int overlapYL = Math.max(0, overlapY_ >> resolutionLevel);
-         int srcX0 = overlapXL / 2;
-         int srcY0 = overlapYL / 2;
-         int copyW = Math.min(strideXL, tw - srcX0);
-         int copyH = Math.min(strideYL, th - srcY0);
-         int destX0 = col * strideXL - xOffset;
-         int destY0 = row * strideYL - yOffset;
+         // Positions derive from the exact full-res grid; flooring the stride per tile
+         // instead would shift tiles by (stride mod 2^level) for every column and row.
+         int startX = TileGridMath.levelStart(col, strideX0, resolutionLevel);
+         int startY = TileGridMath.levelStart(row, strideY0, resolutionLevel);
+         int nextX = TileGridMath.levelStart(col + 1, strideX0, resolutionLevel);
+         int nextY = TileGridMath.levelStart(row + 1, strideY0, resolutionLevel);
+         int srcX0 = (overlapX_ / 2) >> resolutionLevel;
+         int srcY0 = (overlapY_ / 2) >> resolutionLevel;
+         int copyW = Math.min(nextX - startX, tw - srcX0);
+         int copyH = Math.min(nextY - startY, th - srcY0);
+         int destX0 = startX - xOffset;
+         int destY0 = startY - yOffset;
          blit(out, imageWidth, imageHeight, tile.pix, tw, th,
                srcX0, srcY0, copyW, copyH, destX0, destY0, isByte);
       }
