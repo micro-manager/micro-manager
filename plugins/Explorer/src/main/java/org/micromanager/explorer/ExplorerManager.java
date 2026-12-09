@@ -1469,10 +1469,12 @@ public class ExplorerManager {
          throws Exception {
       // Stage step in microns: derived from camera FOV (not pipeline-output tile size).
       // The pipeline may resize images, but the stage still moves by the camera FOV.
-      double overlapFraction = overlapPercentage_ / 100.0;
-      // Effective tile step in camera pixels along the canvas axes (the affine's input).
-      double effectivePixelStepX = canvasCameraWidth()  * (1.0 - overlapFraction);
-      double effectivePixelStepY = canvasCameraHeight() * (1.0 - overlapFraction);
+      // Whole-pixel overlap, rounded as the tile grid and storage round it; a fractional
+      // step would make the sample creep relative to the grid with every tile.
+      int canvasW = canvasCameraWidth();
+      int canvasH = canvasCameraHeight();
+      double effectivePixelStepX = canvasW - Math.round(canvasW * overlapPercentage_ / 100.0);
+      double effectivePixelStepY = canvasH - Math.round(canvasH * overlapPercentage_ / 100.0);
 
       double targetX;
       double targetY;
@@ -1486,9 +1488,9 @@ public class ExplorerManager {
       } else {
          boolean swap = canvasSwapsCameraAxes();
          double effectiveStepWidthUm  = (swap ? stageTileHeightUm_ : stageTileWidthUm_)
-               * (1.0 - overlapFraction);
+               * effectivePixelStepX / canvasW;
          double effectiveStepHeightUm = (swap ? stageTileWidthUm_ : stageTileHeightUm_)
-               * (1.0 - overlapFraction);
+               * effectivePixelStepY / canvasH;
          targetX = initialStageX_ + col * effectiveStepWidthUm;
          targetY = initialStageY_ + row * effectiveStepHeightUm;
       }
