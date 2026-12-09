@@ -244,6 +244,7 @@ public class ExplorerManager {
    private static final int REFINE_Z_THUMB_PX = 256;
    // The Refine Z window while it is open (status/running route here), else null.
    private RefineZFrame refineZFrame_ = null;
+   private RefineZMapFrame refineZMapFrame_ = null;
 
    // Orientation operators (mirror, then rotate CW; see ImageTransformUtils).
    // sessionCorrection*: applied by Explorer to every incoming (post-pipeline) image.
@@ -786,6 +787,9 @@ public class ExplorerManager {
       vesselAnchorType_ = null;
       vesselUsedHcsCal_ = false;
       vesselOutlinePending_ = false;
+      if (refineZFrame_ != null) {
+         refineZFrame_.dispose();
+      }
       if (dataSource_ != null) {
          dataSource_.clearPendingTiles();
          dataSource_.clearVesselOutline();
@@ -2399,6 +2403,7 @@ public class ExplorerManager {
          frame_.setPositionStatus(ex.getMessage());
          frame_.setGenerateEnabled(false);
       }
+      updateRefineZMap();
    }
 
    /**
@@ -3227,16 +3232,114 @@ public class ExplorerManager {
       }
       refineZFrame_.setVisible(true);
       refineZFrame_.toFront();
+      if (refineZFrame_.isShowMapSelected()) {
+         setRefineZMapVisible(true);
+      }
    }
 
    /** Called by the Refine Z window when it is disposed. */
    public void onRefineZFrameClosed(RefineZFrame frame) {
       if (refineZFrame_ == frame) {
          refineZFrame_ = null;
+         if (refineZMapFrame_ != null) {
+            refineZMapFrame_.dispose();
+            refineZMapFrame_ = null;
+         }
       }
       if (dataSource_ != null) {
          dataSource_.setRefineZActive(false);
       }
+   }
+
+   /** Shows or hides the colour-coded Z map that accompanies the Refine Z window. */
+   public void setRefineZMapVisible(boolean visible) {
+      if (!visible) {
+         if (refineZMapFrame_ != null) {
+            refineZMapFrame_.setVisible(false);
+         }
+         return;
+      }
+      if (refineZFrame_ == null) {
+         return;
+      }
+      if (refineZMapFrame_ == null) {
+         refineZMapFrame_ = new RefineZMapFrame(this, refineZFrame_);
+      }
+      refineZMapFrame_.setVisible(true);
+      updateRefineZMap();
+   }
+
+   /** Called by the Z map window when the user closes it with its title-bar button. */
+   void onRefineZMapClosedByUser() {
+      if (refineZFrame_ != null) {
+         refineZFrame_.onMapClosedByUser();
+      }
+   }
+
+   /**
+    * Recomputes the positions the ROI would generate, with the Z each would receive, and sends
+    * them to the Z map window. Does nothing when that window is not showing.
+    */
+   private void updateRefineZMap() {
+      final RefineZMapFrame map = refineZMapFrame_;
+      if (map == null || !map.isVisible() || dataSource_ == null) {
+         return;
+      }
+      final List<String> zStages = getCheckedZStages();
+      final boolean havePoints = hasRefineZPoints();
+      List<RefineZMapFrame.Cell> cells = new ArrayList<>();
+      try {
+         // The generated position list is the source of truth for the Z each tile will get.
+         PositionList posList = computePositionGrid(frame_.isWithinVesselSelected()).posList;
+         for (int i = 0; i < posList.getNumberOfPositions(); i++) {
+            MultiStagePosition msp = posList.getPosition(i);
+            Point2D.Double stageXY = positionStageXY(msp);
+            Point2D.Double px = stageXY != null ? stageToPixel(stageXY.x, stageXY.y) : null;
+            if (px == null) {
+               continue;
+            }
+            double[] z = new double[zStages.size()];
+            for (int s = 0; s < z.length; s++) {
+               StagePosition sp = havePoints ? msp.get(zStages.get(s)) : null;
+               z[s] = sp != null ? sp.get1DPosition() : Double.NaN;
+            }
+            cells.add(new RefineZMapFrame.Cell(px.x, px.y, msp.getLabel(), z));
+         }
+      } catch (Exception e) {
+         // No usable ROI: the map shows its empty state.
+         cells.clear();
+      }
+      List<RefineZMapFrame.Marker> markers = new ArrayList<>();
+      synchronized (refineZPoints_) {
+         for (RefineZPoint p : refineZPoints_) {
+            Point2D.Double px = stageToPixel(p.stageX, p.stageY);
+            if (px == null) {
+               continue;
+            }
+            double[] z = new double[zStages.size()];
+            for (int s = 0; s < z.length; s++) {
+               Double v = p.z.get(zStages.get(s));
+               z[s] = v != null ? v : Double.NaN;
+            }
+            markers.add(new RefineZMapFrame.Marker(px.x, px.y, z));
+         }
+      }
+      double[] fov = fovCanvasPx();
+      map.setData(zStages, fov[0], fov[1], cells, markers);
+   }
+
+   /** Returns the current field of view as {width, height} in session-frame canvas pixels. */
+   private double[] fovCanvasPx() {
+      int tw = dataSource_.getTileWidth();
+      int th = dataSource_.getTileHeight();
+      double ratio = getPixelSizeRatio();
+      double widthScale  = canvasInitialCameraWidth()  > 0
+            ? (double) canvasCameraWidth()  / canvasInitialCameraWidth()  : 1.0;
+      double heightScale = canvasInitialCameraHeight() > 0
+            ? (double) canvasCameraHeight() / canvasInitialCameraHeight() : 1.0;
+      int ovX = (int) Math.round(tw * overlapPercentage_ / 100.0);
+      int ovY = (int) Math.round(th * overlapPercentage_ / 100.0);
+      return new double[] {(tw - ovX) * ratio * widthScale, (th - ovY) * ratio * heightScale};
    }
 
    /** True while the Refine Z window is open. */
@@ -3280,6 +3383,7 @@ public class ExplorerManager {
    public void setRefineZMethod(ZGenerator.Type method) {
       if (method != null) {
          refineZMethod_ = method;
+         updateRefineZMap();
       }
    }
 
@@ -3389,6 +3493,7 @@ public class ExplorerManager {
       }
       dataSource_.setRefineZMarkers(markers);
       redrawOverlay();
+      updateRefineZMap();
    }
 
    /**
@@ -3404,15 +3509,9 @@ public class ExplorerManager {
       int th = dataSource_.getTileHeight();
       java.util.List<ExplorerDataSource.RefineZThumb> thumbs = new java.util.ArrayList<>();
       if (tw > 0 && th > 0) {
-         double ratio = getPixelSizeRatio();
-         double widthScale  = canvasInitialCameraWidth()  > 0
-               ? (double) canvasCameraWidth()  / canvasInitialCameraWidth()  : 1.0;
-         double heightScale = canvasInitialCameraHeight() > 0
-               ? (double) canvasCameraHeight() / canvasInitialCameraHeight() : 1.0;
-         int ovX = (int) Math.round(tw * overlapPercentage_ / 100.0);
-         int ovY = (int) Math.round(th * overlapPercentage_ / 100.0);
-         double fovW = (tw - ovX) * ratio * widthScale;
-         double fovH = (th - ovY) * ratio * heightScale;
+         double[] fov = fovCanvasPx();
+         double fovW = fov[0];
+         double fovH = fov[1];
          synchronized (refineZPoints_) {
             for (RefineZPoint p : refineZPoints_) {
                if (p.thumb == null) {
