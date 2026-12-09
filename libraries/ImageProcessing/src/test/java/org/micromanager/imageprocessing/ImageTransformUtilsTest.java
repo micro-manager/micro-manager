@@ -192,6 +192,71 @@ public class ImageTransformUtilsTest {
       Assert.assertNull(ImageTransformUtils.stageToCanvasMatrix(null, 0, false));
    }
 
+   // ----------------------------------------------------------------------
+   // orientationAffine
+   // ----------------------------------------------------------------------
+
+   /** For all 8 operators the matrix must move a pixel exactly as transformPixels does. */
+   @Test
+   public void orientationAffineMatchesTransformPixels() {
+      final int w = 5;
+      final int h = 3;
+      final int srcX = 1;
+      final int srcY = 0;
+      for (int mirror = 0; mirror <= 1; mirror++) {
+         for (int rot = 0; rot < 360; rot += 90) {
+            byte[] src = new byte[w * h];
+            src[srcY * w + srcX] = 1;
+            Object[] res = ImageTransformUtils.transformPixels(src, w, h, 1, mirror != 0, rot);
+            byte[] dst = (byte[]) res[0];
+            final int newW = (Integer) res[1];
+            final int newH = (Integer) res[2];
+            int idx = -1;
+            for (int i = 0; i < dst.length; i++) {
+               if (dst[i] == 1) {
+                  idx = i;
+               }
+            }
+            Assert.assertTrue(idx >= 0);
+            double[] p = {srcX - (w - 1) / 2.0, srcY - (h - 1) / 2.0};
+            ImageTransformUtils.orientationAffine(rot, mirror != 0)
+                  .deltaTransform(p, 0, p, 0, 1);
+            String msg = "rot=" + rot + " mirror=" + mirror;
+            Assert.assertEquals(msg, idx % newW, p[0] + (newW - 1) / 2.0, 1e-9);
+            Assert.assertEquals(msg, idx / newW, p[1] + (newH - 1) / 2.0, 1e-9);
+         }
+      }
+   }
+
+   /** A * O^-1 must be a positive diagonal for all 8 camera orientations. */
+   @Test
+   public void orientedAffineIsPositiveDiagonal() {
+      double s = 0.5;
+      for (int mirror = 0; mirror <= 1; mirror++) {
+         for (int rot = 0; rot < 360; rot += 90) {
+            AffineTransform a = ImageTransformUtils.orientationAffine(rot, mirror != 0);
+            a.preConcatenate(AffineTransform.getScaleInstance(s, s));
+            int[] o = ImageTransformUtils.correctionFromAffine(a);
+            int[] inv = ImageTransformUtils.invertCorrection(o[0], o[1]);
+            a.concatenate(ImageTransformUtils.orientationAffine(inv[0], inv[1] != 0));
+            String msg = "rot=" + rot + " mirror=" + mirror;
+            Assert.assertEquals(msg, s, a.getScaleX(), 1e-9);
+            Assert.assertEquals(msg, s, a.getScaleY(), 1e-9);
+            Assert.assertEquals(msg, 0, a.getShearX(), 1e-9);
+            Assert.assertEquals(msg, 0, a.getShearY(), 1e-9);
+         }
+      }
+   }
+
+   /** The transpose affine (stage X = pixel y, stage Y = pixel x) is mirror + 270. */
+   @Test
+   public void transposeIsMirror270() {
+      AffineTransform a = new AffineTransform(0, 1, 1, 0, 0, 0);
+      int[] c = ImageTransformUtils.correctionFromAffine(a);
+      Assert.assertEquals(270, c[0]);
+      Assert.assertEquals(1, c[1]);
+   }
+
    private static double[] applyM(double[] m, double x, double y) {
       return new double[]{m[0] * x + m[1] * y, m[2] * x + m[3] * y};
    }

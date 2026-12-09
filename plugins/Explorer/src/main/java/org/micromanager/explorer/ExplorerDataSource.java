@@ -529,7 +529,8 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
          double overlapPercent = manager_.getOverlapPercentage();
          int overlapPixels = (int) Math.round(tileWidth_ * overlapPercent / 100.0);
          double effectiveTileWidth = tileWidth_ - overlapPixels;
-         double effectiveTileHeight = tileHeight_ - overlapPixels;
+         double effectiveTileHeight = tileHeight_
+               - (int) Math.round(tileHeight_ * overlapPercent / 100.0);
          int stageRow = (int) Math.floor(stagePixel.y / effectiveTileHeight);
          int stageCol = (int) Math.floor(stagePixel.x / effectiveTileWidth);
          closestCorner = findClosestCorner(stageRow, stageCol, minRow, maxRow, minCol, maxCol);
@@ -1060,7 +1061,8 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       double overlapPercent = manager_.getOverlapPercentage();
       int overlapPixels = (int) Math.round(tileWidth_ * overlapPercent / 100.0);
       double effectiveTileWidth = tileWidth_ - overlapPixels;
-      double effectiveTileHeight = tileHeight_ - overlapPixels;
+      double effectiveTileHeight = tileHeight_
+            - (int) Math.round(tileHeight_ * overlapPercent / 100.0);
 
       int col = (int) Math.floor(fullResX / effectiveTileWidth);
       int row = (int) Math.floor(fullResY / effectiveTileHeight);
@@ -1104,7 +1106,8 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
          double overlapPercent = manager_.getOverlapPercentage();
          int overlapPixels = (int) Math.round(tileWidth_ * overlapPercent / 100.0);
          double effectiveTileWidth = tileWidth_ - overlapPixels;
-         double effectiveTileHeight = tileHeight_ - overlapPixels;
+         double effectiveTileHeight = tileHeight_
+               - (int) Math.round(tileHeight_ * overlapPercent / 100.0);
          for (String key : pendingTiles_) {
             String[] parts = key.split(",");
             int row = Integer.parseInt(parts[0]);
@@ -1139,7 +1142,8 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
          double overlapPercent = manager_.getOverlapPercentage();
          int overlapPixels = (int) Math.round(tileWidth_ * overlapPercent / 100.0);
          double effectiveTileWidth = tileWidth_ - overlapPixels;
-         double effectiveTileHeight = tileHeight_ - overlapPixels;
+         double effectiveTileHeight = tileHeight_
+               - (int) Math.round(tileHeight_ * overlapPercent / 100.0);
 
          for (int row = minRow; row <= maxRow; row++) {
             for (int col = minCol; col <= maxCol; col++) {

@@ -145,6 +145,25 @@ public class ImageTransformUtils {
    }
 
    /**
+    * The 2x2 matrix of a mirror-then-rotate-CW orientation operator, as an
+    * AffineTransform in screen coordinates (y down): a pixel at offset {@code p} from the
+    * image center ends up at offset {@code O * p} after {@link #transformPixels}.
+    *
+    * @param rotation rotation in degrees (0/90/180/270)
+    * @param mirror   true if the operator mirrors horizontally first
+    * @return the operator matrix (no translation)
+    */
+   public static AffineTransform orientationAffine(int rotation, boolean mirror) {
+      int quadrants = (((rotation % 360) + 360) % 360) / 90;
+      // quadrantRotate turns +x toward +y, which is clockwise on a y-down screen.
+      AffineTransform o = AffineTransform.getQuadrantRotateInstance(quadrants);
+      if (mirror) {
+         o.concatenate(AffineTransform.getScaleInstance(-1.0, 1.0));
+      }
+      return o;
+   }
+
+   /**
     * Builds the stage-delta -> canvas-pixel-delta matrix {@code M = O * A^-1}, where
     * {@code A} is the 2x2 of the pixelSizeAffine (camera-pixel-delta -> stage-micron-delta)
     * and {@code O} is the 2x2 of the orientation operator (mirror then rotate CW)

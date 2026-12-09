@@ -245,11 +245,15 @@ public class ExplorerManager {
    // The Refine Z window while it is open (status/running route here), else null.
    private RefineZFrame refineZFrame_ = null;
 
-   // Camera orientation / Image Flipper correction
+   // Orientation operators (mirror, then rotate CW; see ImageTransformUtils).
+   // sessionCorrection*: applied by Explorer to every incoming (post-pipeline) image.
    private int sessionCorrectionRotation_ = 0;    // 0/90/180/270
    private boolean sessionCorrectionMirror_ = false; // horizontal mirror
-   private boolean flipperInPipeline_ = false;    // Flipper already corrected images
-   // Raw (pre-correction) affines so Flipper override can restart from them
+   // placement*: total camera -> canvas orientation (Image Flipper plus sessionCorrection).
+   private int placementRotation_ = 0;
+   private boolean placementMirror_ = false;
+   private boolean flipperInPipeline_ = false;    // Image Flipper metadata seen this session
+   // Raw core affines (camera pixel -> stage); the canvas affines are derived from these.
    private AffineTransform rawPixelSizeAffine_ = null;
    private AffineTransform rawInitialPixelSizeAffine_ = null;
 
@@ -354,45 +358,25 @@ public class ExplorerManager {
          // Stage step in microns = camera FOV × pixel size
          stageTileWidthUm_ = cameraWidth_ * pixelSizeUm_;
          stageTileHeightUm_ = cameraHeight_ * pixelSizeUm_;
+         flipperInPipeline_ = false;
+         placementRotation_ = 0;
+         placementMirror_ = false;
          loadPixelSizeAffine();
-         initialPixelSizeAffine_ = pixelSizeAffine_;
-         initialPixelSizeAffineInverse_ = pixelSizeAffineInverse_;
-
-         // Keep uncorrected copies so the Flipper-detection path can restart cleanly.
-         rawPixelSizeAffine_        = pixelSizeAffine_;
-         rawInitialPixelSizeAffine_ = pixelSizeAffine_;
-         sessionCorrectionRotation_ = 0;
-         sessionCorrectionMirror_   = false;
-         flipperInPipeline_         = false;
-
-         // Issue 1: detect camera mirror from the raw affine (det < 0 → mirror encoded).
-         // Rotation ≠ 0 is only logged; use the Image Flipper plugin for rotation correction.
-         if (pixelSizeAffine_ != null) {
-            int[] corr = ImageTransformUtils.correctionFromAffine(pixelSizeAffine_);
-            if (corr != null && (corr[0] != 0 || corr[1] != 0)) {
-               if (corr[0] != 0) {
-                  studio_.logs().logMessage("Explorer: camera rotation detected ("
-                        + corr[0] + "°); use the Image Flipper plugin for rotation correction");
-               } else {
-                  sessionCorrectionMirror_ = (corr[1] != 0);
-                  if (sessionCorrectionMirror_) {
-                     applyOrientationCorrectionToAffines(0, true);
-                     studio_.logs().logMessage("Explorer: camera mirror detected;"
-                           + " mirror correction applied to canvas affine");
-                  }
-               }
-            }
-         }
+         rawInitialPixelSizeAffine_ = rawPixelSizeAffine_;
+         // An Image Flipper, if any, is only known after the first tile; assume none for now.
+         resolveOrientation(0, false);
 
          // Initial tile-grid estimate uses camera dimensions (corrected after first acq)
-         dataSource_.setTileDimensions(cameraWidth_, cameraHeight_);
+         final int canvasW = canvasCameraWidth();
+         final int canvasH = canvasCameraHeight();
+         dataSource_.setTileDimensions(canvasW, canvasH);
 
          // Build summary metadata for storage
-         SummaryMetadata summaryMetadata = buildSummaryMetadata(cameraWidth_, cameraHeight_);
+         SummaryMetadata summaryMetadata = buildSummaryMetadata(canvasW, canvasH);
          JSONObject summaryMetadataJson = summaryMetadataToJSON(summaryMetadata);
 
-         int overlapX = (int) Math.round(cameraWidth_ * overlapPercentage_ / 100.0);
-         int overlapY = (int) Math.round(cameraHeight_ * overlapPercentage_ / 100.0);
+         int overlapX = (int) Math.round(canvasW * overlapPercentage_ / 100.0);
+         int overlapY = (int) Math.round(canvasH * overlapPercentage_ / 100.0);
          summaryMetadataJson.put("GridPixelOverlapX", overlapX);
          summaryMetadataJson.put("GridPixelOverlapY", overlapY);
          String backend = studio_.profile().getSettings(ExplorerFrame.class)
@@ -793,6 +777,8 @@ public class ExplorerManager {
       pendingBatches_.set(0);
       sessionCorrectionRotation_ = 0;
       sessionCorrectionMirror_   = false;
+      placementRotation_         = 0;
+      placementMirror_           = false;
       flipperInPipeline_         = false;
       rawPixelSizeAffine_        = null;
       rawInitialPixelSizeAffine_ = null;
@@ -1277,64 +1263,121 @@ public class ExplorerManager {
    }
 
    /**
-    * Returns the inverse of the "mirror-X then rotate CW by rotation degrees" correction
-    * transform.  Composing this into the canvas affine (A_corrected = A_raw * corrInv)
-    * keeps canvas-pixel-delta → stage-micron-delta correct after tile images have been
-    * corrected by the same mirror+rotation.
+    * Chooses the pixel operation and canvas orientation so that the lowest stage X/Y is the
+    * canvas top-left, given the Image Flipper operator already applied by the pipeline.
+    * Rebuilds the canvas affines from the raw ones.
     */
-   private AffineTransform buildCorrectionAffineInverse(int rotation, boolean mirror) {
-      AffineTransform inv = new AffineTransform();
-      if (rotation == 90) {
-         inv.quadrantRotate(1); // CCW 90° = inverse of CW 90°
-      } else if (rotation == 180) {
-         inv.quadrantRotate(2);
-      } else if (rotation == 270) {
-         inv.quadrantRotate(3);
+   private void resolveOrientation(int flipRotation, boolean flipMirror) {
+      int[] placement = {flipRotation, flipMirror ? 1 : 0};
+      int[] pixelOp = {0, 0};
+      int[] o = ImageTransformUtils.correctionFromAffine(rawInitialPixelSizeAffine_);
+      if (o != null) {
+         int[] flipInv = ImageTransformUtils.invertCorrection(placement[0], placement[1]);
+         placement = o;
+         pixelOp = ImageTransformUtils.composeCorrection(o[0], o[1], flipInv[0], flipInv[1]);
       }
-      if (mirror) {
-         inv.preConcatenate(AffineTransform.getScaleInstance(-1.0, 1.0));
+      sessionCorrectionRotation_ = pixelOp[0];
+      sessionCorrectionMirror_ = pixelOp[1] != 0;
+      placementRotation_ = placement[0];
+      placementMirror_ = placement[1] != 0;
+      if (pixelOp[0] != 0 || pixelOp[1] != 0) {
+         studio_.logs().logMessage("Explorer: orienting tiles to the stage (rotation="
+               + pixelOp[0] + ", mirror=" + sessionCorrectionMirror_ + ")");
       }
-      return inv;
+
+      pixelSizeAffine_ = orientAffine(rawPixelSizeAffine_);
+      pixelSizeAffineInverse_ = inverseOrNull(pixelSizeAffine_);
+      if (pixelSizeAffineInverse_ == null) {
+         pixelSizeAffine_ = null;
+      }
+      initialPixelSizeAffine_ = orientAffine(rawInitialPixelSizeAffine_);
+      initialPixelSizeAffineInverse_ = inverseOrNull(initialPixelSizeAffine_);
+      if (initialPixelSizeAffineInverse_ == null) {
+         initialPixelSizeAffine_ = null;
+      }
+   }
+
+   /** True when the canvas X axis runs along the camera's Y axis (90/270 deg orientation). */
+   private boolean canvasSwapsCameraAxes() {
+      return placementRotation_ % 180 != 0;
+   }
+
+   /** Camera image width as oriented on the canvas (current camera ROI). */
+   private int canvasCameraWidth() {
+      return canvasSwapsCameraAxes() ? cameraHeight_ : cameraWidth_;
+   }
+
+   private int canvasCameraHeight() {
+      return canvasSwapsCameraAxes() ? cameraWidth_ : cameraHeight_;
+   }
+
+   /** Session-start camera image width as oriented on the canvas. */
+   private int canvasInitialCameraWidth() {
+      return canvasSwapsCameraAxes() ? initialCameraHeight_ : initialCameraWidth_;
+   }
+
+   private int canvasInitialCameraHeight() {
+      return canvasSwapsCameraAxes() ? initialCameraWidth_ : initialCameraHeight_;
    }
 
    /**
-    * Composes the orientation correction into both the current and session-start
-    * canvas affines and recomputes their inverses.
+    * Converts a raw affine (camera pixel -> stage) into the canvas affine (canvas pixel ->
+    * stage) by undoing the camera -> canvas orientation. Null in, null out.
     */
-   private void applyOrientationCorrectionToAffines(int rotation, boolean mirror) {
-      AffineTransform corrInv = buildCorrectionAffineInverse(rotation, mirror);
-      if (pixelSizeAffine_ != null) {
-         AffineTransform c = new AffineTransform(pixelSizeAffine_);
-         c.concatenate(corrInv);
-         pixelSizeAffine_ = c;
-         try {
-            pixelSizeAffineInverse_ = c.createInverse();
-         } catch (NoninvertibleTransformException e) {
-            pixelSizeAffine_ = null;
-            pixelSizeAffineInverse_ = null;
-         }
+   private AffineTransform orientAffine(AffineTransform raw) {
+      if (raw == null) {
+         return null;
       }
-      if (initialPixelSizeAffine_ != null) {
-         AffineTransform c = new AffineTransform(initialPixelSizeAffine_);
-         c.concatenate(corrInv);
-         initialPixelSizeAffine_ = c;
-         try {
-            initialPixelSizeAffineInverse_ = c.createInverse();
-         } catch (NoninvertibleTransformException e) {
-            initialPixelSizeAffine_ = null;
-            initialPixelSizeAffineInverse_ = null;
-         }
+      int[] inv = ImageTransformUtils.invertCorrection(
+            placementRotation_, placementMirror_ ? 1 : 0);
+      AffineTransform c = new AffineTransform(raw);
+      c.concatenate(ImageTransformUtils.orientationAffine(inv[0], inv[1] != 0));
+      return c;
+   }
+
+   private static AffineTransform inverseOrNull(AffineTransform at) {
+      if (at == null) {
+         return null;
       }
+      try {
+         return at.createInverse();
+      } catch (NoninvertibleTransformException e) {
+         return null;
+      }
+   }
+
+   /**
+    * Metadata for an image whose pixels Explorer re-oriented: the affine is made to describe
+    * the stored pixels and the Image Flipper tags are neutralized, so that downstream
+    * orientation correction (e.g. Stitch) does not correct the image a second time.
+    */
+   private Metadata orientedMetadata(Metadata md) {
+      if (md == null) {
+         return null;
+      }
+      Metadata.Builder b = md.copyBuilderPreservingUUID();
+      AffineTransform raw = md.getPixelSizeAffine();
+      if (raw != null) {
+         b.pixelSizeAffine(orientAffine(raw));
+      }
+      PropertyMap userData = md.getUserData();
+      if (userData != null && userData.containsInteger("ImageFlipper-Rotation")) {
+         b.userData(userData.copyBuilder()
+               .putInteger("ImageFlipper-Rotation", 0)
+               .putString("ImageFlipper-Mirror", "Off").build());
+      }
+      return b.build();
    }
 
    /**
     * Loads and validates the pixel-size affine transform from the core.
-    * Sets pixelSizeAffine_ / pixelSizeAffineInverse_ on success, leaves both null
-    * (scalar fallback) on any failure or if the affine does not match pixelSizeUm_.
-    * The MM core affine has zero translation terms, so AffineTransform.transform()
-    * on a pixel-delta Point2D gives the correct stage-micron delta.
+    * Sets rawPixelSizeAffine_ and the oriented pixelSizeAffine_ / pixelSizeAffineInverse_ on
+    * success, leaves them null (scalar fallback) on any failure or if the affine does not
+    * match pixelSizeUm_. The MM core affine has zero translation terms, so
+    * AffineTransform.transform() on a pixel-delta Point2D gives the stage-micron delta.
     */
    private void loadPixelSizeAffine() {
+      rawPixelSizeAffine_ = null;
       pixelSizeAffine_ = null;
       pixelSizeAffineInverse_ = null;
       if (pixelSizeUm_ <= 0) {
@@ -1350,33 +1393,17 @@ public class ExplorerManager {
                   + " by >10%; using scalar coordinate conversion");
             return;
          }
-         pixelSizeAffine_ = at;
-         try {
-            pixelSizeAffineInverse_ = at.createInverse();
-         } catch (NoninvertibleTransformException e) {
+         if (inverseOrNull(at) == null) {
             studio_.logs().logMessage(
                   "Explorer: pixel-size affine is singular; using scalar coordinate conversion");
-            pixelSizeAffine_ = null;
+            return;
          }
+         rawPixelSizeAffine_ = at;
+         pixelSizeAffine_ = orientAffine(at);
+         pixelSizeAffineInverse_ = inverseOrNull(pixelSizeAffine_);
       } catch (Exception e) {
          studio_.logs().logMessage("Explorer: could not load pixel-size affine ("
                + e.getMessage() + "); using scalar coordinate conversion");
-      }
-      // Re-apply session correction so that stage-movement affine stays consistent
-      // after an objective / pixel-size change.
-      if (pixelSizeAffine_ != null
-            && (sessionCorrectionMirror_ || sessionCorrectionRotation_ != 0)) {
-         AffineTransform corrInv = buildCorrectionAffineInverse(
-               sessionCorrectionRotation_, sessionCorrectionMirror_);
-         AffineTransform c = new AffineTransform(pixelSizeAffine_);
-         c.concatenate(corrInv);
-         pixelSizeAffine_ = c;
-         try {
-            pixelSizeAffineInverse_ = c.createInverse();
-         } catch (NoninvertibleTransformException e) {
-            pixelSizeAffine_ = null;
-            pixelSizeAffineInverse_ = null;
-         }
       }
    }
 
@@ -1443,9 +1470,9 @@ public class ExplorerManager {
       // Stage step in microns: derived from camera FOV (not pipeline-output tile size).
       // The pipeline may resize images, but the stage still moves by the camera FOV.
       double overlapFraction = overlapPercentage_ / 100.0;
-      // Effective tile step in camera-pixel space (affine operates on camera pixels).
-      double effectivePixelStepX = cameraWidth_  * (1.0 - overlapFraction);
-      double effectivePixelStepY = cameraHeight_ * (1.0 - overlapFraction);
+      // Effective tile step in camera pixels along the canvas axes (the affine's input).
+      double effectivePixelStepX = canvasCameraWidth()  * (1.0 - overlapFraction);
+      double effectivePixelStepY = canvasCameraHeight() * (1.0 - overlapFraction);
 
       double targetX;
       double targetY;
@@ -1457,8 +1484,11 @@ public class ExplorerManager {
          targetX = initialStageX_ + stageOffset.x;
          targetY = initialStageY_ + stageOffset.y;
       } else {
-         double effectiveStepWidthUm  = stageTileWidthUm_  * (1.0 - overlapFraction);
-         double effectiveStepHeightUm = stageTileHeightUm_ * (1.0 - overlapFraction);
+         boolean swap = canvasSwapsCameraAxes();
+         double effectiveStepWidthUm  = (swap ? stageTileHeightUm_ : stageTileWidthUm_)
+               * (1.0 - overlapFraction);
+         double effectiveStepHeightUm = (swap ? stageTileWidthUm_ : stageTileHeightUm_)
+               * (1.0 - overlapFraction);
          targetX = initialStageX_ + col * effectiveStepWidthUm;
          targetY = initialStageY_ + row * effectiveStepHeightUm;
       }
@@ -1653,10 +1683,34 @@ public class ExplorerManager {
             Coords firstCoords = coords.iterator().next();
             Image firstImage = testStore.getImage(firstCoords);
             if (firstImage != null) {
-               tileWidth_ = firstImage.getWidth();
-               tileHeight_ = firstImage.getHeight();
+               // The Image Flipper has already transformed the pixels; fold its operator into
+               // the orientation so the canvas still has the lowest stage X/Y at the top-left.
+               boolean placementChanged = false;
+               if (!flipperInPipeline_) {
+                  PropertyMap userData = firstImage.getMetadata().getUserData();
+                  if (userData != null
+                        && userData.containsInteger("ImageFlipper-Rotation")
+                        && userData.containsString("ImageFlipper-Mirror")) {
+                     final int flipRot = userData.getInteger("ImageFlipper-Rotation", 0);
+                     final boolean flipMirror = "On".equals(
+                           userData.getString("ImageFlipper-Mirror", "Off"));
+                     flipperInPipeline_ = true;
+                     final int prevRot = placementRotation_;
+                     final boolean prevMirror = placementMirror_;
+                     resolveOrientation(flipRot, flipMirror);
+                     placementChanged = prevRot != placementRotation_
+                           || prevMirror != placementMirror_;
+                     studio_.logs().logMessage("Explorer: Image Flipper detected (rot="
+                           + flipRot + ", mirror=" + flipMirror + ")");
+                  }
+               }
+               // Stored tiles are the pipeline output after Explorer's own orientation step.
+               boolean tileSwap = sessionCorrectionRotation_ % 180 != 0;
+               tileWidth_ = tileSwap ? firstImage.getHeight() : firstImage.getWidth();
+               tileHeight_ = tileSwap ? firstImage.getWidth() : firstImage.getHeight();
                dataSource_.setTileDimensions(tileWidth_, tileHeight_);
-               if (vesselOutlinePending_) {
+               if (vesselOutlinePending_
+                     || (placementChanged && dataSource_.getVesselAreaPx() != null)) {
                   updateVesselOutline();
                }
                // Tile dimensions are now known, so stageToPixel() works: show the position list.
@@ -1673,52 +1727,6 @@ public class ExplorerManager {
                   summaryMetadata.put("Height", tileHeight_);
                } catch (Exception e) {
                   studio_.logs().logError(e, "Explorer: failed to update overlap metadata");
-               }
-
-               // Issue 2: detect Image Flipper in the pipeline from first-image metadata.
-               // If detected, override canvas affines with the Flipper's correction so that
-               // stageToPixel() and moveStageToPixelPosition() map to the correct canvas
-               // coordinates (the Flipper has already corrected the pixel data).
-               if (!flipperInPipeline_) {
-                  PropertyMap userData = firstImage.getMetadata().getUserData();
-                  if (userData != null
-                        && userData.containsInteger("ImageFlipper-Rotation")
-                        && userData.containsString("ImageFlipper-Mirror")) {
-                     final int flipRot = userData.getInteger("ImageFlipper-Rotation", 0);
-                     final boolean flipMirror = "On".equals(
-                           userData.getString("ImageFlipper-Mirror", "Off"));
-                     flipperInPipeline_ = true;
-                     // Restart from the raw (pre-camera-correction) affines so the
-                     // Flipper's correction does not compound with the camera correction.
-                     pixelSizeAffine_ = rawPixelSizeAffine_ != null
-                           ? new AffineTransform(rawPixelSizeAffine_) : null;
-                     pixelSizeAffineInverse_ = null;
-                     initialPixelSizeAffine_ = rawInitialPixelSizeAffine_ != null
-                           ? new AffineTransform(rawInitialPixelSizeAffine_) : null;
-                     initialPixelSizeAffineInverse_ = null;
-                     if (pixelSizeAffine_ != null) {
-                        try {
-                           pixelSizeAffineInverse_ = pixelSizeAffine_.createInverse();
-                        } catch (NoninvertibleTransformException ignored) {
-                           pixelSizeAffine_ = null;
-                        }
-                     }
-                     if (initialPixelSizeAffine_ != null) {
-                        try {
-                           initialPixelSizeAffineInverse_ = initialPixelSizeAffine_.createInverse();
-                        } catch (NoninvertibleTransformException ignored) {
-                           initialPixelSizeAffine_ = null;
-                        }
-                     }
-                     sessionCorrectionRotation_ = flipRot;
-                     sessionCorrectionMirror_   = flipMirror;
-                     if (flipRot != 0 || flipMirror) {
-                        applyOrientationCorrectionToAffines(flipRot, flipMirror);
-                     }
-                     studio_.logs().logMessage("Explorer: Image Flipper detected (rot="
-                           + flipRot + ", mirror=" + flipMirror
-                           + "); canvas affine adjusted");
-                  }
                }
             }
          }
@@ -1759,10 +1767,7 @@ public class ExplorerManager {
             if (img == null) {
                continue;
             }
-            // Issue 1: apply pixel correction when the Flipper is not in the pipeline.
-            // The Flipper (Issue 2) has already corrected images when flipperInPipeline_ is true.
-            if (!flipperInPipeline_
-                  && (sessionCorrectionMirror_ || sessionCorrectionRotation_ != 0)) {
+            if (sessionCorrectionMirror_ || sessionCorrectionRotation_ != 0) {
                try {
                   Object[] result = ImageTransformUtils.transformPixels(
                         img.getRawPixels(), img.getWidth(), img.getHeight(),
@@ -1771,7 +1776,7 @@ public class ExplorerManager {
                   img = studio_.data().createImage(
                         result[0], (Integer) result[1], (Integer) result[2],
                         img.getBytesPerPixel(), img.getNumComponents(),
-                        img.getCoords(), img.getMetadata());
+                        img.getCoords(), orientedMetadata(img.getMetadata()));
                } catch (Exception e) {
                   studio_.logs().logError(e, "Explorer: pixel orientation correction failed");
                }
@@ -2152,10 +2157,10 @@ public class ExplorerManager {
          camPixelDeltaY = stageOffsetY / initialPixelSizeUm_;
       }
       // Scale from camera-pixel space to canvas (pipeline-output) pixel space.
-      double pipelineScaleX = (tw > 0 && initialCameraWidth_  > 0)
-            ? (double) tw / initialCameraWidth_  : 1.0;
-      double pipelineScaleY = (th > 0 && initialCameraHeight_ > 0)
-            ? (double) th / initialCameraHeight_ : 1.0;
+      final int camW = canvasInitialCameraWidth();
+      final int camH = canvasInitialCameraHeight();
+      double pipelineScaleX = (tw > 0 && camW > 0) ? (double) tw / camW : 1.0;
+      double pipelineScaleY = (th > 0 && camH > 0) ? (double) th / camH : 1.0;
       double pixelX = camPixelDeltaX * pipelineScaleX + effectiveTileWidth  / 2.0;
       double pixelY = camPixelDeltaY * pipelineScaleY + effectiveTileHeight / 2.0;
       return new Point2D.Double(pixelX, pixelY);
@@ -2265,8 +2270,8 @@ public class ExplorerManager {
     * objective. Returns null if the conversion is not possible (no tile dimensions yet).
     */
    private Point2D.Double pixelToStageSessionFrame(double pixelX, double pixelY) {
-      int tw = dataSource_ != null ? dataSource_.getTileWidth() : cameraWidth_;
-      int th = dataSource_ != null ? dataSource_.getTileHeight() : cameraHeight_;
+      int tw = dataSource_ != null ? dataSource_.getTileWidth() : canvasCameraWidth();
+      int th = dataSource_ != null ? dataSource_.getTileHeight() : canvasCameraHeight();
       if (tw <= 0 || th <= 0) {
          return null;
       }
@@ -2278,10 +2283,10 @@ public class ExplorerManager {
       double offsetPixelX = pixelX - effectiveTileWidth / 2.0;
       double offsetPixelY = pixelY - effectiveTileHeight / 2.0;
 
-      double pipelineScaleX = (tw > 0 && initialCameraWidth_  > 0)
-            ? (double) initialCameraWidth_  / tw : 1.0;
-      double pipelineScaleY = (th > 0 && initialCameraHeight_ > 0)
-            ? (double) initialCameraHeight_ / th : 1.0;
+      final int camW = canvasInitialCameraWidth();
+      final int camH = canvasInitialCameraHeight();
+      double pipelineScaleX = (tw > 0 && camW > 0) ? (double) camW / tw : 1.0;
+      double pipelineScaleY = (th > 0 && camH > 0) ? (double) camH / th : 1.0;
 
       double targetX;
       double targetY;
@@ -2742,7 +2747,8 @@ public class ExplorerManager {
                studio_.core().getPixelSizeAffine(true));
          double affinePixelSize = AffineUtils.deducePixelSize(at);
          if (affinePixelSize > 0.0) {
-            pixToStage = at;
+            // Canvas orientation, so grid row/col 0 is the lowest stage X/Y like on screen.
+            pixToStage = orientAffine(at);
             // Rescale the affine's vectors from its (possibly stale) pixel size to the current one
             // so directions are preserved but magnitudes match getPixelSizeUm().
             affineScale = livePixelSizeUm / affinePixelSize;
@@ -2751,8 +2757,12 @@ public class ExplorerManager {
          // No affine configured -- scalar fallback below.
       }
 
-      int tileW = (int) studio_.core().getImageWidth();
-      int tileH = (int) studio_.core().getImageHeight();
+      // Camera image size along the canvas axes, matching the oriented affine above.
+      final boolean swapAxes = canvasSwapsCameraAxes();
+      int rawW = (int) studio_.core().getImageWidth();
+      int rawH = (int) studio_.core().getImageHeight();
+      int tileW = swapAxes ? rawH : rawW;
+      int tileH = swapAxes ? rawW : rawH;
       if (tileW <= 0 || tileH <= 0) {
          throw new Exception("Cannot create positions: camera image size unavailable.");
       }
@@ -2882,8 +2892,8 @@ public class ExplorerManager {
       final int thCanvas = dataSource_ != null ? dataSource_.getTileHeight() : -1;
       if (twCanvas > 0 && thCanvas > 0 && initialCameraWidth_ > 0 && initialCameraHeight_ > 0) {
          final double ratio = getPixelSizeRatio();
-         final double widthScale  = (double) tileW / initialCameraWidth_;
-         final double heightScale = (double) tileH / initialCameraHeight_;
+         final double widthScale  = (double) tileW / canvasInitialCameraWidth();
+         final double heightScale = (double) tileH / canvasInitialCameraHeight();
          final int ovCanvasX = (int) Math.round(twCanvas * overlapPercentage_ / 100.0);
          final int ovCanvasY = (int) Math.round(thCanvas * overlapPercentage_ / 100.0);
          fovPxW = (twCanvas - ovCanvasX) * ratio * widthScale;
@@ -3393,10 +3403,10 @@ public class ExplorerManager {
       java.util.List<ExplorerDataSource.RefineZThumb> thumbs = new java.util.ArrayList<>();
       if (tw > 0 && th > 0) {
          double ratio = getPixelSizeRatio();
-         double widthScale  = initialCameraWidth_  > 0
-               ? (double) cameraWidth_  / initialCameraWidth_  : 1.0;
-         double heightScale = initialCameraHeight_ > 0
-               ? (double) cameraHeight_ / initialCameraHeight_ : 1.0;
+         double widthScale  = canvasInitialCameraWidth()  > 0
+               ? (double) canvasCameraWidth()  / canvasInitialCameraWidth()  : 1.0;
+         double heightScale = canvasInitialCameraHeight() > 0
+               ? (double) canvasCameraHeight() / canvasInitialCameraHeight() : 1.0;
          int ovX = (int) Math.round(tw * overlapPercentage_ / 100.0);
          int ovY = (int) Math.round(th * overlapPercentage_ / 100.0);
          double fovW = (tw - ovX) * ratio * widthScale;
@@ -3430,10 +3440,8 @@ public class ExplorerManager {
          Object pixels = img.getRawPixels();
          int w = img.getWidth();
          int h = img.getHeight();
-         // Apply the same camera orientation correction (mirror + rotation) the canvas applies to
-         // acquired tiles, so thumbnails match the main images. Skip if the Flipper already did it.
-         if (!flipperInPipeline_
-               && (sessionCorrectionMirror_ || sessionCorrectionRotation_ != 0)) {
+         // Same orientation correction as acquired tiles, so thumbnails match the main images.
+         if (sessionCorrectionMirror_ || sessionCorrectionRotation_ != 0) {
             Object[] result = ImageTransformUtils.transformPixels(
                   pixels, w, h, img.getBytesPerPixel(),
                   sessionCorrectionMirror_, sessionCorrectionRotation_);
@@ -4313,10 +4321,11 @@ public class ExplorerManager {
 
    private double computePxPerUm() {
       int tw = dataSource_ != null ? dataSource_.getTileWidth() : -1;
-      if (tw <= 0 || initialCameraWidth_ <= 0 || initialPixelSizeUm_ <= 0) {
+      int camW = canvasInitialCameraWidth();
+      if (tw <= 0 || camW <= 0 || initialPixelSizeUm_ <= 0) {
          return -1;
       }
-      return ((double) tw / initialCameraWidth_) / initialPixelSizeUm_;
+      return ((double) tw / camW) / initialPixelSizeUm_;
    }
 
    private void zoomToVessel(double tlX, double tlY, double widthPx, double heightPx) {
