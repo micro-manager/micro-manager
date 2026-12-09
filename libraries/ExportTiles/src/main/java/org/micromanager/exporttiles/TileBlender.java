@@ -119,16 +119,16 @@ public class TileBlender {
    public BufferedImage composite(int roiX, int roiY, int roiW, int roiH, int resLevel,
                                   Map<Point, Point2D.Float> tileOrigins, IntConsumer progress) {
       int scale = 1 << resLevel;
-      int dsRoiX = roiX / scale;
-      int dsRoiY = roiY / scale;
+      int dsRoiX = Math.floorDiv(roiX, scale);
+      int dsRoiY = Math.floorDiv(roiY, scale);
       int dsRoiW = Math.max(1, roiW / scale);
       int dsRoiH = Math.max(1, roiH / scale);
 
       // Downsampled tile dimensions (storage returns tiles of this size at resLevel).
       // Summary metadata Width/Height may be wrong (e.g. Height=212 when actual tile
       // is 3544x2396). Always validate against actual pixel count from the first image.
-      int dsTileW = tileWidth_ / scale;
-      int dsTileH = tileHeight_ / scale;
+      int gridTileW = tileWidth_;
+      int gridTileH = tileHeight_;
       // Probe at full resolution (level 0) to get actual tile dimensions.
       // "Width" tag stores full-res value; divide by scale for downsampled dimensions.
       outer:
@@ -154,24 +154,24 @@ public class TileBlender {
             continue;
          }
          if (twFull > 0 && nPix % twFull == 0) {
-            dsTileW = twFull / scale;
-            dsTileH = (nPix / twFull) / scale;
+            gridTileW = twFull;
+            gridTileH = nPix / twFull;
             break outer;
          }
          int sq = (int) Math.round(Math.sqrt(nPix));
          if (sq * sq == nPix) {
-            dsTileW = sq / scale;
-            dsTileH = sq / scale;
+            gridTileW = sq;
+            gridTileH = sq;
             break outer;
          }
       }
+      final int dsTileW = gridTileW / scale;
+      final int dsTileH = gridTileH / scale;
       int dsOverlapX = overlapX_ / scale;
       int dsOverlapY = overlapY_ / scale;
-      // dsStepX/Y: distance between adjacent tile origins in downsampled pixels.
-      // Always derive from probed tile dimensions minus overlap (summary metadata step
-      // values are unreliable when Width/Height in metadata are wrong).
-      int dsStepX = Math.max(1, dsTileW - dsOverlapX);
-      int dsStepY = Math.max(1, dsTileH - dsOverlapY);
+      // Full-res step: subtracting after downsampling rounds each term and drifts per tile.
+      final int stepX = Math.max(1, gridTileW - overlapX_);
+      final int stepY = Math.max(1, gridTileH - overlapY_);
 
       // Guard against zero-overlap case
       int halfOX = Math.max(1, dsOverlapX / 2);
@@ -196,16 +196,11 @@ public class TileBlender {
       for (Point tile : tilesWithData) {
          int col = tile.x;
          int row = tile.y;
-         int ox;
-         int oy;
-         if (tileOrigins != null) {
-            Point2D.Float corrected = tileOrigins.get(tile);
-            ox = corrected != null ? (int) (corrected.x / scale) : col * dsStepX;
-            oy = corrected != null ? (int) (corrected.y / scale) : row * dsStepY;
-         } else {
-            ox = col * dsStepX;
-            oy = row * dsStepY;
-         }
+         Point2D.Float corrected = tileOrigins != null ? tileOrigins.get(tile) : null;
+         int ox = corrected != null
+               ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
+         int oy = corrected != null
+               ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
          tileList.add(new int[]{row, col, ox, oy});
       }
 
@@ -458,13 +453,13 @@ public class TileBlender {
                                UnaryOperator<short[]> tileTransform,
                                IntConsumer progress) {
       int scale = 1 << resLevel;
-      int dsRoiX = roiX / scale;
-      int dsRoiY = roiY / scale;
+      int dsRoiX = Math.floorDiv(roiX, scale);
+      int dsRoiY = Math.floorDiv(roiY, scale);
       int dsRoiW = Math.max(1, roiW / scale);
       int dsRoiH = Math.max(1, roiH / scale);
 
-      int dsTileW = tileWidth_ / scale;
-      int dsTileH = tileHeight_ / scale;
+      int gridTileW = tileWidth_;
+      int gridTileH = tileHeight_;
       // When a tileTransform is provided the caller passes corrected summary metadata
       // (e.g. with swapped Width/Height for 90/270° rotations), so tileWidth_/tileHeight_
       // already reflect the post-transform dimensions.  Skip the probe-based override in
@@ -477,23 +472,26 @@ public class TileBlender {
                int nPix = ((short[]) probe.pix).length;
                int twFull = (probe.tags != null) ? probe.tags.optInt("Width", 0) : 0;
                if (twFull > 0 && nPix % twFull == 0) {
-                  dsTileW = twFull / scale;
-                  dsTileH = (nPix / twFull) / scale;
+                  gridTileW = twFull;
+                  gridTileH = nPix / twFull;
                   break outer16;
                }
                int sq = (int) Math.round(Math.sqrt(nPix));
                if (sq * sq == nPix) {
-                  dsTileW = sq / scale;
-                  dsTileH = sq / scale;
+                  gridTileW = sq;
+                  gridTileH = sq;
                   break outer16;
                }
             }
          }
       }
+      final int dsTileW = gridTileW / scale;
+      final int dsTileH = gridTileH / scale;
       int dsOverlapX = overlapX_ / scale;
       int dsOverlapY = overlapY_ / scale;
-      int dsStepX = Math.max(1, dsTileW - dsOverlapX);
-      final int dsStepY = Math.max(1, dsTileH - dsOverlapY);
+      // Full-res step: subtracting after downsampling rounds each term and drifts per tile.
+      final int stepX = Math.max(1, gridTileW - overlapX_);
+      final int stepY = Math.max(1, gridTileH - overlapY_);
       int halfOX = Math.max(1, dsOverlapX / 2);
       int halfOY = Math.max(1, dsOverlapY / 2);
 
@@ -507,16 +505,11 @@ public class TileBlender {
       for (Point tile : tilesWithData) {
          int col = tile.x;
          int row = tile.y;
-         int ox;
-         int oy;
-         if (tileOrigins != null) {
-            Point2D.Float corrected = tileOrigins.get(tile);
-            ox = corrected != null ? (int) (corrected.x / scale) : col * dsStepX;
-            oy = corrected != null ? (int) (corrected.y / scale) : row * dsStepY;
-         } else {
-            ox = col * dsStepX;
-            oy = row * dsStepY;
-         }
+         Point2D.Float corrected = tileOrigins != null ? tileOrigins.get(tile) : null;
+         int ox = corrected != null
+               ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
+         int oy = corrected != null
+               ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
          tileList.add(new int[]{row, col, ox, oy});
       }
 
@@ -609,13 +602,13 @@ public class TileBlender {
                              UnaryOperator<byte[]> tileTransform,
                              IntConsumer progress) {
       int scale = 1 << resLevel;
-      int dsRoiX = roiX / scale;
-      int dsRoiY = roiY / scale;
+      int dsRoiX = Math.floorDiv(roiX, scale);
+      int dsRoiY = Math.floorDiv(roiY, scale);
       int dsRoiW = Math.max(1, roiW / scale);
       int dsRoiH = Math.max(1, roiH / scale);
 
-      int dsTileW = tileWidth_ / scale;
-      int dsTileH = tileHeight_ / scale;
+      int gridTileW = tileWidth_;
+      int gridTileH = tileHeight_;
       // Skip probe-based dimension override when a tileTransform is provided — the
       // caller already passed corrected summary metadata so tileWidth_/tileHeight_
       // reflect the post-transform dimensions.
@@ -627,23 +620,26 @@ public class TileBlender {
                int nPix = ((byte[]) probe.pix).length;
                int twFull = (probe.tags != null) ? probe.tags.optInt("Width", 0) : 0;
                if (twFull > 0 && nPix % twFull == 0) {
-                  dsTileW = twFull / scale;
-                  dsTileH = (nPix / twFull) / scale;
+                  gridTileW = twFull;
+                  gridTileH = nPix / twFull;
                   break outer8;
                }
                int sq = (int) Math.round(Math.sqrt(nPix));
                if (sq * sq == nPix) {
-                  dsTileW = sq / scale;
-                  dsTileH = sq / scale;
+                  gridTileW = sq;
+                  gridTileH = sq;
                   break outer8;
                }
             }
          }
       }
+      final int dsTileW = gridTileW / scale;
+      final int dsTileH = gridTileH / scale;
       int dsOverlapX = overlapX_ / scale;
       int dsOverlapY = overlapY_ / scale;
-      int dsStepX = Math.max(1, dsTileW - dsOverlapX);
-      int dsStepY = Math.max(1, dsTileH - dsOverlapY);
+      // Full-res step: subtracting after downsampling rounds each term and drifts per tile.
+      final int stepX = Math.max(1, gridTileW - overlapX_);
+      final int stepY = Math.max(1, gridTileH - overlapY_);
       int halfOX = Math.max(1, dsOverlapX / 2);
       int halfOY = Math.max(1, dsOverlapY / 2);
 
@@ -657,16 +653,11 @@ public class TileBlender {
       for (Point tile : tilesWithData) {
          int col = tile.x;
          int row = tile.y;
-         int ox;
-         int oy;
-         if (tileOrigins != null) {
-            Point2D.Float corrected = tileOrigins.get(tile);
-            ox = corrected != null ? (int) (corrected.x / scale) : col * dsStepX;
-            oy = corrected != null ? (int) (corrected.y / scale) : row * dsStepY;
-         } else {
-            ox = col * dsStepX;
-            oy = row * dsStepY;
-         }
+         Point2D.Float corrected = tileOrigins != null ? tileOrigins.get(tile) : null;
+         int ox = corrected != null
+               ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
+         int oy = corrected != null
+               ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
          tileList.add(new int[]{row, col, ox, oy});
       }
 
@@ -837,4 +828,11 @@ public class TileBlender {
       return result;
    }
 
+   /**
+    * Returns a tile's nominal grid origin in downsampled pixels, from its exact
+    * full-resolution position, so rounding does not accumulate with the tile index.
+    */
+   static int nominalOrigin(int index, int fullResStep, int scale) {
+      return (int) Math.floorDiv((long) index * fullResStep, (long) scale);
+   }
 }

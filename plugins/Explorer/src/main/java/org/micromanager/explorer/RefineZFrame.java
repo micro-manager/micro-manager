@@ -4,6 +4,7 @@ import java.awt.Toolkit;
 import java.net.URL;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -31,6 +32,7 @@ public class RefineZFrame extends JFrame {
 
    private static final String EDGE_MARGIN = "RefineZEdgeMargin";
    private static final String AF_METHOD = "RefineZAutofocusMethod";
+   private static final String SHOW_MAP = "RefineZShowMap";
 
    private final Studio studio_;
    private final ExplorerManager explorerManager_;
@@ -49,6 +51,7 @@ public class RefineZFrame extends JFrame {
    private final JButton clearButton_;
    private final JButton addButton_;
    private final JButton closeButton_;
+   private final JCheckBox showMapCheck_;
    private final JLabel statusLabel_;
 
    private boolean running_ = false;
@@ -171,6 +174,15 @@ public class RefineZFrame extends JFrame {
       closeButton_.addActionListener(e -> dispose());
       panel.add(closeButton_, "wrap");
 
+      showMapCheck_ = new JCheckBox("Show Z map", settings_.getBoolean(SHOW_MAP, true));
+      showMapCheck_.setToolTipText(
+            "Show a window with the positions colour coded by the Z they will receive");
+      showMapCheck_.addActionListener(e -> {
+         settings_.putBoolean(SHOW_MAP, showMapCheck_.isSelected());
+         explorerManager_.setRefineZMapVisible(showMapCheck_.isSelected());
+      });
+      panel.add(showMapCheck_, "wrap");
+
       statusLabel_ = new JLabel(" ");
       panel.add(statusLabel_, "span, growx, wrap");
 
@@ -252,6 +264,17 @@ public class RefineZFrame extends JFrame {
    public void setRefineZStatus(String text) {
       SwingUtilities.invokeLater(() ->
             statusLabel_.setText(text == null || text.isEmpty() ? " " : text));
+   }
+
+   /** True when the Z map window should be shown alongside this window. */
+   public boolean isShowMapSelected() {
+      return showMapCheck_.isSelected();
+   }
+
+   /** Unchecks "Show Z map" after the user closed the map window; must run on the EDT. */
+   void onMapClosedByUser() {
+      showMapCheck_.setSelected(false);
+      settings_.putBoolean(SHOW_MAP, false);
    }
 
    private void updateEnabled() {

@@ -145,6 +145,54 @@ public class ImageTransformUtils {
    }
 
    /**
+    * Decides how a viewer must orient images so that stage +X points right and stage +Y
+    * points down on screen, given the camera's pixel-size affine and the Image Flipper
+    * operator the acquisition pipeline has already applied to the pixels.
+    *
+    * <p>With a usable affine the canvas orientation is the affine's own orientation O, and
+    * the pixels still need O after undoing the flipper. Without one, nothing can be inferred:
+    * the pixels are left alone and the canvas orientation is whatever the flipper produced.</p>
+    *
+    * @param rawAffine camera pixel to stage affine from the core; may be null
+    * @param flipRotation rotation the Image Flipper applied, in degrees (0 when none)
+    * @param flipMirror whether the Image Flipper mirrored the image
+    * @return int[]{pixelRotation, pixelMirror, canvasRotation, canvasMirror}: the operator
+    *     still to apply to incoming pixels, and the total camera to canvas operator
+    */
+   public static int[] resolveOrientation(AffineTransform rawAffine, int flipRotation,
+                                          boolean flipMirror) {
+      int[] canvas = {((flipRotation % 360) + 360) % 360, flipMirror ? 1 : 0};
+      int[] pixelOp = {0, 0};
+      int[] fromAffine = correctionFromAffine(rawAffine);
+      if (fromAffine != null) {
+         int[] flipInverse = invertCorrection(canvas[0], canvas[1]);
+         pixelOp = composeCorrection(fromAffine[0], fromAffine[1],
+               flipInverse[0], flipInverse[1]);
+         canvas = fromAffine;
+      }
+      return new int[] {pixelOp[0], pixelOp[1], canvas[0], canvas[1]};
+   }
+
+   /**
+    * The 2x2 matrix of a mirror-then-rotate-CW orientation operator, as an
+    * AffineTransform in screen coordinates (y down): a pixel at offset {@code p} from the
+    * image center ends up at offset {@code O * p} after {@link #transformPixels}.
+    *
+    * @param rotation rotation in degrees (0/90/180/270)
+    * @param mirror   true if the operator mirrors horizontally first
+    * @return the operator matrix (no translation)
+    */
+   public static AffineTransform orientationAffine(int rotation, boolean mirror) {
+      int quadrants = (((rotation % 360) + 360) % 360) / 90;
+      // quadrantRotate turns +x toward +y, which is clockwise on a y-down screen.
+      AffineTransform o = AffineTransform.getQuadrantRotateInstance(quadrants);
+      if (mirror) {
+         o.concatenate(AffineTransform.getScaleInstance(-1.0, 1.0));
+      }
+      return o;
+   }
+
+   /**
     * Builds the stage-delta -> canvas-pixel-delta matrix {@code M = O * A^-1}, where
     * {@code A} is the 2x2 of the pixelSizeAffine (camera-pixel-delta -> stage-micron-delta)
     * and {@code O} is the 2x2 of the orientation operator (mirror then rotate CW)

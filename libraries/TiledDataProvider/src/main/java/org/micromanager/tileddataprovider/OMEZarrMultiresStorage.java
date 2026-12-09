@@ -362,8 +362,6 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
 
       int strideX0 = Math.max(1, tileWidth_ - overlapX_);
       int strideY0 = Math.max(1, tileHeight_ - overlapY_);
-      int strideXL = Math.max(1, strideX0 >> resolutionLevel);
-      int strideYL = Math.max(1, strideY0 >> resolutionLevel);
 
       boolean isByte = bitDepth_ <= 8;
       int n = imageWidth * imageHeight;
@@ -389,21 +387,11 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
          EssentialImageMetadata em = getEssentialImageMetadata(a, resolutionLevel);
          int tw = em != null ? em.width : (tileWidth_ >> resolutionLevel);
          int th = em != null ? em.height : (tileHeight_ >> resolutionLevel);
-         // Display seamless (non-overlapping) tiles: show only the center "effective" region of
-         // each stored tile, skipping overlap/2 on the top-left edge, exactly as NDTiff does. This
-         // makes the painted tile the same size as the red stage-position square, which the viewer
-         // draws at (tile - overlap). Blitting the full tile instead paints each frame ~overlap
-         // wider/taller than that square.
-         int overlapXL = Math.max(0, overlapX_ >> resolutionLevel);
-         int overlapYL = Math.max(0, overlapY_ >> resolutionLevel);
-         int srcX0 = overlapXL / 2;
-         int srcY0 = overlapYL / 2;
-         int copyW = Math.min(strideXL, tw - srcX0);
-         int copyH = Math.min(strideYL, th - srcY0);
-         int destX0 = col * strideXL - xOffset;
-         int destY0 = row * strideYL - yOffset;
-         blit(out, imageWidth, imageHeight, tile.pix, tw, th,
-               srcX0, srcY0, copyW, copyH, destX0, destY0, isByte);
+         // Display seamless (non-overlapping) tiles: show only the center "effective" region
+         // of each stored tile, so the painted tile matches the (tile - overlap) grid square.
+         TileGridMath.blitTile(out, imageWidth, imageHeight, xOffset, yOffset,
+               tile.pix, tw, th, col, row, strideX0, strideY0, overlapX_, overlapY_,
+               resolutionLevel, isByte);
       }
       if (tags == null) {
          tags = new JSONObject();
@@ -606,41 +594,6 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
 
    private static Integer intOf(Object o) {
       return (o instanceof Number) ? ((Number) o).intValue() : null;
-   }
-
-   /**
-    * Copy the sub-rectangle ({@code srcX0,srcY0} .. +{@code copyW,copyH}) of a source tile into the
-    * destination buffer at ({@code destX0,destY0}), clamped to both buffers. The source crop lets
-    * the caller drop the overlap border so composited tiles are seamless.
-    */
-   private static void blit(Object dst, int dstW, int dstH, Object src, int srcW, int srcH,
-                            int srcX0, int srcY0, int copyW, int copyH,
-                            int destX0, int destY0, boolean isByte) {
-      int xStart = Math.max(0, destX0);
-      int yStart = Math.max(0, destY0);
-      int xEnd = Math.min(dstW, destX0 + copyW);
-      int yEnd = Math.min(dstH, destY0 + copyH);
-      for (int y = yStart; y < yEnd; y++) {
-         int srcY = srcY0 + (y - destY0);
-         if (srcY < 0 || srcY >= srcH) {
-            continue;
-         }
-         int srcRow = srcY * srcW;
-         int dstRow = y * dstW;
-         for (int x = xStart; x < xEnd; x++) {
-            int srcX = srcX0 + (x - destX0);
-            if (srcX < 0 || srcX >= srcW) {
-               continue;
-            }
-            int srcIdx = srcRow + srcX;
-            int dstIdx = dstRow + x;
-            if (isByte) {
-               ((byte[]) dst)[dstIdx] = ((byte[]) src)[srcIdx];
-            } else {
-               ((short[]) dst)[dstIdx] = ((short[]) src)[srcIdx];
-            }
-         }
-      }
    }
 
    private static JSONObject parseJson(String s) {
