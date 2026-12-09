@@ -24,6 +24,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.imageprocessing.Viridis;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**

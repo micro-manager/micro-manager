@@ -119,8 +119,8 @@ public class TileBlender {
    public BufferedImage composite(int roiX, int roiY, int roiW, int roiH, int resLevel,
                                   Map<Point, Point2D.Float> tileOrigins, IntConsumer progress) {
       int scale = 1 << resLevel;
-      int dsRoiX = roiX / scale;
-      int dsRoiY = roiY / scale;
+      int dsRoiX = Math.floorDiv(roiX, scale);
+      int dsRoiY = Math.floorDiv(roiY, scale);
       int dsRoiW = Math.max(1, roiW / scale);
       int dsRoiH = Math.max(1, roiH / scale);
 
@@ -196,16 +196,11 @@ public class TileBlender {
       for (Point tile : tilesWithData) {
          int col = tile.x;
          int row = tile.y;
-         int ox;
-         int oy;
-         if (tileOrigins != null) {
-            Point2D.Float corrected = tileOrigins.get(tile);
-            ox = corrected != null ? (int) (corrected.x / scale) : nominalOrigin(col, stepX, scale);
-            oy = corrected != null ? (int) (corrected.y / scale) : nominalOrigin(row, stepY, scale);
-         } else {
-            ox = nominalOrigin(col, stepX, scale);
-            oy = nominalOrigin(row, stepY, scale);
-         }
+         Point2D.Float corrected = tileOrigins != null ? tileOrigins.get(tile) : null;
+         int ox = corrected != null
+               ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
+         int oy = corrected != null
+               ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
          tileList.add(new int[]{row, col, ox, oy});
       }
 
@@ -458,8 +453,8 @@ public class TileBlender {
                                UnaryOperator<short[]> tileTransform,
                                IntConsumer progress) {
       int scale = 1 << resLevel;
-      int dsRoiX = roiX / scale;
-      int dsRoiY = roiY / scale;
+      int dsRoiX = Math.floorDiv(roiX, scale);
+      int dsRoiY = Math.floorDiv(roiY, scale);
       int dsRoiW = Math.max(1, roiW / scale);
       int dsRoiH = Math.max(1, roiH / scale);
 
@@ -510,16 +505,11 @@ public class TileBlender {
       for (Point tile : tilesWithData) {
          int col = tile.x;
          int row = tile.y;
-         int ox;
-         int oy;
-         if (tileOrigins != null) {
-            Point2D.Float corrected = tileOrigins.get(tile);
-            ox = corrected != null ? (int) (corrected.x / scale) : nominalOrigin(col, stepX, scale);
-            oy = corrected != null ? (int) (corrected.y / scale) : nominalOrigin(row, stepY, scale);
-         } else {
-            ox = nominalOrigin(col, stepX, scale);
-            oy = nominalOrigin(row, stepY, scale);
-         }
+         Point2D.Float corrected = tileOrigins != null ? tileOrigins.get(tile) : null;
+         int ox = corrected != null
+               ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
+         int oy = corrected != null
+               ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
          tileList.add(new int[]{row, col, ox, oy});
       }
 
@@ -612,8 +602,8 @@ public class TileBlender {
                              UnaryOperator<byte[]> tileTransform,
                              IntConsumer progress) {
       int scale = 1 << resLevel;
-      int dsRoiX = roiX / scale;
-      int dsRoiY = roiY / scale;
+      int dsRoiX = Math.floorDiv(roiX, scale);
+      int dsRoiY = Math.floorDiv(roiY, scale);
       int dsRoiW = Math.max(1, roiW / scale);
       int dsRoiH = Math.max(1, roiH / scale);
 
@@ -663,16 +653,11 @@ public class TileBlender {
       for (Point tile : tilesWithData) {
          int col = tile.x;
          int row = tile.y;
-         int ox;
-         int oy;
-         if (tileOrigins != null) {
-            Point2D.Float corrected = tileOrigins.get(tile);
-            ox = corrected != null ? (int) (corrected.x / scale) : nominalOrigin(col, stepX, scale);
-            oy = corrected != null ? (int) (corrected.y / scale) : nominalOrigin(row, stepY, scale);
-         } else {
-            ox = nominalOrigin(col, stepX, scale);
-            oy = nominalOrigin(row, stepY, scale);
-         }
+         Point2D.Float corrected = tileOrigins != null ? tileOrigins.get(tile) : null;
+         int ox = corrected != null
+               ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
+         int oy = corrected != null
+               ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
          tileList.add(new int[]{row, col, ox, oy});
       }
 

@@ -63,13 +63,19 @@ public class TileAligner {
       final float dx;
       final float dy;
       final double quality;
+      // Full-res offset from -> to that a zero measured shift stands for (strip geometry).
+      final float nomDx;
+      final float nomDy;
 
-      TranslationResult(Point from, Point to, float dx, float dy, double quality) {
+      TranslationResult(Point from, Point to, float dx, float dy, double quality,
+                        float nomDx, float nomDy) {
          this.from = from;
          this.to = to;
          this.dx = dx;
          this.dy = dy;
          this.quality = quality;
+         this.nomDx = nomDx;
+         this.nomDy = nomDy;
       }
    }
 
@@ -191,11 +197,13 @@ public class TileAligner {
             }
          }
       }
-      int dsStepX = Math.max(1, (actualTileW - effectiveOverlapX) / alignScale);
-      int dsStepY = Math.max(1, (actualTileH - effectiveOverlapY) / alignScale);
+      // Nominal grid step at full resolution; never derived from downsampled sizes, whose
+      // rounding would shift every tile by up to alignScale pixels per grid step.
+      final int fullStepX = Math.max(1, actualTileW - effectiveOverlapX);
+      final int fullStepY = Math.max(1, actualTileH - effectiveOverlapY);
 
       List<TranslationResult> translations = computePairwiseTranslations(
-              tiles, alignResLevel, dsStepX, dsStepY, dsOverlapX, dsOverlapY, alignScale, progress);
+              tiles, alignResLevel, dsOverlapX, dsOverlapY, alignScale, progress);
 
       // Count candidate pairs: each pair counted once (west+north neighbors only).
       int totalPairs = 0;
@@ -210,12 +218,9 @@ public class TileAligner {
 
       // propagateOrigins returns full-resolution pixel coords regardless of alignResLevel.
       Map<Point, Point2D.Float> origins = propagateOrigins(tiles, translations,
-            dsStepX, dsStepY, alignScale, maxDisplacementPx);
+            fullStepX, fullStepY, alignScale, maxDisplacementPx);
 
       // Compute RMS deviation of aligned origins from nominal grid positions.
-      // Use full-resolution step (dsStepX * alignScale) — this matches propagateOrigins.
-      int fullStepX = dsStepX * alignScale;
-      int fullStepY = dsStepY * alignScale;
       double sumSqDev = 0;
       int nTiles = 0;
       for (Point t : tiles) {
@@ -639,7 +644,7 @@ public class TileAligner {
 
    private List<TranslationResult> computePairwiseTranslations(
            Set<Point> tiles, int resLevel,
-           int dsStepX, int dsStepY, int dsOverlapX, int dsOverlapY, int scale,
+           int dsOverlapX, int dsOverlapY, int scale,
            IntConsumer progress) {
 
       List<TranslationResult> results = new ArrayList<>();
@@ -702,8 +707,10 @@ public class TileAligner {
                      int maxDx = (int) (stripW * MAX_SHIFT_FRACTION);
                      if (quality[0] >= CORRELATION_THRESHOLD
                            && Math.abs(shift[0]) <= maxDx) {
+                        // Strips are the west tile's last and this tile's first stripW columns.
                         results.add(new TranslationResult(
-                              west, tile, shift[0], shift[1], quality[0]));
+                              west, tile, shift[0], shift[1], quality[0],
+                              (float) (westTile.w - stripW) * scale, 0f));
                      }
                   }
                }
@@ -737,7 +744,8 @@ public class TileAligner {
                      if (quality[0] >= CORRELATION_THRESHOLD
                            && Math.abs(shift[1]) <= maxDy) {
                         results.add(new TranslationResult(
-                              north, tile, shift[0], shift[1], quality[0]));
+                              north, tile, shift[0], shift[1], quality[0],
+                              0f, (float) (northTile.h - stripH) * scale));
                      }
                   }
                }
@@ -773,7 +781,7 @@ public class TileAligner {
     * Globally optimises tile origins using weighted least squares.
     *
     * <p>Each accepted pairwise translation contributes one constraint:
-    * {@code pos[to] - pos[from] = nominalStep + measuredShift * scale}.
+    * {@code pos[to] - pos[from] = stripOffset + measuredShift * scale}.
     * An additional high-weight anchor constraint fixes tile (minRow, minCol) at its
     * nominal position.  The system is solved independently for X and Y via the
     * normal equations (AᵀWA · x = AᵀWb), using the correlation quality as the
@@ -784,7 +792,7 @@ public class TileAligner {
     */
    private Map<Point, Point2D.Float> propagateOrigins(
            Set<Point> tiles, List<TranslationResult> translations,
-           int dsStepX, int dsStepY, int scale, int maxDisplacementPx) {
+           int fullStepX, int fullStepY, int scale, int maxDisplacementPx) {
 
       // Assign a stable integer index to each tile.
       List<Point> tileList = new ArrayList<>(tiles);
@@ -798,8 +806,8 @@ public class TileAligner {
 
       // Anchor: tile at smallest row then col (index 0 after sort).
       Point anchor = tileList.get(0);
-      float anchorNomX = anchor.x * dsStepX * scale;
-      float anchorNomY = anchor.y * dsStepY * scale;
+      float anchorNomX = anchor.x * fullStepX;
+      float anchorNomY = anchor.y * fullStepY;
 
       // Normal equations: lhs (n×n) = AᵀWA, rhsX/rhsY (n) = AᵀWb for X and Y.
       double[] lhs = new double[n * n];
@@ -821,8 +829,8 @@ public class TileAligner {
       final double regWeight = 1e-3;
       for (int i = 0; i < n; i++) {
          Point t = tileList.get(i);
-         float nomX = t.x * dsStepX * scale;
-         float nomY = t.y * dsStepY * scale;
+         float nomX = t.x * fullStepX;
+         float nomY = t.y * fullStepY;
          lhs[i * n + i] += regWeight;
          rhsX[i] += regWeight * nomX;
          rhsY[i] += regWeight * nomY;
@@ -832,8 +840,6 @@ public class TileAligner {
       for (TranslationResult tr : translations) {
          int iFrom = idx.get(tr.from);
          int iTo   = idx.get(tr.to);
-         final float nomDx = (tr.to.x - tr.from.x) * dsStepX * scale;
-         final float nomDy = (tr.to.y - tr.from.y) * dsStepY * scale;
          // Weight by correlation quality so high-confidence pairs have stronger influence.
          double w = tr.quality;
          // Row of A: coefficient +1 at iTo, -1 at iFrom.
@@ -842,8 +848,8 @@ public class TileAligner {
          lhs[iTo   * n + iTo  ] += w;
          lhs[iFrom * n + iTo  ] -= w;
          lhs[iTo   * n + iFrom] -= w;
-         final float bx = nomDx + tr.dx * scale;
-         final float by = nomDy + tr.dy * scale;
+         final float bx = tr.nomDx + tr.dx * scale;
+         final float by = tr.nomDy + tr.dy * scale;
          rhsX[iFrom] -= w * bx;
          rhsX[iTo  ] += w * bx;
          rhsY[iFrom] -= w * by;
@@ -857,8 +863,8 @@ public class TileAligner {
       Map<Point, Point2D.Float> origins = new HashMap<>();
       for (int i = 0; i < n; i++) {
          Point t = tileList.get(i);
-         float ox = (solX != null) ? (float) solX[i] : t.x * dsStepX * scale;
-         float oy = (solY != null) ? (float) solY[i] : t.y * dsStepY * scale;
+         float ox = (solX != null) ? (float) solX[i] : t.x * fullStepX;
+         float oy = (solY != null) ? (float) solY[i] : t.y * fullStepY;
          origins.put(t, new Point2D.Float(ox, oy));
       }
 
@@ -870,8 +876,8 @@ public class TileAligner {
          Set<Point> outliers = new HashSet<>();
          for (int i = 0; i < n; i++) {
             Point t = tileList.get(i);
-            float nomX = t.x * dsStepX * scale;
-            float nomY = t.y * dsStepY * scale;
+            float nomX = t.x * fullStepX;
+            float nomY = t.y * fullStepY;
             Point2D.Float o = origins.get(t);
             float ddx = o.x - nomX;
             float ddy = o.y - nomY;
@@ -894,12 +900,12 @@ public class TileAligner {
                }
             }
             Map<Point, Point2D.Float> resolvedOrigins =
-                  propagateOrigins(nonOutlierTiles, filtered, dsStepX, dsStepY, scale, -1);
+                  propagateOrigins(nonOutlierTiles, filtered, fullStepX, fullStepY, scale, -1);
             // Carry results into the final map; outlier tiles keep their nominal position.
             for (Point t : tiles) {
                if (outliers.contains(t)) {
-                  float nomX = t.x * dsStepX * scale;
-                  float nomY = t.y * dsStepY * scale;
+                  float nomX = t.x * fullStepX;
+                  float nomY = t.y * fullStepY;
                   origins.put(t, new Point2D.Float(nomX, nomY));
                } else {
                   Point2D.Float resolved = resolvedOrigins.get(t);

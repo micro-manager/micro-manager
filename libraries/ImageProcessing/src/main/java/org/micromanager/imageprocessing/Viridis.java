@@ -1,11 +1,11 @@
-package org.micromanager.explorer;
+package org.micromanager.imageprocessing;
 
 import java.awt.Color;
 
 /**
  * The viridis colour map: perceptually uniform, dark purple (low) to yellow (high).
  */
-final class Viridis {
+public final class Viridis {
 
    private static final int[] RED = {
          68, 68, 68, 69, 69, 69, 70, 70, 70, 70, 71, 71, 71, 71, 71, 71, 71, 72, 72, 72, 72, 72,
@@ -62,7 +62,7 @@ final class Viridis {
     * @param fraction position on the scale; clamped to 0..1
     * @return the colour at that position
     */
-   static Color color(double fraction) {
+   public static Color color(double fraction) {
       int i = (int) Math.round(Math.max(0.0, Math.min(1.0, fraction)) * 255.0);
       return new Color(RED[i], GREEN[i], BLUE[i]);
    }

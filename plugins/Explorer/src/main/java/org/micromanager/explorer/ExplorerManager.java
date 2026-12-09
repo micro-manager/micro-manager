@@ -175,13 +175,13 @@ public class ExplorerManager {
    private double initialStageY_ = 0;
    private double pixelSizeUm_ = 1.0;
    // Affine: camera-pixel delta → stage-micron delta. Null = use scalar fallback.
-   private AffineTransform pixelSizeAffine_ = null;
+   private volatile AffineTransform pixelSizeAffine_ = null;
    // Pre-computed inverse: stage-micron delta → camera-pixel delta.
-   private AffineTransform pixelSizeAffineInverse_ = null;
+   private volatile AffineTransform pixelSizeAffineInverse_ = null;
    // Session-start affine and its inverse, kept fixed so position calculations stay in
    // the tile-grid coordinate system even after a pixel-size change.
-   private AffineTransform initialPixelSizeAffine_ = null;
-   private AffineTransform initialPixelSizeAffineInverse_ = null;
+   private volatile AffineTransform initialPixelSizeAffine_ = null;
+   private volatile AffineTransform initialPixelSizeAffineInverse_ = null;
    private double overlapPercentage_ = 10.0;
    private volatile boolean acquisitionInterrupted_ = false;
    private final AtomicInteger pendingBatches_ = new AtomicInteger(0);
@@ -245,18 +245,21 @@ public class ExplorerManager {
    // The Refine Z window while it is open (status/running route here), else null.
    private RefineZFrame refineZFrame_ = null;
    private RefineZMapFrame refineZMapFrame_ = null;
+   // Last successful position preview (EDT only); lets the Z map redraw without hardware.
+   private PositionGridResult positionPreview_ = null;
 
    // Orientation operators (mirror, then rotate CW; see ImageTransformUtils).
    // sessionCorrection*: applied by Explorer to every incoming (post-pipeline) image.
-   private int sessionCorrectionRotation_ = 0;    // 0/90/180/270
-   private boolean sessionCorrectionMirror_ = false; // horizontal mirror
+   // Written on the acquisition thread (first tile), read on the EDT: hence volatile.
+   private volatile int sessionCorrectionRotation_ = 0;    // 0/90/180/270
+   private volatile boolean sessionCorrectionMirror_ = false; // horizontal mirror
    // placement*: total camera -> canvas orientation (Image Flipper plus sessionCorrection).
-   private int placementRotation_ = 0;
-   private boolean placementMirror_ = false;
+   private volatile int placementRotation_ = 0;
+   private volatile boolean placementMirror_ = false;
    private boolean flipperInPipeline_ = false;    // Image Flipper metadata seen this session
    // Raw core affines (camera pixel -> stage); the canvas affines are derived from these.
-   private AffineTransform rawPixelSizeAffine_ = null;
-   private AffineTransform rawInitialPixelSizeAffine_ = null;
+   private volatile AffineTransform rawPixelSizeAffine_ = null;
+   private volatile AffineTransform rawInitialPixelSizeAffine_ = null;
 
    public ExplorerManager(Studio studio, ExplorerFrame frame) {
       studio_ = studio;
@@ -787,9 +790,16 @@ public class ExplorerManager {
       vesselAnchorType_ = null;
       vesselUsedHcsCal_ = false;
       vesselOutlinePending_ = false;
-      if (refineZFrame_ != null) {
-         refineZFrame_.dispose();
+      final RefineZFrame refineZ = refineZFrame_;
+      if (refineZ != null) {
+         cancelRefineZ();
+         if (SwingUtilities.isEventDispatchThread()) {
+            refineZ.dispose();
+         } else {
+            SwingUtilities.invokeLater(refineZ::dispose);
+         }
       }
+      positionPreview_ = null;
       if (dataSource_ != null) {
          dataSource_.clearPendingTiles();
          dataSource_.clearVesselOutline();
@@ -1272,21 +1282,15 @@ public class ExplorerManager {
     * Rebuilds the canvas affines from the raw ones.
     */
    private void resolveOrientation(int flipRotation, boolean flipMirror) {
-      int[] placement = {flipRotation, flipMirror ? 1 : 0};
-      int[] pixelOp = {0, 0};
-      int[] o = ImageTransformUtils.correctionFromAffine(rawInitialPixelSizeAffine_);
-      if (o != null) {
-         int[] flipInv = ImageTransformUtils.invertCorrection(placement[0], placement[1]);
-         placement = o;
-         pixelOp = ImageTransformUtils.composeCorrection(o[0], o[1], flipInv[0], flipInv[1]);
-      }
-      sessionCorrectionRotation_ = pixelOp[0];
-      sessionCorrectionMirror_ = pixelOp[1] != 0;
-      placementRotation_ = placement[0];
-      placementMirror_ = placement[1] != 0;
-      if (pixelOp[0] != 0 || pixelOp[1] != 0) {
+      int[] r = ImageTransformUtils.resolveOrientation(
+            rawInitialPixelSizeAffine_, flipRotation, flipMirror);
+      sessionCorrectionRotation_ = r[0];
+      sessionCorrectionMirror_ = r[1] != 0;
+      placementRotation_ = r[2];
+      placementMirror_ = r[3] != 0;
+      if (r[0] != 0 || r[1] != 0) {
          studio_.logs().logMessage("Explorer: orienting tiles to the stage (rotation="
-               + pixelOp[0] + ", mirror=" + sessionCorrectionMirror_ + ")");
+               + r[0] + ", mirror=" + sessionCorrectionMirror_ + ")");
       }
 
       pixelSizeAffine_ = orientAffine(rawPixelSizeAffine_);
@@ -2378,16 +2382,19 @@ public class ExplorerManager {
     * no usable ROI.
     */
    public void updatePositionPreview(boolean withinVesselOnly) {
+      positionPreview_ = null;
       if (dataSource_ == null || !exploring_ || loadedData_ || !hasPositionRoi()) {
          if (dataSource_ != null) {
             dataSource_.setGeneratedPositionCenters(null);
             redrawOverlay();
          }
          frame_.setGenerateEnabled(false);
+         updateRefineZMap();
          return;
       }
       try {
          PositionGridResult preview = computePositionGrid(withinVesselOnly);
+         positionPreview_ = preview;
          dataSource_.setGeneratedPositionCenters(preview.centersPx);
          redrawOverlay();
          String status = preview.posList.getNumberOfPositions() + " positions ("
@@ -3004,18 +3011,8 @@ public class ExplorerManager {
          }
          if (haveRefineZ) {
             // Per-well generator when this tile has a well and that well was refined, else global.
-            java.util.Map<String, ZGenerator> gens = zGenGlobal;
-            if (t.well != null) {
-               long wkey = ((long) t.well[0] << 32) | (t.well[1] & 0xffffffffL);
-               java.util.Map<String, ZGenerator> perWell = zGenByWell.get(wkey);
-               if (perWell == null) {
-                  perWell = buildZGenerators(t.well);
-                  zGenByWell.put(wkey, perWell);
-               }
-               if (!perWell.isEmpty()) {
-                  gens = perWell;
-               }
-            }
+            java.util.Map<String, ZGenerator> gens =
+                  zGeneratorsForTile(t, zGenGlobal, zGenByWell);
             String defaultZ = null;
             for (String zStage : refinedZStages) {
                ZGenerator gen = gens.get(zStage);
@@ -3277,8 +3274,8 @@ public class ExplorerManager {
    }
 
    /**
-    * Recomputes the positions the ROI would generate, with the Z each would receive, and sends
-    * them to the Z map window. Does nothing when that window is not showing.
+    * Sends the previewed positions, with the Z each would receive, to the Z map window. Does
+    * nothing when that window is not showing.
     */
    private void updateRefineZMap() {
       final RefineZMapFrame map = refineZMapFrame_;
@@ -3288,26 +3285,30 @@ public class ExplorerManager {
       final List<String> zStages = getCheckedZStages();
       final boolean havePoints = hasRefineZPoints();
       List<RefineZMapFrame.Cell> cells = new ArrayList<>();
-      try {
-         // The generated position list is the source of truth for the Z each tile will get.
-         PositionList posList = computePositionGrid(frame_.isWithinVesselSelected()).posList;
-         for (int i = 0; i < posList.getNumberOfPositions(); i++) {
-            MultiStagePosition msp = posList.getPosition(i);
-            Point2D.Double stageXY = positionStageXY(msp);
-            Point2D.Double px = stageXY != null ? stageToPixel(stageXY.x, stageXY.y) : null;
+      // Uses the cached preview: recomputing the grid reads the stages, which would block the
+      // EDT while an automatic Refine-Z run is moving them.
+      final PositionGridResult preview = positionPreview_;
+      if (preview != null) {
+         final Map<String, ZGenerator> global = havePoints
+               ? buildZGenerators(null) : java.util.Collections.emptyMap();
+         final Map<Long, Map<String, ZGenerator>> byWell = new HashMap<>();
+         for (int i = 0; i < preview.tiles.size(); i++) {
+            Tile t = preview.tiles.get(i);
+            Point2D.Double px = stageToPixel(t.stageX, t.stageY);
             if (px == null) {
                continue;
             }
+            Map<String, ZGenerator> gens = havePoints
+                  ? zGeneratorsForTile(t, global, byWell) : global;
             double[] z = new double[zStages.size()];
             for (int s = 0; s < z.length; s++) {
-               StagePosition sp = havePoints ? msp.get(zStages.get(s)) : null;
-               z[s] = sp != null ? sp.get1DPosition() : Double.NaN;
+               ZGenerator gen = gens.get(zStages.get(s));
+               z[s] = gen != null ? gen.getZ(t.stageX, t.stageY, zStages.get(s)) : Double.NaN;
             }
-            cells.add(new RefineZMapFrame.Cell(px.x, px.y, msp.getLabel(), z));
+            String label = i < preview.posList.getNumberOfPositions()
+                  ? preview.posList.getPosition(i).getLabel() : null;
+            cells.add(new RefineZMapFrame.Cell(px.x, px.y, label, z));
          }
-      } catch (Exception e) {
-         // No usable ROI: the map shows its empty state.
-         cells.clear();
       }
       List<RefineZMapFrame.Marker> markers = new ArrayList<>();
       synchronized (refineZPoints_) {
@@ -3326,6 +3327,24 @@ public class ExplorerManager {
       }
       double[] fov = fovCanvasPx();
       map.setData(zStages, fov[0], fov[1], cells, markers);
+   }
+
+   /**
+    * Returns the Z generators that decide a tile's Z: those of the tile's own well when that
+    * well has reference points, else the global ones. Per-well generators are cached in byWell.
+    */
+   private Map<String, ZGenerator> zGeneratorsForTile(Tile t, Map<String, ZGenerator> global,
+         Map<Long, Map<String, ZGenerator>> byWell) {
+      if (t.well == null) {
+         return global;
+      }
+      long wkey = ((long) t.well[0] << 32) | (t.well[1] & 0xffffffffL);
+      Map<String, ZGenerator> perWell = byWell.get(wkey);
+      if (perWell == null) {
+         perWell = buildZGenerators(t.well);
+         byWell.put(wkey, perWell);
+      }
+      return perWell.isEmpty() ? global : perWell;
    }
 
    /** Returns the current field of view as {width, height} in session-frame canvas pixels. */

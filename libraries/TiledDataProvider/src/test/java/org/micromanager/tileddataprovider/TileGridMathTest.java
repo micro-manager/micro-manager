@@ -46,6 +46,77 @@ public class TileGridMathTest {
       }
    }
 
+   /** A level-N tile whose every pixel holds the given value. */
+   private static short[] filledTile(int size, int value) {
+      short[] pix = new short[size * size];
+      java.util.Arrays.fill(pix, (short) value);
+      return pix;
+   }
+
+   /** Paints a row of tiles (values 1, 2, 3, ...) and returns the middle display row. */
+   private static short[] paintRow(int tile0, int overlap0, int level, int nTiles) {
+      int stride0 = tile0 - overlap0;
+      int tileL = tile0 >> level;
+      int width = TileGridMath.levelStart(nTiles, stride0, level);
+      int height = TileGridMath.levelStart(1, stride0, level);
+      short[] out = new short[width * height];
+      for (int col = 0; col < nTiles; col++) {
+         TileGridMath.blitTile(out, width, height, 0, 0, filledTile(tileL, col + 1),
+               tileL, tileL, col, 0, stride0, stride0, overlap0, overlap0, level, false);
+      }
+      return java.util.Arrays.copyOfRange(out, (height / 2) * width, (height / 2 + 1) * width);
+   }
+
+   @Test
+   public void tilesLeaveNoGapsWithOverlap() {
+      for (int level = 0; level <= 4; level++) {
+         short[] row = paintRow(2048, 205, level, 9);
+         for (int x = 0; x < row.length; x++) {
+            int expected = 1;
+            while (TileGridMath.levelStart(expected, STRIDE, level) <= x) {
+               expected++;
+            }
+            assertEquals("level " + level + " x " + x, expected, row[x]);
+         }
+      }
+   }
+
+   @Test
+   public void tilesLeaveNoGapsWithoutOverlapAndOddSize() {
+      // Tile 2047 at level 1 is 1023 wide, but every other tile must fill 1024 pixels.
+      for (int level = 0; level <= 4; level++) {
+         short[] row = paintRow(2047, 0, level, 9);
+         for (int x = 0; x < row.length; x++) {
+            assertTrue("gap at level " + level + " x " + x, row[x] != 0);
+         }
+      }
+   }
+
+   @Test
+   public void blitShowsTheCentreOfTheOverlap() {
+      // 16-wide tile with overlap 4: the seam sits 2 pixels into the stored tile.
+      short[] tile = new short[16 * 16];
+      for (int i = 0; i < tile.length; i++) {
+         tile[i] = (short) (i % 16);
+      }
+      short[] out = new short[12 * 12];
+      TileGridMath.blitTile(out, 12, 12, 0, 0, tile, 16, 16, 0, 0, 12, 12, 4, 4, 0, false);
+      assertEquals(2, out[0]);
+      assertEquals(13, out[11]);
+   }
+
+   @Test
+   public void blitClipsToTheDisplayWindow() {
+      short[] out = new short[8 * 8];
+      // Tile (1, 1) starts at 12; a window at offset 10 sees it from display pixel 2 on.
+      TileGridMath.blitTile(out, 8, 8, 10, 10, filledTile(16, 7), 16, 16, 1, 1,
+            12, 12, 4, 4, 0, false);
+      assertEquals(0, out[0]);
+      assertEquals(0, out[2 * 8 + 1]);
+      assertEquals(7, out[2 * 8 + 2]);
+      assertEquals(7, out[7 * 8 + 7]);
+   }
+
    @Test
    public void farTileDoesNotDrift() {
       // col * (stride >> level) would give 300 * 115 = 34500 here.
