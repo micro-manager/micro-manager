@@ -1181,7 +1181,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
                   : "Left-click to acquire " + tileCount + " tile(s)";
          }
          TextRoi textRoi = new TextRoi(textX - 100, textY - 20, instructions);
-         textRoi.setStrokeColor(Color.WHITE);
+         textRoi.setStrokeColor(!readOnly_ && settingsMismatch_ ? Color.RED : Color.WHITE);
          overlay.add(textRoi);
 
          String boundsText = "Selection: rows " + minRow + "-" + maxRow
