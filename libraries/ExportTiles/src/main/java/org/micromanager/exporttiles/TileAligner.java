@@ -5,6 +5,7 @@ import ij.process.FloatProcessor;
 import java.awt.Point;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,11 +20,11 @@ import org.micromanager.tileddataprovider.TiledDataProviderAPI;
 
 /**
  * Computes sub-pixel translation corrections for a grid of overlapping tiles
- * using pairwise phase-correlation alignment followed by BFS global optimisation.
+ * using pairwise cross-correlation followed by a global least-squares fit.
  *
- * <p>Phase correlation is performed on the overlap strips between adjacent tiles.
- * Accepted pairwise translations are propagated via BFS from an anchor tile to
- * produce globally-consistent pixel origins for every tile in the grid.</p>
+ * <p>Each pair of adjacent tiles is cross-correlated on several blocks along their shared
+ * overlap strip. The accepted pairwise translations are then combined in a weighted
+ * least-squares solve to produce globally-consistent pixel origins for every tile.</p>
  */
 public class TileAligner {
 
@@ -32,6 +33,16 @@ public class TileAligner {
     *  of the overlap strip width/height.  Shifts at or near the strip edge are almost always
     *  FHT wrap-around artefacts rather than genuine sub-pixel corrections. */
    private static final double MAX_SHIFT_FRACTION = 0.75;
+   private static final int MAX_BLOCK_SIDE = 512;
+   private static final int MAX_BLOCKS = 16;
+   /** Block shifts within this many pixels of the seam's median count as agreeing. */
+   private static final double BLOCK_AGREE_PX = 3.0;
+   /** Fewer pairs than this in one direction cannot establish a typical step. */
+   private static final int MIN_PAIRS_FOR_MEDIAN = 3;
+   /** Weight of the typical-step constraint standing in for a pair that was not measured. */
+   private static final double FALLBACK_WEIGHT = 0.01;
+   /** A median pair shift beyond this suggests the pixel size calibration is off. */
+   private static final double CALIBRATION_HINT_PX = 5.0;
 
    private final TiledDataProviderAPI storage_;
    private final HashMap<String, Object> baseAxes_;
@@ -62,20 +73,24 @@ public class TileAligner {
       final Point to;
       final float dx;
       final float dy;
-      final double quality;
+      // Number of blocks along the seam that agreed on this shift.
+      final double weight;
       // Full-res offset from -> to that a zero measured shift stands for (strip geometry).
       final float nomDx;
       final float nomDy;
+      // True for a west/east pair, false for a north/south pair.
+      final boolean horizontal;
 
-      TranslationResult(Point from, Point to, float dx, float dy, double quality,
-                        float nomDx, float nomDy) {
+      TranslationResult(Point from, Point to, float dx, float dy, double weight,
+                        float nomDx, float nomDy, boolean horizontal) {
          this.from = from;
          this.to = to;
          this.dx = dx;
          this.dy = dy;
-         this.quality = quality;
+         this.weight = weight;
          this.nomDx = nomDx;
          this.nomDy = nomDy;
+         this.horizontal = horizontal;
       }
    }
 
@@ -108,8 +123,8 @@ public class TileAligner {
 
    /**
     * Computes corrected pixel origins for each (col, row) tile at the given resolution level.
-    * Falls back to the nominal grid position for tiles that cannot be reached via accepted
-    * pairwise translations.
+    * Tiles without an accepted pairwise translation are placed at the typical measured step
+    * from their neighbours.
     *
     * @param resLevel Resolution level (0 = full res, 1 = half res, …).
     * @return Map from Point(col, row) to corrected pixel origin at full resolution.
@@ -124,9 +139,10 @@ public class TileAligner {
    }
 
    /**
-    * @param maxDisplacementPx maximum allowed deviation from the nominal tile position
-    *                          in full-resolution pixels. Tiles whose computed origin
-    *                          deviates more than this are reset to nominal. Pass -1 to
+    * @param maxDisplacementPx maximum allowed difference, in full-resolution pixels, between
+    *                          a pair's measured offset and the median offset of all pairs in
+    *                          the same direction. Pairs beyond it are ignored and the two
+    *                          tiles are held at the median offset instead. Pass -1 to
     *                          disable the cutoff.
     */
    public Map<Point, Point2D.Float> computeAlignedOrigins(int resLevel, int maxDisplacementPx,
@@ -202,7 +218,7 @@ public class TileAligner {
       final int fullStepX = Math.max(1, actualTileW - effectiveOverlapX);
       final int fullStepY = Math.max(1, actualTileH - effectiveOverlapY);
 
-      List<TranslationResult> translations = computePairwiseTranslations(
+      List<TranslationResult> measured = computePairwiseTranslations(
               tiles, alignResLevel, dsOverlapX, dsOverlapY, alignScale, progress);
 
       // Count candidate pairs: each pair counted once (west+north neighbors only).
@@ -216,9 +232,36 @@ public class TileAligner {
          }
       }
 
-      // propagateOrigins returns full-resolution pixel coords regardless of alignResLevel.
-      Map<Point, Point2D.Float> origins = propagateOrigins(tiles, translations,
-            fullStepX, fullStepY, alignScale, maxDisplacementPx);
+      // A miscalibrated pixel size or camera angle shifts every pair by the same amount, so
+      // pairs are judged against the typical measured step, not against the nominal grid.
+      final double[] hMed = medianDeviation(measured, true, fullStepX, fullStepY, alignScale);
+      final double[] vMed = medianDeviation(measured, false, fullStepX, fullStepY, alignScale);
+      final double hStepX = fullStepX + hMed[0];
+      final double hStepY = hMed[1];
+      final double vStepX = vMed[0];
+      final double vStepY = fullStepY + vMed[1];
+      List<TranslationResult> translations = new ArrayList<>();
+      for (TranslationResult tr : measured) {
+         double[] offset = pairOffset(tr, alignScale);
+         double dev = tr.horizontal
+               ? Math.hypot(offset[0] - hStepX, offset[1] - hStepY)
+               : Math.hypot(offset[0] - vStepX, offset[1] - vStepY);
+         if (maxDisplacementPx < 0 || dev <= maxDisplacementPx) {
+            translations.add(tr);
+         }
+      }
+
+      Map<Point, Point2D.Float> origins = propagateOrigins(tiles, translations, alignScale,
+            hStepX, hStepY, vStepX, vStepY);
+
+      double maxResidualPx = 0;
+      for (TranslationResult tr : translations) {
+         double[] offset = pairOffset(tr, alignScale);
+         Point2D.Float from = origins.get(tr.from);
+         Point2D.Float to = origins.get(tr.to);
+         maxResidualPx = Math.max(maxResidualPx,
+               Math.hypot(to.x - from.x - offset[0], to.y - from.y - offset[1]));
+      }
 
       // Compute RMS deviation of aligned origins from nominal grid positions.
       double sumSqDev = 0;
@@ -236,9 +279,19 @@ public class TileAligner {
       }
       double rmsDevPx = nTiles > 0 ? Math.sqrt(sumSqDev / nTiles) : 0;
 
-      lastAlignmentStats_ = String.format(
-            "%d/%d pairs accepted, RMS deviation from grid: %.2f px",
-            translations.size(), totalPairs, rmsDevPx);
+      String stats = String.format(
+            "%d/%d pairs accepted (%d without a consistent correlation, %d over max"
+            + " displacement), median shift H (%.1f, %.1f) V (%.1f, %.1f) px,"
+            + " max seam residual %.1f px, RMS deviation from grid: %.2f px",
+            translations.size(), totalPairs, totalPairs - measured.size(),
+            measured.size() - translations.size(),
+            hMed[0], hMed[1], vMed[0], vMed[1], maxResidualPx, rmsDevPx);
+      if (Math.hypot(hMed[0], hMed[1]) > CALIBRATION_HINT_PX
+            || Math.hypot(vMed[0], vMed[1]) > CALIBRATION_HINT_PX) {
+         stats += ". Neighbouring tiles are consistently offset from their stage positions;"
+               + " the pixel size (affine) calibration is probably off";
+      }
+      lastAlignmentStats_ = stats;
 
       return origins;
    }
@@ -699,19 +752,11 @@ public class TileAligner {
                           true, stripW);
                   float[] strip2 = extractVerticalStrip(cur.pix, cur.w, stripH,
                           false, stripW);
-                  int[] outSize = new int[1];
-                  float[] corrMap = crossCorrelateStrip(strip1, strip2, stripW, stripH, outSize);
-                  if (corrMap != null) {
-                     double[] quality = new double[1];
-                     float[] shift = findPeak(corrMap, outSize[0], quality);
-                     int maxDx = (int) (stripW * MAX_SHIFT_FRACTION);
-                     if (quality[0] >= CORRELATION_THRESHOLD
-                           && Math.abs(shift[0]) <= maxDx) {
-                        // Strips are the west tile's last and this tile's first stripW columns.
-                        results.add(new TranslationResult(
-                              west, tile, shift[0], shift[1], quality[0],
-                              (float) (westTile.w - stripW) * scale, 0f));
-                     }
+                  float[] m = measureStrip(strip1, strip2, stripW, stripH, true);
+                  if (m != null) {
+                     // Strips are the west tile's last and this tile's first stripW columns.
+                     results.add(new TranslationResult(west, tile, m[0], m[1], m[2],
+                           (float) (westTile.w - stripW) * scale, 0f, true));
                   }
                }
             }
@@ -735,18 +780,10 @@ public class TileAligner {
                      strip1 = trimStripWidth(strip1, northTile.w, stripH, stripW);
                      strip2 = trimStripWidth(strip2, cur.w, stripH, stripW);
                   }
-                  int[] outSize = new int[1];
-                  float[] corrMap = crossCorrelateStrip(strip1, strip2, stripW, stripH, outSize);
-                  if (corrMap != null) {
-                     double[] quality = new double[1];
-                     float[] shift = findPeak(corrMap, outSize[0], quality);
-                     int maxDy = (int) (stripH * MAX_SHIFT_FRACTION);
-                     if (quality[0] >= CORRELATION_THRESHOLD
-                           && Math.abs(shift[1]) <= maxDy) {
-                        results.add(new TranslationResult(
-                              north, tile, shift[0], shift[1], quality[0],
-                              0f, (float) (northTile.h - stripH) * scale));
-                     }
+                  float[] m = measureStrip(strip1, strip2, stripW, stripH, false);
+                  if (m != null) {
+                     results.add(new TranslationResult(north, tile, m[0], m[1], m[2],
+                           0f, (float) (northTile.h - stripH) * scale, false));
                   }
                }
             }
@@ -778,25 +815,127 @@ public class TileAligner {
    }
 
    /**
+    * Measures the shift between two overlap strips on square blocks spread along the seam.
+    * Returns {dx, dy, number of agreeing blocks}, or null when the blocks do not agree.
+    */
+   private static float[] measureStrip(float[] pix1, float[] pix2, int stripW, int stripH,
+                                       boolean horizontalPair) {
+      final int side = Math.min(Math.min(stripW, stripH), MAX_BLOCK_SIDE);
+      if (side < 2) {
+         return null;
+      }
+      // The seam of a horizontal pair runs vertically, so its blocks are stacked along Y.
+      final int longLen = horizontalPair ? stripH : stripW;
+      final int nBlocks = Math.max(1, Math.min(MAX_BLOCKS, longLen / side));
+      float[] dxs = new float[nBlocks];
+      float[] dys = new float[nBlocks];
+      int nValid = 0;
+      float[] c1 = new float[side * side];
+      float[] c2 = new float[side * side];
+      int[] outSize = new int[1];
+      double[] quality = new double[1];
+      final int maxPrimary = (int) (side * MAX_SHIFT_FRACTION);
+      for (int b = 0; b < nBlocks; b++) {
+         int off = nBlocks == 1 ? 0 : (int) ((long) b * (longLen - side) / (nBlocks - 1));
+         int offX = horizontalPair ? 0 : off;
+         int offY = horizontalPair ? off : 0;
+         for (int y = 0; y < side; y++) {
+            System.arraycopy(pix1, (offY + y) * stripW + offX, c1, y * side, side);
+            System.arraycopy(pix2, (offY + y) * stripW + offX, c2, y * side, side);
+         }
+         float[] corrMap = crossCorrelateStrip(c1, c2, side, side, outSize);
+         if (corrMap == null) {
+            continue;
+         }
+         float[] shift = findPeak(corrMap, outSize[0], quality);
+         float primary = horizontalPair ? shift[0] : shift[1];
+         if (quality[0] >= CORRELATION_THRESHOLD && Math.abs(primary) <= maxPrimary) {
+            dxs[nValid] = shift[0];
+            dys[nValid] = shift[1];
+            nValid++;
+         }
+      }
+      if (nValid == 0) {
+         return null;
+      }
+      float medX = median(dxs, nValid);
+      float medY = median(dys, nValid);
+      double sumX = 0;
+      double sumY = 0;
+      int agree = 0;
+      for (int i = 0; i < nValid; i++) {
+         if (Math.abs(dxs[i] - medX) <= BLOCK_AGREE_PX
+               && Math.abs(dys[i] - medY) <= BLOCK_AGREE_PX) {
+            sumX += dxs[i];
+            sumY += dys[i];
+            agree++;
+         }
+      }
+      // A single block cannot be told from a spurious peak when more blocks were available.
+      if (agree < (nBlocks >= 2 ? 2 : 1)) {
+         return null;
+      }
+      return new float[] {(float) (sumX / agree), (float) (sumY / agree), agree};
+   }
+
+   private static float median(float[] values, int count) {
+      float[] sorted = Arrays.copyOf(values, count);
+      Arrays.sort(sorted);
+      return (count % 2 == 1) ? sorted[count / 2]
+            : 0.5f * (sorted[count / 2 - 1] + sorted[count / 2]);
+   }
+
+   /** Full-resolution offset from -> to that this measurement stands for. */
+   private static double[] pairOffset(TranslationResult tr, int scale) {
+      return new double[] {tr.nomDx + tr.dx * scale, tr.nomDy + tr.dy * scale};
+   }
+
+   /**
+    * Median deviation of the measured pair offsets from the nominal step in one direction.
+    * Returns {0, 0} when there are too few pairs to tell a trend from an outlier.
+    */
+   private static double[] medianDeviation(List<TranslationResult> translations,
+                                           boolean horizontal, int fullStepX, int fullStepY,
+                                           int scale) {
+      float[] devX = new float[translations.size()];
+      float[] devY = new float[translations.size()];
+      int count = 0;
+      for (TranslationResult tr : translations) {
+         if (tr.horizontal != horizontal) {
+            continue;
+         }
+         double[] offset = pairOffset(tr, scale);
+         devX[count] = (float) (offset[0] - (horizontal ? fullStepX : 0));
+         devY[count] = (float) (offset[1] - (horizontal ? 0 : fullStepY));
+         count++;
+      }
+      if (count < MIN_PAIRS_FOR_MEDIAN) {
+         return new double[] {0, 0};
+      }
+      return new double[] {median(devX, count), median(devY, count)};
+   }
+
+   private static String pairKey(Point from, boolean horizontal) {
+      return from.x + "," + from.y + (horizontal ? "H" : "V");
+   }
+
+   /**
     * Globally optimises tile origins using weighted least squares.
     *
     * <p>Each accepted pairwise translation contributes one constraint:
-    * {@code pos[to] - pos[from] = stripOffset + measuredShift * scale}.
-    * An additional high-weight anchor constraint fixes tile (minRow, minCol) at its
-    * nominal position.  The system is solved independently for X and Y via the
-    * normal equations (AᵀWA · x = AᵀWb), using the correlation quality as the
-    * per-constraint weight.  Tiles unreachable from the anchor (no accepted
-    * translations connecting them) fall back to their nominal positions.</p>
+    * {@code pos[to] - pos[from] = stripOffset + measuredShift * scale}. Neighbours without an
+    * accepted translation are tied together at the typical step (hStep / vStep) with a low
+    * weight, so a tile that could not be measured stays attached to its neighbours instead of
+    * falling back to the nominal grid. The first tile is anchored, and the system is solved
+    * independently for X and Y via the normal equations.</p>
     *
-    * <p>Results are at full resolution (downsampled coords × scale).</p>
+    * <p>Results are at full resolution.</p>
     */
    private Map<Point, Point2D.Float> propagateOrigins(
-           Set<Point> tiles, List<TranslationResult> translations,
-           int fullStepX, int fullStepY, int scale, int maxDisplacementPx) {
+           Set<Point> tiles, List<TranslationResult> translations, int scale,
+           double hStepX, double hStepY, double vStepX, double vStepY) {
 
-      // Assign a stable integer index to each tile.
       List<Point> tileList = new ArrayList<>(tiles);
-      // Sort for determinism: by row then col.
       tileList.sort((a, b) -> a.y != b.y ? a.y - b.y : a.x - b.x);
       Map<Point, Integer> idx = new HashMap<>();
       for (int i = 0; i < tileList.size(); i++) {
@@ -804,120 +943,75 @@ public class TileAligner {
       }
       int n = tileList.size();
 
-      // Anchor: tile at smallest row then col (index 0 after sort).
-      Point anchor = tileList.get(0);
-      float anchorNomX = anchor.x * fullStepX;
-      float anchorNomY = anchor.y * fullStepY;
+      // Where each tile would sit if every step were the typical one.
+      double[] latX = new double[n];
+      double[] latY = new double[n];
+      for (int i = 0; i < n; i++) {
+         Point t = tileList.get(i);
+         latX[i] = t.x * hStepX + t.y * vStepX;
+         latY[i] = t.x * hStepY + t.y * vStepY;
+      }
 
-      // Normal equations: lhs (n×n) = AᵀWA, rhsX/rhsY (n) = AᵀWb for X and Y.
       double[] lhs = new double[n * n];
       double[] rhsX = new double[n];
       double[] rhsY = new double[n];
 
-      // High-weight anchor constraint: pos[anchor] = nominalPos.
       final double anchorWeight = 1e6;
       lhs[0] += anchorWeight;
-      rhsX[0] += anchorWeight * anchorNomX;
-      rhsY[0] += anchorWeight * anchorNomY;
+      rhsX[0] += anchorWeight * latX[0];
+      rhsY[0] += anchorWeight * latY[0];
 
-      // Weak regularization for every tile: pos[i] ≈ nominalPos with low weight.
-      // This prevents the normal-equations matrix from being singular when a tile
-      // has no accepted pairwise translations connecting it to any other tile — without
-      // regularization, that tile's row/column is all-zeros and the matrix is singular,
-      // causing the solver to return null and discard ALL tile positions.
-      // With regularization, isolated tiles simply stay near their nominal positions.
+      // Weak pull keeps the matrix non-singular for tiles with no neighbours at all.
       final double regWeight = 1e-3;
       for (int i = 0; i < n; i++) {
-         Point t = tileList.get(i);
-         float nomX = t.x * fullStepX;
-         float nomY = t.y * fullStepY;
          lhs[i * n + i] += regWeight;
-         rhsX[i] += regWeight * nomX;
-         rhsY[i] += regWeight * nomY;
+         rhsX[i] += regWeight * latX[i];
+         rhsY[i] += regWeight * latY[i];
       }
 
-      // One constraint per accepted translation: pos[to] - pos[from] = nomStep + shift*scale.
+      Set<String> measured = new HashSet<>();
       for (TranslationResult tr : translations) {
-         int iFrom = idx.get(tr.from);
-         int iTo   = idx.get(tr.to);
-         // Weight by correlation quality so high-confidence pairs have stronger influence.
-         double w = tr.quality;
-         // Row of A: coefficient +1 at iTo, -1 at iFrom.
-         // lhs += w * aᵀa, rhs += w * aᵀ * b.
-         lhs[iFrom * n + iFrom] += w;
-         lhs[iTo   * n + iTo  ] += w;
-         lhs[iFrom * n + iTo  ] -= w;
-         lhs[iTo   * n + iFrom] -= w;
-         final float bx = tr.nomDx + tr.dx * scale;
-         final float by = tr.nomDy + tr.dy * scale;
-         rhsX[iFrom] -= w * bx;
-         rhsX[iTo  ] += w * bx;
-         rhsY[iFrom] -= w * by;
-         rhsY[iTo  ] += w * by;
+         measured.add(pairKey(tr.from, tr.horizontal));
+         double[] offset = pairOffset(tr, scale);
+         addConstraint(lhs, rhsX, rhsY, n, idx.get(tr.from), idx.get(tr.to),
+               offset[0], offset[1], tr.weight);
+      }
+      for (Point t : tileList) {
+         Point east = new Point(t.x + 1, t.y);
+         if (tiles.contains(east) && !measured.contains(pairKey(t, true))) {
+            addConstraint(lhs, rhsX, rhsY, n, idx.get(t), idx.get(east),
+                  hStepX, hStepY, FALLBACK_WEIGHT);
+         }
+         Point south = new Point(t.x, t.y + 1);
+         if (tiles.contains(south) && !measured.contains(pairKey(t, false))) {
+            addConstraint(lhs, rhsX, rhsY, n, idx.get(t), idx.get(south),
+                  vStepX, vStepY, FALLBACK_WEIGHT);
+         }
       }
 
-      // Solve lhs · x = rhs using Gaussian elimination with partial pivoting.
       double[] solX = solveSymmetric(lhs.clone(), rhsX.clone(), n);
       double[] solY = solveSymmetric(lhs.clone(), rhsY.clone(), n);
 
       Map<Point, Point2D.Float> origins = new HashMap<>();
       for (int i = 0; i < n; i++) {
-         Point t = tileList.get(i);
-         float ox = (solX != null) ? (float) solX[i] : t.x * fullStepX;
-         float oy = (solY != null) ? (float) solY[i] : t.y * fullStepY;
-         origins.put(t, new Point2D.Float(ox, oy));
+         float ox = (float) ((solX != null) ? solX[i] : latX[i]);
+         float oy = (float) ((solY != null) ? solY[i] : latY[i]);
+         origins.put(tileList.get(i), new Point2D.Float(ox, oy));
       }
-
-      // Apply displacement cutoff: remove translations involving excessively displaced
-      // tiles and re-solve so that neighbors are not pulled toward the outlier position.
-      if (maxDisplacementPx >= 0) {
-         float maxDist = maxDisplacementPx;
-         boolean anyReset = false;
-         Set<Point> outliers = new HashSet<>();
-         for (int i = 0; i < n; i++) {
-            Point t = tileList.get(i);
-            float nomX = t.x * fullStepX;
-            float nomY = t.y * fullStepY;
-            Point2D.Float o = origins.get(t);
-            float ddx = o.x - nomX;
-            float ddy = o.y - nomY;
-            if (Math.sqrt(ddx * ddx + ddy * ddy) > maxDist) {
-               outliers.add(t);
-               anyReset = true;
-            }
-         }
-         if (anyReset) {
-            // Re-solve with outlier tiles removed from the set and their translations
-            // excluded. Removing outliers from `tiles` ensures the anchor (smallest
-            // remaining tile) is never itself an outlier, so the anchor constraint
-            // pins a well-behaved tile at nominal position.
-            Set<Point> nonOutlierTiles = new HashSet<>(tiles);
-            nonOutlierTiles.removeAll(outliers);
-            List<TranslationResult> filtered = new ArrayList<>();
-            for (TranslationResult tr : translations) {
-               if (!outliers.contains(tr.from) && !outliers.contains(tr.to)) {
-                  filtered.add(tr);
-               }
-            }
-            Map<Point, Point2D.Float> resolvedOrigins =
-                  propagateOrigins(nonOutlierTiles, filtered, fullStepX, fullStepY, scale, -1);
-            // Carry results into the final map; outlier tiles keep their nominal position.
-            for (Point t : tiles) {
-               if (outliers.contains(t)) {
-                  float nomX = t.x * fullStepX;
-                  float nomY = t.y * fullStepY;
-                  origins.put(t, new Point2D.Float(nomX, nomY));
-               } else {
-                  Point2D.Float resolved = resolvedOrigins.get(t);
-                  if (resolved != null) {
-                     origins.put(t, resolved);
-                  }
-               }
-            }
-         }
-      }
-
       return origins;
+   }
+
+   /** Adds the constraint pos[to] - pos[from] = (bx, by) with weight w. */
+   private static void addConstraint(double[] lhs, double[] rhsX, double[] rhsY, int n,
+                                     int from, int to, double bx, double by, double w) {
+      lhs[from * n + from] += w;
+      lhs[to * n + to] += w;
+      lhs[from * n + to] -= w;
+      lhs[to * n + from] -= w;
+      rhsX[from] -= w * bx;
+      rhsX[to] += w * bx;
+      rhsY[from] -= w * by;
+      rhsY[to] += w * by;
    }
 
    /**

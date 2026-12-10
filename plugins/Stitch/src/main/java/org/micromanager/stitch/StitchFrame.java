@@ -256,6 +256,12 @@ public class StitchFrame extends JDialog {
       add(maxDisplacementLabel_);
       maxDisplacementField_ = new JTextField(6);
       maxDisplacementField_.setText(settings_.getString(PREF_MAX_DISPLACEMENT, ""));
+      String maxDisplacementTip = "<html>How far the measured offset between two neighbouring"
+            + " tiles may differ from the<br>typical offset of all neighbours. Pairs beyond"
+            + " this are ignored and those tiles are<br>placed at the typical offset."
+            + " Leave empty for no limit.</html>";
+      maxDisplacementLabel_.setToolTipText(maxDisplacementTip);
+      maxDisplacementField_.setToolTipText(maxDisplacementTip);
       add(maxDisplacementField_, "growx, wrap");
 
       // Blend
