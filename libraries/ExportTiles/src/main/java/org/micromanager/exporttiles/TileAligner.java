@@ -44,6 +44,8 @@ public class TileAligner {
    private static final double BLOCK_AGREE_PX = 3.0;
    /** Fewer pairs than this in one direction cannot establish a typical step. */
    private static final int MIN_PAIRS_FOR_MEDIAN = 3;
+   /** Fewer pairs than this in either direction are too few to question the calibration. */
+   private static final int MIN_PAIRS_FOR_CALIBRATION_HINT = 10;
    /** Weight of the typical-step constraint standing in for a pair that was not measured. */
    private static final double FALLBACK_WEIGHT = 0.01;
    /** A typical step off by more than this many pixels and this fraction of the step
@@ -66,6 +68,7 @@ public class TileAligner {
    /** Set by the last call to computeAlignedOrigins(); null until then. */
    private String lastAlignmentStats_ = null;
    private double[] lastStepCorrection_ = null;
+   private int[] lastStepPairCounts_ = null;
 
    /**
     * Returns a human-readable summary of the most recent alignment run, or null
@@ -79,8 +82,8 @@ public class TileAligner {
    /**
     * Returns how the typical measured step between neighbouring tiles differed from the
     * nominal step in the most recent alignment run, or null if the two agreed or there were
-    * too few pairs to tell. A non-null result means that the calibration relating stage
-    * positions to pixels is probably off.
+    * too few pairs (fewer than 10 in either direction) to tell. A non-null result means that
+    * the calibration relating stage positions to pixels is probably off.
     *
     * @return 2x2 matrix C in row-major order {c00, c01, c10, c11} such that
     *         {@code measured displacement = C * nominal displacement}, in the pixel frame of
@@ -88,6 +91,16 @@ public class TileAligner {
     */
    public double[] getLastStepCorrection() {
       return lastStepCorrection_ == null ? null : lastStepCorrection_.clone();
+   }
+
+   /**
+    * Returns how many neighbour pairs were measured in the most recent alignment run, the
+    * evidence behind {@link #getLastStepCorrection()}.
+    *
+    * @return {horizontal pairs, vertical pairs}, or null if alignment has not been run
+    */
+   public int[] getLastStepPairCounts() {
+      return lastStepPairCounts_ == null ? null : lastStepPairCounts_.clone();
    }
 
    private static class TranslationResult {
@@ -313,7 +326,14 @@ public class TileAligner {
             measured.size() - translations.size(),
             hMed[0], hMed[1], vMed[0], vMed[1], maxResidualPx, rmsDevPx);
       lastStepCorrection_ = null;
-      if (hMeasured != null && vMeasured != null) {
+      int hPairs = 0;
+      for (TranslationResult tr : measured) {
+         hPairs += tr.horizontal ? 1 : 0;
+      }
+      lastStepPairCounts_ = new int[] {hPairs, measured.size() - hPairs};
+      if (hMeasured != null && vMeasured != null
+            && hPairs >= MIN_PAIRS_FOR_CALIBRATION_HINT
+            && measured.size() - hPairs >= MIN_PAIRS_FOR_CALIBRATION_HINT) {
          double[] c = {hStepX / fullStepX, vStepX / fullStepY,
                        hStepY / fullStepX, vStepY / fullStepY};
          double maxPx = Math.max(Math.hypot(hMed[0], hMed[1]), Math.hypot(vMed[0], vMed[1]));
@@ -504,63 +524,24 @@ public class TileAligner {
    }
 
    /**
-    * Cross-correlates two image strips using FHT (Fast Hartley Transform).
-    * Both strips must have the same dimensions (stripW x stripH).
+    * Cross-correlates two square image blocks using FHT (Fast Hartley Transform).
     *
-    * <p>FHT requires a square input, so the strips are centre-cropped to a square of
-    * side {@code min(stripW, stripH)} before correlation. This avoids the zero-padding
-    * artifacts that arise when a highly non-square strip (e.g. 246 x 1088) is padded
-    * to a large square — the large zero-padded region dominates the correlation and
-    * produces spurious peaks at the FHT wrap-around boundary.</p>
+    * <p>Blocks are square because FHT needs a square input, and padding a long strip to a
+    * square lets the zero padding dominate the correlation.</p>
     *
-    * <p>The crop side is then capped at 512 to keep the FHT manageable.</p>
-    *
+    * @param side side length of both blocks, in pixels
     * @return float[] pixel data of the correlation map (padN x padN, after swapQuadrants),
-    *         where padN is the next power-of-two >= the cropped side length.
-    *         Returns null if strip dimensions are degenerate.
+    *         where padN is the next power-of-two >= side, or null if side is below 2
     */
-   private static float[] crossCorrelateStrip(float[] pix1, float[] pix2,
-                                               int stripW, int stripH,
-                                               int[] outSize) {
-      if (stripW <= 0 || stripH <= 0) {
+   private static float[] crossCorrelateBlock(float[] pix1, float[] pix2, int side,
+                                              int[] outSize) {
+      // ImageJ's FHT rejects a 1x1 image, and one pixel carries no correlation signal.
+      if (side < 2) {
          return null;
       }
-
-      // Crop to a square to avoid zero-padding artifacts from highly non-square strips.
-      // For a vertical overlap strip (narrow and tall, stripW < stripH): crop from the
-      // top rather than the centre — the top rows are closest to the tile edge where
-      // contrast from the overlap region is highest.
-      // For a horizontal overlap strip (wide and short, stripH < stripW): crop from the
-      // left for the same reason.
-      // Cap at MAX_DIM to keep FHT manageable.
-      final int MAX_DIM = 512;
-      int squareSide = Math.min(Math.min(stripW, stripH), MAX_DIM);
-      if (squareSide < 2) {
-         // A 1-pixel-wide/tall overlap strip carries no correlation signal, and
-         // ImageJ's FHT rejects a 1x1 image as "not power of 2" (its power-of-2 check
-         // starts doubling from 2, so width=1 can never match). Skip this pair --
-         // the tile falls back to its nominal grid position, same as a low-quality
-         // correlation result below.
-         return null;
-      }
-      if (squareSide != stripW || squareSide != stripH) {
-         // Use top-left crop (offset 0) for the short dimension to sample the overlap edge.
-         int offX = 0;
-         int offY = 0;
-         float[] c1 = new float[squareSide * squareSide];
-         float[] c2 = new float[squareSide * squareSide];
-         for (int y = 0; y < squareSide; y++) {
-            System.arraycopy(pix1, (offY + y) * stripW + offX, c1, y * squareSide, squareSide);
-            System.arraycopy(pix2, (offY + y) * stripW + offX, c2, y * squareSide, squareSide);
-         }
-         return crossCorrelateStrip(c1, c2, squareSide, squareSide, outSize);
-      }
-
-      // stripW == stripH == squareSide <= MAX_DIM at this point.
-      int padN = nextPow2(stripW);
-      if (padN <= 0) {
-         return null;
-      }
+      final int stripW = side;
+      final int stripH = side;
+      int padN = nextPow2(side);
       outSize[0] = padN;
 
       // Subtract mean, then apply a 2D Hann window before padding.
@@ -924,7 +905,7 @@ public class TileAligner {
             System.arraycopy(pix1, (offY + y) * stripW + offX, c1, y * side, side);
             System.arraycopy(pix2, (offY + y) * stripW + offX, c2, y * side, side);
          }
-         float[] corrMap = crossCorrelateStrip(c1, c2, side, side, outSize);
+         float[] corrMap = crossCorrelateBlock(c1, c2, side, outSize);
          if (corrMap == null) {
             continue;
          }

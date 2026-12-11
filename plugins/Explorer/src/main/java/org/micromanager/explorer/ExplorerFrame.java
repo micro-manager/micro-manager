@@ -42,9 +42,9 @@ public class ExplorerFrame extends JFrame {
    private static final int DEFAULT_WIN_X = 100;
    private static final int DEFAULT_WIN_Y = 100;
    private static final String DIALOG_TITLE = "Explorer";
-   // Shared width (px) for the Interrupt / Start / Open Existing / Help buttons, so the two
-   // top rows line up. Sized to fit the widest label, "Open Existing".
-   private static final int BUTTON_WIDTH = 114;
+   // Size group giving the Interrupt / Start / Open Existing / Help buttons the width of the
+   // widest one, so the two top rows line up.
+   private static final String BUTTON_SIZE = "sgx explorerButtons";
    private static final Color INTERRUPT_ACTIVE_COLOR = new Color(200, 30, 30);
    private static final String SEPARATOR_CONSTRAINTS = "span, growx, gaptop 4, gapbottom 4, wrap";
 
@@ -137,28 +137,28 @@ public class ExplorerFrame extends JFrame {
       // Label column + control column; hidemode 3 so hidden panels reserve no space.
       setLayout(new MigLayout("fillx, hidemode 3", "[][grow]"));
 
+      // Own panel so the buttons stay grouped and centered instead of following the outer
+      // columns; a size group only spans one panel, so all four buttons live in it.
+      final JPanel buttonRow = new JPanel(new MigLayout("insets 0"));
+
       // Interrupt sits alone on the top row so it is easy to hit during an acquisition.
       stopButton_ = new JButton("Interrupt");
       stopButton_.setToolTipText("Interrupt tile acquisition after the current tile finishes.");
       stopButton_.setEnabled(false);
       stopButtonDefaultOpaque_ = stopButton_.isOpaque();
       stopButton_.addActionListener(e -> explorerManager_.interruptAcquisition());
-      add(stopButton_, "span, align center, w " + BUTTON_WIDTH + "!, wrap");
-
-      // Own panel so the three buttons stay grouped and centered instead of following the
-      // outer columns.
-      final JPanel buttonRow = new JPanel(new MigLayout("insets 0"));
+      buttonRow.add(stopButton_, "span 3, alignx center, " + BUTTON_SIZE + ", wrap");
 
       JButton startButton = new JButton("Start");
       startButton.setToolTipText(
             "Start explore mode. Right-click to select tiles, left-click to acquire.");
       startButton.addActionListener(e -> explorerManager_.startExplore());
-      buttonRow.add(startButton, "w " + BUTTON_WIDTH + "!");
+      buttonRow.add(startButton, BUTTON_SIZE);
 
       JButton openButton = new JButton("Open Existing");
       openButton.setToolTipText("Open a previously saved Explorer dataset.");
       openButton.addActionListener(e -> openExplore());
-      buttonRow.add(openButton, "w " + BUTTON_WIDTH + "!");
+      buttonRow.add(openButton, BUTTON_SIZE);
 
       JButton helpButton = new JButton("Help");
       helpButton.addActionListener(e -> JOptionPane.showMessageDialog(
@@ -168,7 +168,7 @@ public class ExplorerFrame extends JFrame {
                   + "Images pass through the active Data Processing Pipeline.\n"
                   + "Configure the pipeline in MM's Data Processing Pipeline window.",
             "Explorer Help", JOptionPane.PLAIN_MESSAGE));
-      buttonRow.add(helpButton, "w " + BUTTON_WIDTH + "!");
+      buttonRow.add(helpButton, BUTTON_SIZE);
       add(buttonRow, "span, align center, wrap");
 
       add(new JSeparator(), SEPARATOR_CONSTRAINTS);

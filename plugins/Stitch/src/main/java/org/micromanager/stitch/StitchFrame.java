@@ -168,6 +168,7 @@ public class StitchFrame extends JDialog {
    private JTextField maxDisplacementField_;
    // Step correction measured by the last t=0 alignment; written and read on the export thread.
    private double[] stepCorrection_;
+   private int[] stepPairCounts_;
    private boolean registeredForEvents_ = false;
 
    /**
@@ -578,6 +579,7 @@ public class StitchFrame extends JDialog {
          AffineTransform calibrationAffine = null;
          int[] placementOp = null;
          stepCorrection_ = null;
+         stepPairCounts_ = null;
          if (doCorrectOrientation) {
             // resolveOrientation shows its own user-facing message (and returns null) when it
             // cannot proceed -- either no affine at all, or a miscalibrated one -- so no
@@ -658,8 +660,8 @@ public class StitchFrame extends JDialog {
                   canvasW, canvasH, doBlend, doAlign, finalCorrection, finalMaxDisplacement,
                   toStack, toTiled, backend, destPath, datasetName, exportAlignZ,
                   sourceDisplaySettings, bar, statusLabel, progressDialog);
-            showCalibrationWarning(sourceWindow, stepCorrection_, calibrationAffine,
-                  placementOp);
+            showCalibrationWarning(sourceWindow, stepCorrection_, stepPairCounts_,
+                  calibrationAffine, placementOp);
          } catch (OutOfMemoryError oom) {
             // OutOfMemoryError is an Error, not an Exception, so it would otherwise
             // escape the catch below and kill the export thread silently.
@@ -1036,6 +1038,7 @@ public class StitchFrame extends JDialog {
             } else {
                String stats = t0Aligner.getLastAlignmentStats();
                stepCorrection_ = t0Aligner.getLastStepCorrection();
+               stepPairCounts_ = t0Aligner.getLastStepPairCounts();
                // Labelled t=1 to match the 1-based numbering used for the other time
                // points below; this is the first one, precomputed before the loop.
                studio_.logs().logMessage("Stitch alignment t=1: " + stats);
@@ -2710,10 +2713,11 @@ public class StitchFrame extends JDialog {
     * from their stage positions, and suggests a corrected pixel-size affine when one is known.
     *
     * @param stepCorrection {@link TileAligner#getLastStepCorrection()}, or null for no warning
+    * @param pairCounts     {@link TileAligner#getLastStepPairCounts()}, or null if unknown
     * @param affine         the pixelSizeAffine that placed the tiles, or null
     * @param placementOp    {rotation, mirror} orientation used for placement, or null
     */
-   private void showCalibrationWarning(Window owner, double[] stepCorrection,
+   private void showCalibrationWarning(Window owner, double[] stepCorrection, int[] pairCounts,
                                        AffineTransform affine, int[] placementOp) {
       if (stepCorrection == null || !settings_.getBoolean(PREF_WARN_CALIBRATION, true)) {
          return;
@@ -2726,6 +2730,10 @@ public class StitchFrame extends JDialog {
             100.0 * (Math.hypot(c[0], c[2]) - 1.0), Math.toDegrees(Math.atan2(c[2], c[0]))));
       msg.append(String.format("   one tile down:          %+.2f%% distance, %+.2f deg%n%n",
             100.0 * (Math.hypot(c[1], c[3]) - 1.0), Math.toDegrees(Math.atan2(-c[1], c[3]))));
+      if (pairCounts != null) {
+         msg.append(String.format("Measured on %d horizontal and %d vertical tile pairs.%n%n",
+               pairCounts[0], pairCounts[1]));
+      }
       msg.append("Alignment corrected for this, so the stitched image is not affected.\n"
             + "The pixel size calibration for this optical path is probably slightly off.\n");
       if (affine != null && placementOp != null) {

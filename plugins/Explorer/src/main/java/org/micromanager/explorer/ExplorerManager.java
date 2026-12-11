@@ -186,7 +186,7 @@ public class ExplorerManager {
    private volatile boolean acquisitionInterrupted_ = false;
    // Longest wait for an interrupted tile acquisition to end before its dataset is closed.
    private static final long ACQUISITION_STOP_TIMEOUT_S = 30;
-   private final AtomicInteger pendingBatches_ = new AtomicInteger(0);
+   private volatile AtomicInteger pendingBatches_ = new AtomicInteger(0);
    // True when pixel size or image dimensions differ from session initial values.
    // Blocks new tile acquisition until settings return to initial values.
    private volatile boolean settingsMismatch_ = false;
@@ -290,6 +290,7 @@ public class ExplorerManager {
       try {
          exploring_ = true;
          viewerClosing_ = false;
+         resetSessionState();
 
          displayExecutor_ = Executors.newSingleThreadExecutor(r ->
                  new Thread(r, "Explorer viewer communication"));
@@ -509,6 +510,7 @@ public class ExplorerManager {
          exploring_ = true;
          viewerClosing_ = false;
          loadedData_ = true;
+         resetSessionState();
 
          displayExecutor_ = Executors.newSingleThreadExecutor(r ->
                  new Thread(r, "Explorer viewer communication"));
@@ -929,6 +931,16 @@ public class ExplorerManager {
             new Thread(cleanupTask, "Explorer cleanup").start();
          }
       }
+   }
+
+   /**
+    * Clears state that a previous session can leave behind. The batch count is a new object
+    * because a task still running from that session lowers the count it started with.
+    */
+   private void resetSessionState() {
+      pendingBatches_ = new AtomicInteger(0);
+      shutdownInProgress_ = false;
+      frame_.setAcquisitionInProgress(false);
    }
 
    @Subscribe
@@ -1447,7 +1459,8 @@ public class ExplorerManager {
 
       acquisitionInterrupted_ = false;
 
-      int batchCount = pendingBatches_.incrementAndGet();
+      final AtomicInteger batches = pendingBatches_;
+      int batchCount = batches.incrementAndGet();
       if (batchCount == 1) {
          dataSource_.setAcquisitionInProgress(true);
          frame_.setAcquisitionInProgress(true);
@@ -1477,7 +1490,7 @@ public class ExplorerManager {
          } catch (Exception e) {
             studio_.logs().logError(e, "Explorer: error during multi-tile acquisition");
          } finally {
-            if (pendingBatches_.decrementAndGet() == 0) {
+            if (batches.decrementAndGet() == 0) {
                dataSource_.setAcquisitionInProgress(false);
                frame_.setAcquisitionInProgress(false);
             }
@@ -1555,7 +1568,8 @@ public class ExplorerManager {
       }
 
       acquisitionInterrupted_ = false;
-      int batchCount = pendingBatches_.incrementAndGet();
+      final AtomicInteger batches = pendingBatches_;
+      int batchCount = batches.incrementAndGet();
       try {
          runOnEdt(() -> {
             if (batchCount == 1) {
@@ -1580,7 +1594,7 @@ public class ExplorerManager {
                     + row + ", col=" + col);
          }
       } finally {
-         if (pendingBatches_.decrementAndGet() == 0) {
+         if (batches.decrementAndGet() == 0) {
             runOnEdt(() -> {
                dataSource_.setAcquisitionInProgress(false);
                frame_.setAcquisitionInProgress(false);

@@ -246,6 +246,18 @@ public class TileAlignerTest {
    }
 
    @Test
+   public void fewPairsFollowTheOffsetWithoutQuestioningTheCalibration() throws Exception {
+      // 3 x 3 tiles give 6 pairs per direction: enough to align, too few for the hint.
+      Grid grid = skewedGrid();
+      grid.cols = 3;
+      grid.rows = 3;
+      TileAligner aligner = assertOrigins(grid, 1, 30, true, 1.0);
+      assertNull(aligner.getLastStepCorrection());
+      assertEquals(6, aligner.getLastStepPairCounts()[0]);
+      assertEquals(6, aligner.getLastStepPairCounts()[1]);
+   }
+
+   @Test
    public void blankTileStaysOneTypicalStepFromItsNeighbours() throws Exception {
       Grid grid = skewedGrid();
       grid.blank = new Point(2, 1);
