@@ -69,8 +69,37 @@ public final class DefaultImageJConverter implements ImageJConverter {
          return new ShortProcessor(width, height, (short[]) pixels, null);
       } else if (bytesPerPixel == 4 && numComponents == 1) {
          return new FloatProcessor(width, height, (float[]) pixels, null);
+      } else if (bytesPerPixel == 8 && numComponents == 4
+            && pixels instanceof short[]) {
+         // RGB64: four 16-bit samples per pixel in B-G-R-pad order, with
+         // only the low 12 bits of each sample valid. Downscale to 8 bits
+         // and pack 0xRRGGBB for ImageJ's ColorProcessor.
+         return new ColorProcessor(width, height,
+               convertRGB64ToArgb((short[]) pixels));
       }
       return null;
+   }
+
+   /**
+    * Converts RGB64 pixels to ImageJ's packed 0xRRGGBB int array.
+    *
+    * <p>Input holds four 16-bit samples per pixel in B-G-R-pad order; only
+    * the low 12 bits of each sample are valid, so each sample is downscaled
+    * with a right shift of 4. The pad sample is ignored.
+    *
+    * @param pixels four samples per pixel (B, G, R, pad), 12 valid bits each
+    * @return one packed 0xRRGGBB int per pixel
+    */
+   private static int[] convertRGB64ToArgb(short[] pixels) {
+      int numPixels = pixels.length / 4;
+      int[] out = new int[numPixels];
+      for (int i = 0; i < numPixels; i++) {
+         int blue = (pixels[4 * i] & 0xFFF) >> 4;
+         int green = (pixels[4 * i + 1] & 0xFFF) >> 4;
+         int red = (pixels[4 * i + 2] & 0xFFF) >> 4;
+         out[i] = (red << 16) | (green << 8) | blue;
+      }
+      return out;
    }
 
    /**
@@ -94,6 +123,8 @@ public final class DefaultImageJConverter implements ImageJConverter {
          return new ShortProcessor(width, height);
       } else if (bytesPerPixel == 4 && numComponents == 1) {
          return new FloatProcessor(width, height);
+      } else if (bytesPerPixel == 8 && numComponents == 4) {
+         return new ColorProcessor(width, height);
       }
       return null;
    }
