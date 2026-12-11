@@ -184,6 +184,8 @@ public class ExplorerManager {
    private volatile AffineTransform initialPixelSizeAffineInverse_ = null;
    private double overlapPercentage_ = 10.0;
    private volatile boolean acquisitionInterrupted_ = false;
+   // Longest wait for an interrupted tile acquisition to end before its dataset is closed.
+   private static final long ACQUISITION_STOP_TIMEOUT_S = 30;
    private final AtomicInteger pendingBatches_ = new AtomicInteger(0);
    // True when pixel size or image dimensions differ from session initial values.
    // Blocks new tile acquisition until settings return to initial values.
@@ -810,6 +812,7 @@ public class ExplorerManager {
          displayExecutor_.shutdownNow();
          displayExecutor_ = null;
       }
+      final ExecutorService stoppingAcquisition = acquisitionExecutor_;
       if (acquisitionExecutor_ != null) {
          acquisitionExecutor_.shutdownNow();
          acquisitionExecutor_ = null;
@@ -869,6 +872,19 @@ public class ExplorerManager {
       storage_ = null;
       if (storageToClose != null || doDelete) {
          Runnable cleanupTask = () -> {
+            // shutdownNow() only interrupts: a tile still being acquired could hand images to
+            // the storage after it is finalized, so wait for that task to end first.
+            if (stoppingAcquisition != null) {
+               try {
+                  if (!stoppingAcquisition.awaitTermination(
+                        ACQUISITION_STOP_TIMEOUT_S, TimeUnit.SECONDS)) {
+                     studio_.logs().logError("Explorer: tile acquisition did not stop within "
+                           + ACQUISITION_STOP_TIMEOUT_S + " s; closing the dataset anyway");
+                  }
+               } catch (InterruptedException ignored) {
+                  Thread.currentThread().interrupt();
+               }
+            }
             try {
                Thread.sleep(1000);
             } catch (InterruptedException ignored) {

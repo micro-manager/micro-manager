@@ -1,9 +1,11 @@
 package org.micromanager.tileddataprovider;
 
 import java.lang.reflect.Array;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.Future;
 
 /**
  * Byte-bounded, least-recently-used cache of decoded tile pixels, keyed by axes and pyramid
@@ -16,6 +18,7 @@ final class DecodedTileCache {
 
    private final long maxBytes_;
    private final LinkedHashMap<Key, Object> tiles_ = new LinkedHashMap<>(64, 0.75f, true);
+   private final Map<Map<String, Object>, Future<?>> pendingWrites_ = new HashMap<>();
    private long bytes_ = 0;
    private long generation_ = 0;
 
@@ -28,8 +31,13 @@ final class DecodedTileCache {
       maxBytes_ = maxBytes;
    }
 
-   /** Returns the cached pixels of a tile, or null when it is not cached. */
+   /**
+    * Returns the cached pixels of a tile, or null when it is not cached or is being rewritten.
+    */
    synchronized Object get(Map<String, Object> axes, int level) {
+      if (writePending(axes)) {
+         return null;
+      }
       return tiles_.get(new Key(axes, level));
    }
 
@@ -41,12 +49,13 @@ final class DecodedTileCache {
    }
 
    /**
-    * Caches the pixels of a tile, unless a tile was invalidated since {@code generation} was
-    * read (the pixels may then predate an overwrite).
+    * Caches the pixels of a tile, unless a write was pending or a tile was invalidated since
+    * {@code generation} was read (the pixels may then predate an overwrite).
     */
    synchronized void put(Map<String, Object> axes, int level, Object pix, long generation) {
       long size = sizeOf(pix);
-      if (generation != generation_ || size > maxBytes_) {
+      // writePending first: it advances the generation when it sees a write has completed
+      if (writePending(axes) || generation != generation_ || size > maxBytes_) {
          return;
       }
       Object previous = tiles_.put(new Key(axes, level), pix);
@@ -61,8 +70,11 @@ final class DecodedTileCache {
       }
    }
 
-   /** Drops every level of a tile; call when the tile is (re)written. */
-   synchronized void invalidate(Map<String, Object> axes) {
+   /**
+    * Drops every level of a tile and keeps it out of the cache until {@code write} is done, as
+    * storage may keep returning the old pixels until then. Call when the tile is (re)written.
+    */
+   synchronized void invalidate(Map<String, Object> axes, Future<?> write) {
       generation_++;
       Iterator<Map.Entry<Key, Object>> it = tiles_.entrySet().iterator();
       while (it.hasNext()) {
@@ -72,12 +84,38 @@ final class DecodedTileCache {
             it.remove();
          }
       }
+      // Tiles that are never rendered again would otherwise keep their finished write here.
+      Iterator<Future<?>> writes = pendingWrites_.values().iterator();
+      while (writes.hasNext()) {
+         if (writes.next().isDone()) {
+            writes.remove();
+         }
+      }
+      pendingWrites_.put(axes, write);
    }
 
    synchronized void clear() {
       generation_++;
       tiles_.clear();
+      pendingWrites_.clear();
       bytes_ = 0;
+   }
+
+   /**
+    * Returns whether a write of the tile is still in progress. A write seen to have completed
+    * advances the generation, so pixels read while it was pending are not cached.
+    */
+   private boolean writePending(Map<String, Object> axes) {
+      Future<?> write = pendingWrites_.get(axes);
+      if (write == null) {
+         return false;
+      }
+      if (!write.isDone()) {
+         return true;
+      }
+      pendingWrites_.remove(axes);
+      generation_++;
+      return false;
    }
 
    synchronized long sizeInBytes() {

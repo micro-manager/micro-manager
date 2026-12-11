@@ -217,8 +217,7 @@ public final class OMEBigTiffMultiresStorage implements MultiresNDTiffAPI {
       String metaJson = metadata != null ? metadata.toString() : null;
       Future<Void> f = store_.putImage(pixels, metaJson, translated, rgb, bitDepth,
             imageHeight, imageWidth);
-      // After the store accepts the image, so a concurrent render cannot re-cache the old tile.
-      tileCache_.invalidate(original);
+      tileCache_.invalidate(original, f);
       return wrap(f);
    }
 
