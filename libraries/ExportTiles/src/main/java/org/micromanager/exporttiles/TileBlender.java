@@ -28,6 +28,9 @@ public class TileBlender {
    private final TiledDataProviderAPI storage_;
    private final JSONObject displaySettings_;
    private final HashMap<String, Object> baseAxes_;
+   // Per channel, the axes of one stored image; scanning the storage index per tile is slow.
+   private final java.util.Map<String, HashMap<String, Object>> axesTemplates_ =
+         new java.util.concurrent.ConcurrentHashMap<>();
    private final List<String> channelNames_;
    private final int overlapX_;
    private final int overlapY_;
@@ -825,6 +828,22 @@ public class TileBlender {
     * found in the storage index.</p>
     */
    private HashMap<String, Object> buildAxesForTile(int row, int col, String chName) {
+      final String key = chName == null ? "" : "c:" + chName;
+      HashMap<String, Object> template = axesTemplates_.get(key);
+      if (template == null) {
+         template = findAxesTemplate(chName);
+         if (template == null) {
+            return null;
+         }
+         axesTemplates_.put(key, template);
+      }
+      HashMap<String, Object> axes = new HashMap<>(template);
+      axes.put(TiledDataProviderAPI.ROW_AXIS, row);
+      axes.put(TiledDataProviderAPI.COL_AXIS, col);
+      return axes;
+   }
+
+   private HashMap<String, Object> findAxesTemplate(String chName) {
       for (HashMap<String, Object> stored : storage_.getAxesSet()) {
          // The stored set must contain row and column axes
          if (!stored.containsKey(TiledDataProviderAPI.ROW_AXIS)
@@ -854,11 +873,7 @@ public class TileBlender {
                continue;
             }
          }
-         // Found a compatible entry — copy it and set the desired row/col
-         HashMap<String, Object> axes = new HashMap<>(stored);
-         axes.put(TiledDataProviderAPI.ROW_AXIS, row);
-         axes.put(TiledDataProviderAPI.COL_AXIS, col);
-         return axes;
+         return new HashMap<>(stored);
       }
       return null;
    }

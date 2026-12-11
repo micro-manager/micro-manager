@@ -55,6 +55,8 @@ public class TileAligner {
 
    private final TiledDataProviderAPI storage_;
    private final HashMap<String, Object> baseAxes_;
+   // Per channel, the axes of one stored image; scanning the storage index per tile is slow.
+   private final Map<String, HashMap<String, Object>> axesTemplates_ = new ConcurrentHashMap<>();
    private final List<String> channelNames_;
    private final int tileWidth_;
    private final int tileHeight_;
@@ -989,7 +991,7 @@ public class TileAligner {
     * accepted translation are tied together at the typical step (hStep / vStep) with a low
     * weight, so a tile that could not be measured stays attached to its neighbours instead of
     * falling back to the nominal grid. The first tile is anchored, and the system is solved
-    * independently for X and Y via the normal equations.</p>
+    * independently for X and Y via the (sparse) normal equations.</p>
     *
     * <p>Results are at full resolution.</p>
     */
@@ -1014,123 +1016,171 @@ public class TileAligner {
          latY[i] = t.x * hStepY + t.y * vStepY;
       }
 
-      double[] lhs = new double[n * n];
-      double[] rhsX = new double[n];
-      double[] rhsY = new double[n];
+      // The system is a diagonal plus one weighted entry per tile pair, kept sparse so that
+      // memory and time grow with the number of tiles rather than with its square or cube.
+      final PairSystem sys = new PairSystem(n, translations.size() + 2 * n);
 
       final double anchorWeight = 1e6;
-      lhs[0] += anchorWeight;
-      rhsX[0] += anchorWeight * latX[0];
-      rhsY[0] += anchorWeight * latY[0];
+      sys.addPull(0, latX[0], latY[0], anchorWeight);
 
       // Weak pull keeps the matrix non-singular for tiles with no neighbours at all.
       final double regWeight = 1e-3;
       for (int i = 0; i < n; i++) {
-         lhs[i * n + i] += regWeight;
-         rhsX[i] += regWeight * latX[i];
-         rhsY[i] += regWeight * latY[i];
+         sys.addPull(i, latX[i], latY[i], regWeight);
       }
 
       Set<String> measured = new HashSet<>();
       for (TranslationResult tr : translations) {
          measured.add(pairKey(tr.from, tr.horizontal));
          double[] offset = pairOffset(tr, scale);
-         addConstraint(lhs, rhsX, rhsY, n, idx.get(tr.from), idx.get(tr.to),
-               offset[0], offset[1], tr.weight);
+         sys.addPair(idx.get(tr.from), idx.get(tr.to), offset[0], offset[1], tr.weight);
       }
       for (Point t : tileList) {
          Point east = new Point(t.x + 1, t.y);
          if (tiles.contains(east) && !measured.contains(pairKey(t, true))) {
-            addConstraint(lhs, rhsX, rhsY, n, idx.get(t), idx.get(east),
-                  hStepX, hStepY, FALLBACK_WEIGHT);
+            sys.addPair(idx.get(t), idx.get(east), hStepX, hStepY, FALLBACK_WEIGHT);
          }
          Point south = new Point(t.x, t.y + 1);
          if (tiles.contains(south) && !measured.contains(pairKey(t, false))) {
-            addConstraint(lhs, rhsX, rhsY, n, idx.get(t), idx.get(south),
-                  vStepX, vStepY, FALLBACK_WEIGHT);
+            sys.addPair(idx.get(t), idx.get(south), vStepX, vStepY, FALLBACK_WEIGHT);
          }
       }
 
-      double[] solX = solveSymmetric(lhs.clone(), rhsX.clone(), n);
-      double[] solY = solveSymmetric(lhs.clone(), rhsY.clone(), n);
+      double[] solX = sys.solve(sys.rhsX, latX);
+      double[] solY = sys.solve(sys.rhsY, latY);
 
       Map<Point, Point2D.Float> origins = new HashMap<>();
       for (int i = 0; i < n; i++) {
-         float ox = (float) ((solX != null) ? solX[i] : latX[i]);
-         float oy = (float) ((solY != null) ? solY[i] : latY[i]);
-         origins.put(tileList.get(i), new Point2D.Float(ox, oy));
+         origins.put(tileList.get(i), new Point2D.Float((float) solX[i], (float) solY[i]));
       }
       return origins;
    }
 
-   /** Adds the constraint pos[to] - pos[from] = (bx, by) with weight w. */
-   private static void addConstraint(double[] lhs, double[] rhsX, double[] rhsY, int n,
-                                     int from, int to, double bx, double by, double w) {
-      lhs[from * n + from] += w;
-      lhs[to * n + to] += w;
-      lhs[from * n + to] -= w;
-      lhs[to * n + from] -= w;
-      rhsX[from] -= w * bx;
-      rhsX[to] += w * bx;
-      rhsY[from] -= w * by;
-      rhsY[to] += w * by;
-   }
-
    /**
-    * Solves the symmetric positive-definite system A·x = b (in-place, n×n)
-    * using Gaussian elimination with partial pivoting.
-    * Returns the solution vector, or null if the matrix is singular.
+    * The normal equations of the placement problem: a symmetric positive-definite matrix made
+    * of a diagonal plus one off-diagonal entry per tile pair, with a right-hand side for x
+    * and for y.
     */
-   private static double[] solveSymmetric(double[] mat, double[] b, int n) {
-      // Gaussian elimination with partial pivoting; mat and b are modified in-place.
-      for (int col = 0; col < n; col++) {
-         // Find pivot row.
-         int pivot = col;
-         double maxVal = Math.abs(mat[col * n + col]);
-         for (int row = col + 1; row < n; row++) {
-            double v = Math.abs(mat[row * n + col]);
-            if (v > maxVal) {
-               maxVal = v;
-               pivot = row;
-            }
+   static final class PairSystem {
+      private static final double TOLERANCE = 1e-12;
+
+      final double[] rhsX;
+      final double[] rhsY;
+      private final double[] diag_;
+      private final int[] from_;
+      private final int[] to_;
+      private final double[] weight_;
+      private int pairs_ = 0;
+
+      PairSystem(int n, int maxPairs) {
+         rhsX = new double[n];
+         rhsY = new double[n];
+         diag_ = new double[n];
+         from_ = new int[maxPairs];
+         to_ = new int[maxPairs];
+         weight_ = new double[maxPairs];
+      }
+
+      /** Adds the constraint pos[i] = (x, y) with weight w. */
+      void addPull(int i, double x, double y, double w) {
+         diag_[i] += w;
+         rhsX[i] += w * x;
+         rhsY[i] += w * y;
+      }
+
+      /** Adds the constraint pos[to] - pos[from] = (bx, by) with weight w. */
+      void addPair(int from, int to, double bx, double by, double w) {
+         diag_[from] += w;
+         diag_[to] += w;
+         from_[pairs_] = from;
+         to_[pairs_] = to;
+         weight_[pairs_] = w;
+         pairs_++;
+         rhsX[from] -= w * bx;
+         rhsX[to] += w * bx;
+         rhsY[from] -= w * by;
+         rhsY[to] += w * by;
+      }
+
+      private void multiply(double[] x, double[] out) {
+         for (int i = 0; i < out.length; i++) {
+            out[i] = diag_[i] * x[i];
          }
-         if (maxVal < 1e-12) {
-            return null; // singular
-         }
-         // Swap rows col and pivot.
-         if (pivot != col) {
-            for (int k = 0; k < n; k++) {
-               double tmp = mat[col * n + k];
-               mat[col * n + k] = mat[pivot * n + k];
-               mat[pivot * n + k] = tmp;
-            }
-            double tmp = b[col];
-            b[col] = b[pivot];
-            b[pivot] = tmp;
-         }
-         // Eliminate below.
-         double diag = mat[col * n + col];
-         for (int row = col + 1; row < n; row++) {
-            double factor = mat[row * n + col] / diag;
-            for (int k = col; k < n; k++) {
-               mat[row * n + k] -= factor * mat[col * n + k];
-            }
-            b[row] -= factor * b[col];
+         for (int k = 0; k < pairs_; k++) {
+            out[from_[k]] -= weight_[k] * x[to_[k]];
+            out[to_[k]] -= weight_[k] * x[from_[k]];
          }
       }
-      // Back substitution.
-      double[] x = new double[n];
-      for (int i = n - 1; i >= 0; i--) {
-         double sum = b[i];
-         for (int j = i + 1; j < n; j++) {
-            sum -= mat[i * n + j] * x[j];
+
+      /**
+       * Solves the system for one right-hand side by conjugate gradients, preconditioned
+       * with the diagonal so that the heavy anchor weight does not slow convergence.
+       *
+       * @param rhs right-hand side
+       * @param start first guess; the closer, the fewer iterations
+       * @return the solution
+       */
+      double[] solve(double[] rhs, double[] start) {
+         final int n = rhs.length;
+         final double[] x = start.clone();
+         final double[] r = new double[n];
+         final double[] z = new double[n];
+         final double[] ap = new double[n];
+         multiply(x, ap);
+         double rz = 0;
+         for (int i = 0; i < n; i++) {
+            r[i] = rhs[i] - ap[i];
+            z[i] = r[i] / diag_[i];
+            rz += r[i] * z[i];
          }
-         x[i] = sum / mat[i * n + i];
+         final double[] p = z.clone();
+         final double target = TOLERANCE * TOLERANCE * rz;
+         final int maxIterations = Math.max(1000, 10 * n);
+         for (int iter = 0; iter < maxIterations && rz > target && rz > 0; iter++) {
+            multiply(p, ap);
+            double pap = 0;
+            for (int i = 0; i < n; i++) {
+               pap += p[i] * ap[i];
+            }
+            if (!(pap > 0)) {
+               break;
+            }
+            final double alpha = rz / pap;
+            double rzNext = 0;
+            for (int i = 0; i < n; i++) {
+               x[i] += alpha * p[i];
+               r[i] -= alpha * ap[i];
+               z[i] = r[i] / diag_[i];
+               rzNext += r[i] * z[i];
+            }
+            final double beta = rzNext / rz;
+            rz = rzNext;
+            for (int i = 0; i < n; i++) {
+               p[i] = z[i] + beta * p[i];
+            }
+         }
+         return x;
       }
-      return x;
    }
 
+   /** Copies the axes of a stored image of this channel and points them at the given tile. */
    private HashMap<String, Object> buildAxesForTile(int row, int col, String chName) {
+      final String key = chName == null ? "" : "c:" + chName;
+      HashMap<String, Object> template = axesTemplates_.get(key);
+      if (template == null) {
+         template = findAxesTemplate(chName);
+         if (template == null) {
+            return null;
+         }
+         axesTemplates_.put(key, template);
+      }
+      HashMap<String, Object> axes = new HashMap<>(template);
+      axes.put(TiledDataProviderAPI.ROW_AXIS, row);
+      axes.put(TiledDataProviderAPI.COL_AXIS, col);
+      return axes;
+   }
+
+   private HashMap<String, Object> findAxesTemplate(String chName) {
       for (HashMap<String, Object> stored : storage_.getAxesSet()) {
          if (!stored.containsKey(TiledDataProviderAPI.ROW_AXIS)
                  || !stored.containsKey(TiledDataProviderAPI.COL_AXIS)) {
@@ -1157,10 +1207,7 @@ public class TileAligner {
                continue;
             }
          }
-         HashMap<String, Object> axes = new HashMap<>(stored);
-         axes.put(TiledDataProviderAPI.ROW_AXIS, row);
-         axes.put(TiledDataProviderAPI.COL_AXIS, col);
-         return axes;
+         return new HashMap<>(stored);
       }
       return null;
    }

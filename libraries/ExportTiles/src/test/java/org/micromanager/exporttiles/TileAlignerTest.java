@@ -281,4 +281,108 @@ public class TileAlignerTest {
       grid.movedDy = 12;
       assertOrigins(grid, 1, 8, false, 1.5);
    }
+
+   /** Solves a dense system by Gaussian elimination with partial pivoting. */
+   private static double[] solveDense(double[][] a, double[] b) {
+      int n = b.length;
+      for (int col = 0; col < n; col++) {
+         int pivot = col;
+         for (int row = col + 1; row < n; row++) {
+            if (Math.abs(a[row][col]) > Math.abs(a[pivot][col])) {
+               pivot = row;
+            }
+         }
+         double[] tmpRow = a[col];
+         a[col] = a[pivot];
+         a[pivot] = tmpRow;
+         double tmp = b[col];
+         b[col] = b[pivot];
+         b[pivot] = tmp;
+         for (int row = col + 1; row < n; row++) {
+            double factor = a[row][col] / a[col][col];
+            for (int k = col; k < n; k++) {
+               a[row][k] -= factor * a[col][k];
+            }
+            b[row] -= factor * b[col];
+         }
+      }
+      double[] x = new double[n];
+      for (int i = n - 1; i >= 0; i--) {
+         double sum = b[i];
+         for (int j = i + 1; j < n; j++) {
+            sum -= a[i][j] * x[j];
+         }
+         x[i] = sum / a[i][i];
+      }
+      return x;
+   }
+
+   /**
+    * Builds the placement system of a cols x rows grid with noisy steps and random weights,
+    * leaving the last column unconnected; fills the dense copy when one is given.
+    */
+   private static TileAligner.PairSystem gridSystem(int cols, int rows, double[][] dense,
+                                                    double[] start) {
+      Random rnd = new Random(11);
+      int n = cols * rows;
+      TileAligner.PairSystem sys = new TileAligner.PairSystem(n, 2 * n);
+      for (int i = 0; i < n; i++) {
+         start[i] = (i % cols) * 100.0;
+         double w = i == 0 ? 1e6 : 1e-3;
+         sys.addPull(i, start[i], 0, w);
+         if (dense != null) {
+            dense[i][i] += w;
+         }
+      }
+      for (int row = 0; row < rows; row++) {
+         for (int col = 0; col < cols; col++) {
+            int i = row * cols + col;
+            int[] neighbours = {col + 2 < cols ? i + 1 : -1, row + 1 < rows ? i + cols : -1};
+            for (int j : neighbours) {
+               if (j < 0) {
+                  continue;
+               }
+               double w = rnd.nextInt(3) == 0 ? 2 : 10 + 90 * rnd.nextDouble();
+               double step = (j == i + 1 ? 100 : 0) + 6 * rnd.nextDouble() - 3;
+               sys.addPair(i, j, step, 0, w);
+               if (dense != null) {
+                  dense[i][i] += w;
+                  dense[j][j] += w;
+                  dense[i][j] -= w;
+                  dense[j][i] -= w;
+               }
+            }
+         }
+      }
+      return sys;
+   }
+
+   @Test
+   public void sparseSolverMatchesDenseElimination() {
+      int cols = 12;
+      int rows = 9;
+      double[][] dense = new double[cols * rows][cols * rows];
+      double[] start = new double[cols * rows];
+      TileAligner.PairSystem sys = gridSystem(cols, rows, dense, start);
+      double[] expected = solveDense(dense, sys.rhsX.clone());
+      double[] actual = sys.solve(sys.rhsX, start);
+      for (int i = 0; i < expected.length; i++) {
+         assertEquals("tile " + i, expected[i], actual[i], 1e-4);
+      }
+   }
+
+   @Test
+   public void sparseSolverHandlesTenThousandTiles() {
+      int cols = 100;
+      int rows = 100;
+      double[] start = new double[cols * rows];
+      TileAligner.PairSystem sys = gridSystem(cols, rows, null, start);
+      long t0 = System.currentTimeMillis();
+      double[] x = sys.solve(sys.rhsX, start);
+      assertEquals(0.0, x[0], 1e-3);
+      // Each step is 100 +- 3, so the far corner cannot be far from 98 steps of 100.
+      assertEquals(9800.0, x[cols * rows - 2], 300.0);
+      org.junit.Assert.assertTrue("took " + (System.currentTimeMillis() - t0) + " ms",
+            System.currentTimeMillis() - t0 < 20000);
+   }
 }
