@@ -160,6 +160,7 @@ public class StitchFrame extends JDialog {
    private JLabel maxDisplacementLabel_;
    private JCheckBox correctOrientationCheck_;
    private JCheckBox alignCheck_;
+   private JCheckBox warnCalibrationCheck_;
    private JCheckBox blendCheck_;
    private JComboBox<String> saveFormatCombo_;
    private JTextField outputDirField_;
@@ -271,6 +272,17 @@ public class StitchFrame extends JDialog {
       maxDisplacementLabel_.setToolTipText(maxDisplacementTip);
       maxDisplacementField_.setToolTipText(maxDisplacementTip);
       add(maxDisplacementField_, "growx, wrap");
+
+      // Also the way back from the warning dialog's "Do not show this again".
+      add(new JLabel(""));
+      warnCalibrationCheck_ = new JCheckBox("Warn when tiles disagree with the calibration");
+      warnCalibrationCheck_.setSelected(settings_.getBoolean(PREF_WARN_CALIBRATION, true));
+      warnCalibrationCheck_.setToolTipText("<html>After aligning, report when neighbouring"
+            + " tiles are consistently offset from<br>where the stage positions and pixel"
+            + " size calibration put them.</html>");
+      warnCalibrationCheck_.addActionListener((ActionEvent e) -> settings_.putBoolean(
+            PREF_WARN_CALIBRATION, warnCalibrationCheck_.isSelected()));
+      add(warnCalibrationCheck_, "wrap");
 
       // Blend
       add(new JLabel(""));
@@ -409,6 +421,7 @@ public class StitchFrame extends JDialog {
       alignZCombo_.setEnabled(align && numZ > 1);
       maxDisplacementLabel_.setEnabled(align);
       maxDisplacementField_.setEnabled(align);
+      warnCalibrationCheck_.setEnabled(align);
    }
 
    private void chooseSaveDir() {
@@ -2772,8 +2785,10 @@ public class StitchFrame extends JDialog {
          area.setOpaque(false);
          area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, area.getFont().getSize()));
          JCheckBox dontShow = new JCheckBox("Do not show this again");
-         dontShow.addActionListener(
-               e -> settings_.putBoolean(PREF_WARN_CALIBRATION, !dontShow.isSelected()));
+         dontShow.addActionListener(e -> {
+            settings_.putBoolean(PREF_WARN_CALIBRATION, !dontShow.isSelected());
+            warnCalibrationCheck_.setSelected(!dontShow.isSelected());
+         });
          JOptionPane pane = new JOptionPane(new Object[] {area, dontShow},
                JOptionPane.WARNING_MESSAGE);
          JDialog dialog = pane.createDialog(owner, "Stitch: check pixel size calibration");
