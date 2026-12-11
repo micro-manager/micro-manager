@@ -592,11 +592,25 @@ public class ExplorerManager {
          // Determine tile dimensions from first stored image
          int tw = imageWidth;
          int th = imageHeight;
+         boolean hasImages = false;
+         boolean readable = false;
          for (HashMap<String, Object> axes : storage_.getAxesSet()) {
+            hasImages = true;
             EssentialImageMetadata meta = storage_.getEssentialImageMetadata(axes);
-            tw = meta.width;
-            th = meta.height;
-            break;
+            // Null for a tile whose file was not completely written (e.g. an aborted session).
+            if (meta != null) {
+               tw = meta.width;
+               th = meta.height;
+               readable = true;
+               break;
+            }
+         }
+         if (hasImages && !readable) {
+            studio_.logs().showError("This Explorer dataset cannot be opened: none of its "
+                  + "images can be read.\nIt was probably not closed properly (for example, "
+                  + "Micro-Manager exited while it was being written).\n\n" + dir);
+            stopExplore(false);
+            return;
          }
          tileWidth_ = tw;
          tileHeight_ = th;

@@ -716,7 +716,11 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       }
       try {
          for (HashMap<String, Object> storedAxes : storage_.getAxesSet()) {
-            return storage_.getEssentialImageMetadata(storedAxes).bitDepth;
+            org.micromanager.ndtiffstorage.EssentialImageMetadata meta =
+                  storage_.getEssentialImageMetadata(storedAxes);
+            if (meta != null) {
+               return meta.bitDepth;
+            }
          }
       } catch (Exception e) {
          // Fallback
