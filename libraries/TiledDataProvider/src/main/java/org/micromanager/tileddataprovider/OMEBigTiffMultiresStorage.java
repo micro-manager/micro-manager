@@ -104,8 +104,33 @@ public final class OMEBigTiffMultiresStorage implements MultiresNDTiffAPI {
     */
    private final List<int[]> positions_ = new ArrayList<>();
 
-   /** Decoded tiles reused between renders by {@link #getDisplayImage}. */
-   private final DecodedTileCache tileCache_ = new DecodedTileCache();
+   /** Tile index, decoded-tile cache and compositor behind {@link #getDisplayImage}. */
+   private final TileMosaic mosaic_ = new TileMosaic(new TileMosaic.TileSource() {
+      @Override
+      public Object readPixels(HashMap<String, Object> axes, int resolutionLevel) {
+         OMEBigTiffImage img = store_.getImage(translate(axes), resolutionLevel);
+         if (img == null || img.pix == null) {
+            return null;
+         }
+         // Absent metadata means the axes matched no stored plane; see getImage.
+         String meta = img.metadataJson;
+         if (meta == null || meta.isEmpty() || "{}".equals(meta.trim())) {
+            return null;
+         }
+         return img.pix;
+      }
+
+      @Override
+      public JSONObject readMetadata(HashMap<String, Object> axes) {
+         return getImageMetadata(axes);
+      }
+
+      @Override
+      public int[] tileSize(HashMap<String, Object> axes, int resolutionLevel) {
+         EssentialImageMetadata em = getEssentialImageMetadata(axes, resolutionLevel);
+         return em == null ? null : new int[] {em.width, em.height};
+      }
+   });
 
    // ---------------------------------------------------------------------------------------
    // Construction
@@ -213,11 +238,12 @@ public final class OMEBigTiffMultiresStorage implements MultiresNDTiffAPI {
       }
       HashMap<String, Object> original = new HashMap<>(axes);
       axesSet_.add(original);
+      mosaic_.add(original);
       Map<String, Object> translated = translate(original);
       String metaJson = metadata != null ? metadata.toString() : null;
       Future<Void> f = store_.putImage(pixels, metaJson, translated, rgb, bitDepth,
             imageHeight, imageWidth);
-      tileCache_.invalidate(original, f);
+      mosaic_.invalidate(original, f);
       return wrap(f);
    }
 
@@ -398,83 +424,8 @@ public final class OMEBigTiffMultiresStorage implements MultiresNDTiffAPI {
    @Override
    public TaggedImage getDisplayImage(HashMap<String, Object> axes, int resolutionLevel,
                                       int xOffset, int yOffset, int imageWidth, int imageHeight) {
-      HashMap<String, Object> base = new HashMap<>(axes);
-      base.remove(ROW);
-      base.remove(COL);
-
-      int strideX0 = Math.max(1, tileWidth_ - overlapX_);
-      int strideY0 = Math.max(1, tileHeight_ - overlapY_);
-
-      boolean isByte = bitDepth_ <= 8;
-      int n = imageWidth * imageHeight;
-      Object out = isByte ? new byte[n] : new short[n];
-      JSONObject tags = null;
-
-      HashMap<String, Object> anyTile = null;
-      for (HashMap<String, Object> a : axesSet_) {
-         if (!matchesBase(a, base)) {
-            continue;
-         }
-         Integer row = intOf(a.get(ROW));
-         Integer col = intOf(a.get(COL));
-         if (row == null || col == null) {
-            continue;
-         }
-         if (anyTile == null) {
-            anyTile = a;
-         }
-         // Decoding a tile is the expensive step, so skip tiles outside the display image.
-         if (!TileGridMath.tileIntersects(imageWidth, imageHeight, xOffset, yOffset,
-               col, row, strideX0, strideY0, resolutionLevel)) {
-            continue;
-         }
-         Object pix = tilePixels(a, resolutionLevel);
-         if (pix == null) {
-            continue;
-         }
-         if (tags == null) {
-            tags = getImageMetadata(a);
-         }
-         EssentialImageMetadata em = getEssentialImageMetadata(a, resolutionLevel);
-         int tw = em != null ? em.width : (tileWidth_ >> resolutionLevel);
-         int th = em != null ? em.height : (tileHeight_ >> resolutionLevel);
-         // Display seamless (non-overlapping) tiles: show only the center "effective" region
-         // of each stored tile, so the painted tile matches the (tile - overlap) grid square.
-         TileGridMath.blitTile(out, imageWidth, imageHeight, xOffset, yOffset,
-               pix, tw, th, col, row, strideX0, strideY0, overlapX_, overlapY_,
-               resolutionLevel, isByte);
-      }
-      if (tags == null && anyTile != null) {
-         // No tile in view: still report representative tags, as callers expect them.
-         tags = getImageMetadata(anyTile);
-      }
-      if (tags == null) {
-         tags = new JSONObject();
-      }
-      return new TaggedImage(out, tags);
-   }
-
-   /**
-    * Returns the decoded pixels of one stored tile for compositing, or null when absent. The
-    * array may be shared with the cache and must not be modified.
-    */
-   private Object tilePixels(HashMap<String, Object> axes, int resolutionLevel) {
-      Object cached = tileCache_.get(axes, resolutionLevel);
-      if (cached != null) {
-         return cached;
-      }
-      long generation = tileCache_.generation();
-      OMEBigTiffImage img = store_.getImage(translate(axes), resolutionLevel);
-      if (img == null || img.pix == null) {
-         return null;
-      }
-      // Absent metadata means the axes matched no stored plane; see getImage.
-      String meta = img.metadataJson;
-      if (meta == null || meta.isEmpty() || "{}".equals(meta.trim())) {
-         return null;
-      }
-      tileCache_.put(axes, resolutionLevel, img.pix, generation);
-      return img.pix;
+      return mosaic_.composite(axes, resolutionLevel, xOffset, yOffset, imageWidth, imageHeight,
+            tileWidth_, tileHeight_, overlapX_, overlapY_, bitDepth_ <= 8);
    }
 
    // ---------------------------------------------------------------------------------------
@@ -503,13 +454,13 @@ public final class OMEBigTiffMultiresStorage implements MultiresNDTiffAPI {
 
    @Override
    public void close() {
-      tileCache_.clear();
+      mosaic_.clearCache();
       store_.close();
    }
 
    @Override
    public void closeAndWait() throws InterruptedException {
-      tileCache_.clear();
+      mosaic_.clearCache();
       store_.closeAndWait();
    }
 
@@ -719,6 +670,7 @@ public final class OMEBigTiffMultiresStorage implements MultiresNDTiffAPI {
       for (Map<String, Object> intAxes : store_.getAxesSet()) {
          HashMap<String, Object> original = reverseTranslate(intAxes);
          axesSet_.add(original);
+         mosaic_.add(original);
          if (tileWidth_ < 0) {
             org.micromanager.mmomebigtiff.EssentialImageMetadata e =
                   store_.getEssentialImageMetadata(intAxes, 0);
@@ -748,16 +700,6 @@ public final class OMEBigTiffMultiresStorage implements MultiresNDTiffAPI {
    // ---------------------------------------------------------------------------------------
    // Helpers
    // ---------------------------------------------------------------------------------------
-
-   private static boolean matchesBase(Map<String, Object> candidate, Map<String, Object> base) {
-      for (Map.Entry<String, Object> e : base.entrySet()) {
-         Object v = candidate.get(e.getKey());
-         if (v == null || !v.equals(e.getValue())) {
-            return false;
-         }
-      }
-      return true;
-   }
 
    private static Integer intOf(Object o) {
       return (o instanceof Number) ? ((Number) o).intValue() : null;
