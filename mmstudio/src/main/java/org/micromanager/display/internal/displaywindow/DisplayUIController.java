@@ -2175,8 +2175,13 @@ public final class DisplayUIController implements Closeable, WindowListener,
          switch (bytesPerPixel) {
             case 4:
                return "RGB32";
+            default:
+               break;
+         }
+      } else if (numComponents == 4) {
+         switch (bytesPerPixel) {
             case 8:
-               return "RGB64;";
+               return "RGB64";
             default:
                break;
          }

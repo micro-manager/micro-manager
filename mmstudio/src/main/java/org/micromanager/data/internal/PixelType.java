@@ -56,6 +56,24 @@ public enum PixelType {
          return 4;
       }
    },
+   /**
+    * RGB 888 format stored in 16-bit samples, with a fourth padding
+    * component.
+    *
+    * <p>Delivered by cameras such as the Zeiss AxioCam in color mode: 8
+    * bytes per pixel as four 16-bit components in B-G-R-pad order, with
+    * only the low 12 bits of each sample valid. The pad component is
+    * ignored when converting for display.
+    *
+    * <p>As a Java array, this is a {@code short[]} with four samples per
+    * pixel stored in B-G-R-pad order.
+    */
+   RGB64(8, 2, 4) {
+      @Override
+      public int imageJConstant() {
+         return 3;
+      }
+   },
    ;
 
    private final int bpp_;
@@ -132,6 +150,12 @@ public enum PixelType {
                return RGB32;
             }
          }
+      } else if (numberOfComponents == 4) {
+         if (bytesPerComponent == 2) {
+            if (bytesPerPixel == 8) {
+               return RGB64;
+            }
+         }
       }
       throw new UnsupportedOperationException(String.format(
             "Unsupported pixel type: %d bytes per pixel, %d bytes per component, %d components",
@@ -152,7 +176,11 @@ public enum PixelType {
          case 2: // ImagePlus.GRAY32 (float)
             return GRAY32;
 
-         case 3: // ImagePlus.COLOR_256
+         case 3: // ImagePlus.COLOR_256 is not used by Micro-Manager;
+            // reserve it for RGB64 so that RGB64 round-trips through
+            // RGB64.imageJConstant().
+            return RGB64;
+
          default:
             throw new UnsupportedOperationException(
                   "Unsupported ImageJ pixel type: " + ijType);
