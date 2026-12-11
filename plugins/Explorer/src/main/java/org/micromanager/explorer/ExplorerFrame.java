@@ -485,7 +485,7 @@ public class ExplorerFrame extends JFrame {
     */
    public void setHcsCalibrationStatus(boolean found) {
       SwingUtilities.invokeLater(() -> {
-         hcsStatusLabel_.setText(found ? "Found ✓" : "Not found");
+         hcsStatusLabel_.setText(found ? "Found" : "Not found");
          updateAnchorPanels();
       });
    }
