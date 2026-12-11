@@ -905,7 +905,9 @@ public class ExplorerManager {
                deleteTempStorage();
             }
          };
-         if (deleteTempFiles && shutdownInProgress_) {
+         // During shutdown the JVM exits without waiting for other threads, which would leave
+         // the dataset half finalized (or half deleted), so do the work before returning.
+         if (shutdownInProgress_) {
             cleanupTask.run();
          } else {
             new Thread(cleanupTask, "Explorer cleanup").start();
