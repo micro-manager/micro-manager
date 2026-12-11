@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 
 public class CoalescentExecutor {
 
@@ -39,6 +40,11 @@ public class CoalescentExecutor {
          coalescedRunnables_.clear();
          skipCounts_.clear();
       }
+   }
+
+   /** Waits for the running task to end after a shutdown; false when the time ran out. */
+   public boolean awaitTermination(long timeout, TimeUnit unit) throws InterruptedException {
+      return executor_.awaitTermination(timeout, unit);
    }
 
    public void submitNonCoalescent(Runnable r) {
