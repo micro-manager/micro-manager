@@ -186,6 +186,12 @@ public class ExplorerManager {
    private volatile boolean acquisitionInterrupted_ = false;
    // Longest wait for an interrupted tile acquisition to end before its dataset is closed.
    private static final long ACQUISITION_STOP_TIMEOUT_S = 30;
+   private static final long DISPLAY_STOP_TIMEOUT_S = 5;
+   private static final long TILE_ABANDON_TIMEOUT_MS = 5000;
+   // True while the acquisition thread is inside the engine's blocking acquisition call.
+   private volatile boolean tileAcquisitionRunning_ = false;
+   // Acquisition executor of the session closed last; its final task may still be running.
+   private volatile ExecutorService closingAcquisition_ = null;
    private volatile AtomicInteger pendingBatches_ = new AtomicInteger(0);
    // True when pixel size or image dimensions differ from session initial values.
    // Blocks new tile acquisition until settings return to initial values.
@@ -284,6 +290,9 @@ public class ExplorerManager {
    public void startExplore() {
       if (exploring_) {
          studio_.logs().showMessage("Explorer session already running.");
+         return;
+      }
+      if (previousSessionStillClosing()) {
          return;
       }
 
@@ -494,6 +503,9 @@ public class ExplorerManager {
    public void openExplore(String selectedPath) {
       if (exploring_) {
          studio_.logs().showMessage("Explorer session already running.");
+         return;
+      }
+      if (previousSessionStillClosing()) {
          return;
       }
 
@@ -791,6 +803,8 @@ public class ExplorerManager {
       rawPixelSizeAffine_        = null;
       rawInitialPixelSizeAffine_ = null;
       frame_.setExploringActive(false, false);
+      // The interrupted acquisition task no longer reports its own end (its count was reset).
+      frame_.setAcquisitionInProgress(false);
       vesselAnchorType_ = null;
       vesselUsedHcsCal_ = false;
       vesselOutlinePending_ = false;
@@ -810,14 +824,24 @@ public class ExplorerManager {
          dataSource_.setPositionTool(ExplorerDataSource.PositionTool.NONE);
       }
 
+      // Not shutdownNow(): its tasks read tiles from storage, and interrupting a thread in a
+      // file read closes that file's channel for good, which then fails the dataset's finalize.
+      final ExecutorService stoppingDisplay = displayExecutor_;
       if (displayExecutor_ != null) {
-         displayExecutor_.shutdownNow();
+         displayExecutor_.shutdown();
          displayExecutor_ = null;
       }
+      // Not shutdownNow(): an interrupt makes the blocking acquisition call report an error
+      // and return while the engine is still running. Queued tasks see the shutdown and skip
+      // their work; the tile being acquired is ended by halting the acquisition.
       final ExecutorService stoppingAcquisition = acquisitionExecutor_;
       if (acquisitionExecutor_ != null) {
-         acquisitionExecutor_.shutdownNow();
+         acquisitionExecutor_.shutdown();
+         closingAcquisition_ = acquisitionExecutor_;
          acquisitionExecutor_ = null;
+         if (tileAcquisitionRunning_) {
+            studio_.acquisitions().haltAcquisition();
+         }
       }
       if (stagePollingExecutor_ != null) {
          stagePollingExecutor_.shutdownNow();
@@ -887,6 +911,18 @@ public class ExplorerManager {
                   Thread.currentThread().interrupt();
                }
             }
+            // Tasks reading tiles for the display get a moment to end by themselves; one that
+            // is stuck (e.g. waiting for a busy EDT during shutdown) is interrupted after all.
+            if (stoppingDisplay != null) {
+               try {
+                  if (!stoppingDisplay.awaitTermination(
+                        DISPLAY_STOP_TIMEOUT_S, TimeUnit.SECONDS)) {
+                     stoppingDisplay.shutdownNow();
+                  }
+               } catch (InterruptedException ignored) {
+                  Thread.currentThread().interrupt();
+               }
+            }
             try {
                Thread.sleep(1000);
             } catch (InterruptedException ignored) {
@@ -909,9 +945,14 @@ public class ExplorerManager {
                   if (!storageToClose.isFinished()) {
                      storageToClose.finishedWriting();
                   }
+               } catch (Exception e) {
+                  logStorageCloseError(e, "finalizing", doDelete);
+               }
+               // Always close, also after a failed finalize: open files cannot be deleted.
+               try {
                   storageToClose.close();
                } catch (Exception e) {
-                  studio_.logs().logError(e, "Error closing storage");
+                  logStorageCloseError(e, "closing", doDelete);
                }
             }
             if (doDelete) {
@@ -930,6 +971,31 @@ public class ExplorerManager {
          } else {
             new Thread(cleanupTask, "Explorer cleanup").start();
          }
+      }
+   }
+
+   /**
+    * Tells the user to wait when the previous session's last tile is still being wound down:
+    * that task shares this manager's state and would add its tile to a new session.
+    */
+   private boolean previousSessionStillClosing() {
+      final ExecutorService closing = closingAcquisition_;
+      if (closing == null || closing.isTerminated()) {
+         closingAcquisition_ = null;
+         return false;
+      }
+      studio_.logs().showMessage(
+            "The previous Explorer session is still closing. Please try again in a moment.");
+      return true;
+   }
+
+   /** A dataset that is about to be deleted need not be intact, so its errors stay brief. */
+   private void logStorageCloseError(Exception e, String action, boolean deleting) {
+      if (deleting) {
+         studio_.logs().logMessage("Explorer: " + action + " the temporary dataset failed ("
+               + e + "); it is being deleted anyway");
+      } else {
+         studio_.logs().logError(e, "Explorer: error " + action + " the dataset");
       }
    }
 
@@ -1471,10 +1537,11 @@ public class ExplorerManager {
       }
       redrawOverlay();
 
-      acquisitionExecutor_.submit(() -> {
+      final ExecutorService session = acquisitionExecutor_;
+      session.submit(() -> {
          try {
             for (Point tile : tiles) {
-               if (acquisitionInterrupted_) {
+               if (acquisitionInterrupted_ || session.isShutdown()) {
                   break;
                }
                if (settingsMismatch_) {
@@ -1487,11 +1554,17 @@ public class ExplorerManager {
                moveStageAndAcquireTile(tile.x, tile.y);
             }
 
+         } catch (InterruptedException e) {
+            // The session was closed while acquiring; nothing went wrong.
+            studio_.logs().logMessage("Explorer: tile acquisition stopped, session closed");
          } catch (Exception e) {
             studio_.logs().logError(e, "Explorer: error during multi-tile acquisition");
          } finally {
             if (batches.decrementAndGet() == 0) {
-               dataSource_.setAcquisitionInProgress(false);
+               final ExplorerDataSource dataSource = dataSource_;
+               if (dataSource != null) {
+                  dataSource.setAcquisitionInProgress(false);
+               }
                frame_.setAcquisitionInProgress(false);
             }
          }
@@ -1580,8 +1653,13 @@ public class ExplorerManager {
             redrawOverlay();
          });
 
-         Future<CompletableFuture<Boolean>> future = acquisitionExecutor_.submit(
-               () -> moveStageAndAcquireTile(row, col));
+         final ExecutorService session = acquisitionExecutor_;
+         Future<CompletableFuture<Boolean>> future = session.submit(() -> {
+            if (session.isShutdown()) {
+               throw new IOException("Explorer: session stopped before the tile was acquired");
+            }
+            return moveStageAndAcquireTile(row, col);
+         });
          CompletableFuture<Boolean> stored;
          try {
             stored = future.get();
@@ -1702,8 +1780,20 @@ public class ExplorerManager {
             sb.useFrames(true).numFrames(1).intervalMs(0);
          }
 
-         Datastore testStore = studio_.acquisitions().runAcquisitionWithSettings(
-                 sb.build(), true);
+         // The flag tells a closing session that there is an acquisition to halt.
+         Datastore testStore = null;
+         tileAcquisitionRunning_ = true;
+         try {
+            if (exploring_) {
+               testStore = studio_.acquisitions().runAcquisitionWithSettings(sb.build(), true);
+            }
+         } finally {
+            tileAcquisitionRunning_ = false;
+         }
+
+         if (!exploring_) {
+            return abandonTile(testStore);
+         }
 
          if (testStore == null) {
             studio_.logs().showError("Explorer: test acquisition failed at row="
@@ -1880,6 +1970,10 @@ public class ExplorerManager {
          return result;
 
       } catch (Exception e) {
+         if (!exploring_) {
+            // Failures of a tile that was cut short by closing the session are expected.
+            return CompletableFuture.completedFuture(false);
+         }
          studio_.logs().logError(e,
                   "Explorer: error acquiring tile at row=" + row + ", col=" + col);
          if (!tileAcquisitionErrorShown_) {
@@ -1899,6 +1993,9 @@ public class ExplorerManager {
                                  List<Image> storedImages) {
       // Snapshot every field this task touches: stopExplore() nulls them from another
       // thread, and its shutdownNow() only interrupts this task, it does not wait for it.
+      if (!exploring_) {
+         return;
+      }
       final TiledDataViewerDataViewerAPI viewerRef = mm2Viewer_;
       final TiledDataViewerDataProviderAPI providerRef = mm2DataProvider_;
       final ExplorerDataSource dataSourceRef = dataSource_;
@@ -1968,6 +2065,34 @@ public class ExplorerManager {
          this.axes = axes;
          this.write = write;
       }
+   }
+
+   /**
+    * Ends a tile whose acquisition was cut short because the session closed. Closing wakes this
+    * thread while the engine may still be delivering images, and freezing the store under it
+    * makes the engine throw, so the engine is stopped and waited for first.
+    *
+    * @param testStore the (possibly incomplete) result of the acquisition, or null
+    */
+   private CompletableFuture<Boolean> abandonTile(Datastore testStore) {
+      studio_.acquisitions().haltAcquisition();
+      boolean interrupted = Thread.interrupted();
+      final long deadline = System.currentTimeMillis() + TILE_ABANDON_TIMEOUT_MS;
+      while (studio_.acquisitions().isAcquisitionRunning()
+            && System.currentTimeMillis() < deadline) {
+         try {
+            Thread.sleep(50);
+         } catch (InterruptedException e) {
+            interrupted = true;
+         }
+      }
+      if (testStore != null) {
+         freezeAndClose(testStore);
+      }
+      if (interrupted) {
+         Thread.currentThread().interrupt();
+      }
+      return CompletableFuture.completedFuture(false);
    }
 
    private void freezeAndClose(Datastore store) {
@@ -2291,10 +2416,11 @@ public class ExplorerManager {
       if (!exploring_ || acquisitionExecutor_ == null) {
          return;
       }
-      acquisitionExecutor_.submit(() -> {
+      final ExecutorService session = acquisitionExecutor_;
+      session.submit(() -> {
          try {
             Point2D.Double target = pixelToStageSessionFrame(pixelX, pixelY);
-            if (target == null) {
+            if (target == null || session.isShutdown()) {
                return;
             }
             studio_.core().setXYPosition(target.x, target.y);
@@ -3832,7 +3958,11 @@ public class ExplorerManager {
          setRefineZStatus("Set Z (" + refineZPointCount() + " points).");
          // Snap the in-focus image off the EDT, then push thumbnails on the EDT.
          if (acquisitionExecutor_ != null) {
-            acquisitionExecutor_.submit(() -> {
+            final ExecutorService session = acquisitionExecutor_;
+            session.submit(() -> {
+               if (session.isShutdown()) {
+                  return;
+               }
                rp.thumb = grabRefineZThumbnail();
                SwingUtilities.invokeLater(this::pushRefineZThumbnails);
             });

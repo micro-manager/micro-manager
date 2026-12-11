@@ -28,6 +28,19 @@ public class CoalescentExecutor {
       executor_.shutdownNow();
    }
 
+   /**
+    * Stops accepting tasks and drops the queued ones, but lets a running task finish instead
+    * of interrupting it.
+    */
+   public void shutdown() {
+      executor_.shutdown();
+      synchronized (this) {
+         // Queued wrappers find nothing to run and return at once.
+         coalescedRunnables_.clear();
+         skipCounts_.clear();
+      }
+   }
+
    public void submitNonCoalescent(Runnable r) {
       executor_.submit(r);
    }

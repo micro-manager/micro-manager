@@ -895,8 +895,10 @@ public class TiledDataViewer implements TiledDataViewerAPI {
                //make everything else close
                guiManager_.shutdown();
 
-               displayCalculationExecutor_.shutdownNow();
-               overlayCalculationExecutor_.shutdownNow();
+               // Not shutdownNow(): interrupting a thread in a file read closes that file's
+               // channel for good, which breaks storage that is still to be finalized.
+               displayCalculationExecutor_.shutdown();
+               overlayCalculationExecutor_.shutdown();
 
                // Close the data source after render threads have stopped to avoid
                // racing with in-flight read requests issued by the display executor.
