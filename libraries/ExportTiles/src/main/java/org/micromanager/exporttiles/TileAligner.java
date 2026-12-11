@@ -4,6 +4,7 @@ import ij.process.FHT;
 import ij.process.FloatProcessor;
 import java.awt.Point;
 import java.awt.geom.Point2D;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -12,6 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.IntConsumer;
 import mmcorej.TaggedImage;
 import mmcorej.org.json.JSONObject;
@@ -746,6 +751,54 @@ public class TileAligner {
       List<Point> ordered = new ArrayList<>(tiles);
       ordered.sort((a, b) -> a.y != b.y ? a.y - b.y : a.x - b.x);
 
+      // Tiles are loaded on this thread; the correlations, which dominate, run on a pool.
+      final int threads = Math.max(1, Runtime.getRuntime().availableProcessors() - 1);
+      final ExecutorService pool = Executors.newFixedThreadPool(threads, r -> {
+         Thread t = new Thread(r, "TileAligner-correlate");
+         t.setDaemon(true);
+         return t;
+      });
+      // Queued pairs hold their strips in memory, so loading may only run this far ahead.
+      final int maxPending = 2 * threads;
+      final ArrayDeque<Future<TranslationResult>> pending = new ArrayDeque<>();
+
+      try {
+         correlatePairs(tiles, ordered, pixCache, resLevel, dsOverlapX, dsOverlapY, scale,
+               progress, pool, pending, results, maxPending);
+         collect(pending, results, 0);
+      } finally {
+         pool.shutdownNow();
+      }
+      return results;
+   }
+
+   /** Waits for the oldest queued pairs until at most {@code keep} are left. */
+   private static void collect(ArrayDeque<Future<TranslationResult>> pending,
+                               List<TranslationResult> results, int keep) {
+      while (pending.size() > keep) {
+         try {
+            TranslationResult tr = pending.poll().get();
+            if (tr != null) {
+               results.add(tr);
+            }
+         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Tile alignment was interrupted", e);
+         } catch (ExecutionException e) {
+            // Rethrow errors as they are, so that callers still see an OutOfMemoryError.
+            if (e.getCause() instanceof Error) {
+               throw (Error) e.getCause();
+            }
+            throw new IllegalStateException("Tile alignment failed", e.getCause());
+         }
+      }
+   }
+
+   private void correlatePairs(
+           Set<Point> tiles, List<Point> ordered, Map<Point, TilePixels> pixCache,
+           int resLevel, int dsOverlapX, int dsOverlapY, int scale, IntConsumer progress,
+           ExecutorService pool, ArrayDeque<Future<TranslationResult>> pending,
+           List<TranslationResult> results, int maxPending) {
       int total = ordered.size();
       int done = 0;
       int lastRow = Integer.MIN_VALUE;
@@ -777,16 +830,18 @@ public class TileAligner {
                   // Use the smaller height so both strips have identical dimensions
                   int stripH = Math.min(cur.h, westTile.h);
                   int stripW = Math.min(dsOverlapX, Math.min(cur.w, westTile.w));
-                  float[] strip1 = extractVerticalStrip(westTile.pix, westTile.w, stripH,
-                          true, stripW);
-                  float[] strip2 = extractVerticalStrip(cur.pix, cur.w, stripH,
+                  final float[] strip1 = extractVerticalStrip(westTile.pix, westTile.w,
+                          stripH, true, stripW);
+                  final float[] strip2 = extractVerticalStrip(cur.pix, cur.w, stripH,
                           false, stripW);
-                  float[] m = measureStrip(strip1, strip2, stripW, stripH, true);
-                  if (m != null) {
-                     // Strips are the west tile's last and this tile's first stripW columns.
-                     results.add(new TranslationResult(west, tile, m[0], m[1], m[2],
-                           (float) (westTile.w - stripW) * scale, 0f, true));
-                  }
+                  // Strips are the west tile's last and this tile's first stripW columns.
+                  final float nomDx = (float) (westTile.w - stripW) * scale;
+                  pending.add(pool.submit(() -> {
+                     float[] m = measureStrip(strip1, strip2, stripW, stripH, true);
+                     return m == null ? null : new TranslationResult(west, tile,
+                           m[0], m[1], m[2], nomDx, 0f, true);
+                  }));
+                  collect(pending, results, maxPending);
                }
             }
          }
@@ -800,26 +855,23 @@ public class TileAligner {
                   // Use the smaller width so both strips have identical dimensions
                   int stripW = Math.min(cur.w, northTile.w);
                   int stripH = Math.min(dsOverlapY, Math.min(cur.h, northTile.h));
-                  float[] strip1 = extractHorizontalStrip(northTile.pix, northTile.w, northTile.h,
-                          true, stripH);
-                  float[] strip2 = extractHorizontalStrip(cur.pix, cur.w, cur.h,
-                          false, stripH);
                   // Trim to common width if tiles differ
-                  if (northTile.w != cur.w) {
-                     strip1 = trimStripWidth(strip1, northTile.w, stripH, stripW);
-                     strip2 = trimStripWidth(strip2, cur.w, stripH, stripW);
-                  }
-                  float[] m = measureStrip(strip1, strip2, stripW, stripH, false);
-                  if (m != null) {
-                     results.add(new TranslationResult(north, tile, m[0], m[1], m[2],
-                           0f, (float) (northTile.h - stripH) * scale, false));
-                  }
+                  final float[] strip1 = trimStripWidth(extractHorizontalStrip(
+                        northTile.pix, northTile.w, northTile.h, true, stripH),
+                        northTile.w, stripH, stripW);
+                  final float[] strip2 = trimStripWidth(extractHorizontalStrip(
+                        cur.pix, cur.w, cur.h, false, stripH), cur.w, stripH, stripW);
+                  final float nomDy = (float) (northTile.h - stripH) * scale;
+                  pending.add(pool.submit(() -> {
+                     float[] m = measureStrip(strip1, strip2, stripW, stripH, false);
+                     return m == null ? null : new TranslationResult(north, tile,
+                           m[0], m[1], m[2], 0f, nomDy, false);
+                  }));
+                  collect(pending, results, maxPending);
                }
             }
          }
       }
-
-      return results;
    }
 
    private static float[] trimStripWidth(float[] strip, int srcW, int h, int dstW) {
