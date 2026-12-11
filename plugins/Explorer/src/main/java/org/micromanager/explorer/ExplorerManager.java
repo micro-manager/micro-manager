@@ -110,9 +110,9 @@ import org.micromanager.tileddataviewer.TiledDataViewerFactory;
  *
  * <p>Two separate size concepts are tracked:
  * <ul>
- *   <li>{@code stageTileWidthUm_}/{@code stageTileHeightUm_} — physical stage step in microns
- *       (camera FOV × pixel size, fixed for the session).</li>
- *   <li>{@code tileWidth_}/{@code tileHeight_} (pixels) — display/storage tile size derived
+ *   <li>{@code stageTileWidthUm_}/{@code stageTileHeightUm_} - physical stage step in microns
+ *       (camera FOV x pixel size, fixed for the session).</li>
+ *   <li>{@code tileWidth_}/{@code tileHeight_} (pixels) - display/storage tile size derived
  *       from the pipeline-processed image; set after the first tile is acquired.</li>
  * </ul>
  */
@@ -175,15 +175,15 @@ public class ExplorerManager {
    private String storageDir_;
    private String acqName_;
    // Absolute path of the actual dataset directory (e.g. <base>/Explorer_<ts>.ome.zarr). This is
-   // what is kept, moved, or deleted — storageDir_ is only its (possibly shared) parent.
+   // what is kept, moved, or deleted - storageDir_ is only its (possibly shared) parent.
    private String datasetDir_;
 
    private double initialStageX_ = 0;
    private double initialStageY_ = 0;
    private double pixelSizeUm_ = 1.0;
-   // Affine: camera-pixel delta → stage-micron delta. Null = use scalar fallback.
+   // Affine: camera-pixel delta -> stage-micron delta. Null = use scalar fallback.
    private volatile AffineTransform pixelSizeAffine_ = null;
-   // Pre-computed inverse: stage-micron delta → camera-pixel delta.
+   // Pre-computed inverse: stage-micron delta -> camera-pixel delta.
    private volatile AffineTransform pixelSizeAffineInverse_ = null;
    // Session-start affine and its inverse, kept fixed so position calculations stay in
    // the tile-grid coordinate system even after a pixel-size change.
@@ -385,7 +385,7 @@ public class ExplorerManager {
          overlapPercentage_ = studio_.profile().getSettings(ExplorerFrame.class)
                  .getInteger(ExplorerFrame.EXPLORE_OVERLAP_PERCENT, 10);
 
-         // Stage step in microns = camera FOV × pixel size
+         // Stage step in microns = camera FOV x pixel size
          stageTileWidthUm_ = cameraWidth_ * pixelSizeUm_;
          stageTileHeightUm_ = cameraHeight_ * pixelSizeUm_;
          flipperInPipeline_ = false;
@@ -1583,7 +1583,7 @@ public class ExplorerManager {
 
    /**
     * Acquires multiple tiles sequentially, moving the stage between positions.
-    * Stage step is based on the camera FOV × pixel size (stageTileWidthUm_/stageTileHeightUm_).
+    * Stage step is based on the camera FOV x pixel size (stageTileWidthUm_/stageTileHeightUm_).
     */
    public void acquireMultipleTiles(List<Point> tiles) {
       final ExecutorService session = acquisitionExecutor_;
@@ -1616,7 +1616,7 @@ public class ExplorerManager {
                }
                if (settingsMismatch_) {
                   studio_.logs().logMessage(
-                        "Explorer: aborting in-flight acquisition — settings changed "
+                        "Explorer: aborting in-flight acquisition - settings changed "
                               + "(pixel size or ROI mismatch)");
                   acquisitionInterrupted_ = true;
                   break;
@@ -4272,7 +4272,7 @@ public class ExplorerManager {
             smb.zStepUm(settings.sliceZStepUm());
          }
          DefaultSummaryMetadata sm = (DefaultSummaryMetadata) smb.build();
-         // PixelType has no builder method — inject directly into the PropertyMap
+         // PixelType has no builder method - inject directly into the PropertyMap
          return DefaultSummaryMetadata.fromPropertyMap(
                sm.toPropertyMap().copyBuilder()
                      .putString("PixelType",
