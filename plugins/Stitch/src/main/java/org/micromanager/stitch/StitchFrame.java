@@ -56,6 +56,7 @@ import org.micromanager.display.internal.event.DataViewerWillCloseEvent;
 import org.micromanager.exporttiles.ChannelUtils;
 import org.micromanager.exporttiles.TileAligner;
 import org.micromanager.exporttiles.TileBlender;
+import org.micromanager.exporttiles.TileSeams;
 import org.micromanager.imageprocessing.ImageTransformUtils;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.ndtiffstorage.MultiresNDTiffAPI;
@@ -1683,6 +1684,7 @@ public class StitchFrame extends JDialog {
          }
          compositor = new TileBlender(adapter, new JSONObject(),
                tzAxes, effectiveChNames, noFeatherMD);
+         compositor.setFeather(false);
       } else {
          compositor = new TileBlender(adapter, new JSONObject(),
                tzAxes, effectiveChNames, sourceMD);
@@ -2388,8 +2390,6 @@ public class StitchFrame extends JDialog {
       boolean doMirror = correction != null && correction[1] != 0;
       int rotationDeg = correction != null ? correction[0] : 0;
       boolean needsTransform = correction != null && (doMirror || rotationDeg != 0);
-      // swapTileDims governs stepX/stepY axis swap for 90/270° rotations
-      boolean swapTileDims = rotationDeg == 90 || rotationDeg == 270;
       // Canvas dims are already corrected by the caller
       int corrCanvasW = canvasW;
       int corrCanvasH = canvasH;
@@ -2397,107 +2397,123 @@ public class StitchFrame extends JDialog {
       Object targetZ = baseAxes.get("z");
       Object targetT = baseAxes.get(Coords.TIME_POINT);
 
-      int processed = 0;
-      Set<HashMap<String, Object>> allAxes = adapter.getAxesSet();
-      int total = allAxes.size();
-
-      int probedTileW = 0;
-      int probedTileH = 0;
-      JSONObject summaryMD = adapter.getSummaryMetadata();
-      int overlapX = summaryMD != null ? summaryMD.optInt("GridPixelOverlapX", 0) : 0;
-      int overlapY = summaryMD != null ? summaryMD.optInt("GridPixelOverlapY", 0) : 0;
-
-      for (HashMap<String, Object> axes : allAxes) {
+      // The tiles of this channel / z / time point, in a fixed order.
+      List<HashMap<String, Object>> selected = new ArrayList<>();
+      for (HashMap<String, Object> axes : adapter.getAxesSet()) {
          // Skip if z or time axis is present AND differs from target
          Object axisZ = axes.get("z");
          if (axisZ != null && targetZ != null && !targetZ.equals(axisZ)) {
-            processed++;
             continue;
          }
          Object axisT = axes.get(Coords.TIME_POINT);
          if (axisT != null && targetT != null && !targetT.equals(axisT)) {
-            processed++;
             continue;
          }
-         // Filter to the requested channel name.  Channel values can be String (named
-         // channels) or Integer (unnamed channels stored as index), so use the same
-         // matching logic as TileBlender/TileAligner.
-         // For RGB (channelName == null), skip this filter entirely — RGB datasets can
-         // still carry a channel axis (e.g. "Default") that must not cause tiles to be dropped.
-         if (channelName != null) {
-            Object axisChannel = axes.get("channel");
-            if (!ChannelUtils.channelValuesMatch(
-                  channelName, axisChannel)) {
-               processed++;
-               continue;
-            }
+         // Channel values can be String (named channels) or Integer (stored as index).
+         // For RGB (channelName == null) a channel axis must not cause tiles to be dropped.
+         if (channelName != null
+               && !ChannelUtils.channelValuesMatch(channelName, axes.get("channel"))) {
+            continue;
          }
-
-         Object rowObj = axes.get("row");
-         Object colObj = axes.get("column");
-         if (!(rowObj instanceof Integer) || !(colObj instanceof Integer)) {
+         if (!(axes.get("row") instanceof Integer) || !(axes.get("column") instanceof Integer)) {
             studio.logs().logMessage("Stitch: skipping tile - missing row/col axes=" + axes);
-            processed++;
             continue;
          }
-         final int row = (Integer) rowObj;
-         final int col = (Integer) colObj;
+         selected.add(axes);
+      }
+      selected.sort((a, b) -> {
+         int byRow = Integer.compare((Integer) a.get("row"), (Integer) b.get("row"));
+         return byRow != 0 ? byRow
+               : Integer.compare((Integer) a.get("column"), (Integer) b.get("column"));
+      });
+      final int total = selected.size();
+
+      // Tile dimensions, from the first tile that can be read.
+      int tw = 0;
+      int th = 0;
+      for (HashMap<String, Object> axes : selected) {
+         TaggedImage probe = adapter.getImage(axes, 0);
+         if (probe == null || probe.pix == null) {
+            continue;
+         }
+         int nPix;
+         if (probe.pix instanceof short[]) {
+            nPix = ((short[]) probe.pix).length;
+         } else if (probe.pix instanceof byte[]) {
+            nPix = isRgb ? ((byte[]) probe.pix).length / 4 : ((byte[]) probe.pix).length;
+         } else {
+            continue;
+         }
+         int tagW = probe.tags != null ? probe.tags.optInt("Width", 0) : 0;
+         if (tagW > 0 && nPix % tagW == 0) {
+            tw = tagW;
+            th = nPix / tagW;
+         } else {
+            tw = (int) Math.sqrt(nPix);
+            th = tw;
+         }
+         break;
+      }
+      // A 90/270 deg rotation swaps the tile's dimensions and the overlap that goes with each.
+      final boolean swapTileDims = rotationDeg == 90 || rotationDeg == 270;
+      JSONObject summaryMD = adapter.getSummaryMetadata();
+      final int overlapX = summaryMD != null ? summaryMD.optInt("GridPixelOverlapX", 0) : 0;
+      final int overlapY = summaryMD != null ? summaryMD.optInt("GridPixelOverlapY", 0) : 0;
+      final int tilePaintW = swapTileDims ? th : tw;
+      final int tilePaintH = swapTileDims ? tw : th;
+      // Corrected step accounts for overlap in corrected-tile space
+      final int stepX = swapTileDims ? (th - overlapY) : (tw - overlapX);
+      final int stepY = swapTileDims ? (tw - overlapX) : (th - overlapY);
+
+      // Where each tile goes: aligned origins when provided, otherwise the nominal grid.
+      int[] destXs = new int[total];
+      int[] destYs = new int[total];
+      for (int i = 0; i < total; i++) {
+         int row = (Integer) selected.get(i).get("row");
+         int col = (Integer) selected.get(i).get("column");
+         Point2D.Float origin =
+               tileOrigins != null ? tileOrigins.get(new Point(col, row)) : null;
+         destXs[i] = origin != null ? (int) Math.floor(origin.x) : col * stepX;
+         destYs[i] = origin != null ? (int) Math.floor(origin.y) : row * stepY;
+      }
+      // Overlapping pixels are taken from one tile each, independent of drawing order.
+      final TileSeams seams = new TileSeams(destXs, destYs, tilePaintW, tilePaintH);
+      final int elementsPerPixel = isRgb ? 4 : 1;
+
+      for (int i = 0; i < total && tw > 0; i++) {
+         HashMap<String, Object> axes = selected.get(i);
+         final int row = (Integer) axes.get("row");
+         final int col = (Integer) axes.get("column");
+         if (progress != null) {
+            progress.accept((i + 1) * 100 / total);
+         }
 
          TaggedImage tile = adapter.getImage(axes, 0);
          if (tile == null || tile.pix == null) {
             studio.logs().logMessage("Stitch: null tile at row=" + row + " col=" + col);
-            processed++;
             continue;
          }
-
-         // Determine pixel count; skip unsupported pixel types.
-         // For RGB (byte[], 4 bytes per pixel) nPix = byte count / 4.
-         int nPix;
-         if (tile.pix instanceof short[]) {
-            nPix = ((short[]) tile.pix).length;
-         } else if (tile.pix instanceof byte[]) {
-            int nBytes = ((byte[]) tile.pix).length;
-            nPix = isRgb ? nBytes / 4 : nBytes;
-         } else {
+         if (!(tile.pix instanceof short[]) && !(tile.pix instanceof byte[])) {
             studio.logs().logMessage("Stitch: skipping tile - unsupported pix type "
                   + tile.pix.getClass().getSimpleName());
-            processed++;
             continue;
          }
-         studio.logs().logDebugMessage("Stitch: tile row=" + row + " col=" + col
-               + " pix=" + tile.pix.getClass().getSimpleName()
-               + " len=" + Array.getLength(tile.pix)
-               + " nPix=" + nPix
-               + " tags=" + (tile.tags != null ? tile.tags.toString() : "null"));
-
-         // Probe tile dimensions on first valid tile
-         if (probedTileW == 0 && tile.tags != null) {
-            probedTileW = tile.tags.optInt("Width", 0);
-            if (probedTileW > 0 && nPix % probedTileW == 0) {
-               probedTileH = nPix / probedTileW;
-            }
+         if (Array.getLength(tile.pix) != tw * th * elementsPerPixel) {
+            studio.logs().logMessage("Stitch: skipping tile at row=" + row + " col=" + col
+                  + " - size differs from the other tiles");
+            continue;
          }
-         int tw = probedTileW > 0 ? probedTileW : (int) Math.sqrt(nPix);
-         int th = probedTileH > 0 ? probedTileH : tw;
 
          // Apply orientation correction to the tile pixels
          Object tilePix = tile.pix;
-         int tilePaintW = tw;
-         int tilePaintH = th;
          if (needsTransform) {
             int bpp = isRgb ? 4 : (is16bit ? 2 : 1);
-            Object[] transformed = ImageTransformUtils.transformPixels(
-                  tilePix, tw, th, bpp, doMirror, rotationDeg);
-            tilePix = transformed[0];
-            tilePaintW = (Integer) transformed[1];
-            tilePaintH = (Integer) transformed[2];
+            tilePix = ImageTransformUtils.transformPixels(
+                  tilePix, tw, th, bpp, doMirror, rotationDeg)[0];
          }
 
-         // Allocate canvas on first valid tile (using corrected dims)
+         // Allocate canvas on first valid tile
          if (canvas16 == null && canvas8 == null && canvasRgb == null) {
-            studio.logs().logDebugMessage("Stitch: allocating canvas corrCanvasW=" + corrCanvasW
-                  + " corrCanvasH=" + corrCanvasH + " isRgb=" + isRgb + " is16bit=" + is16bit
-                  + " tilePaintW=" + tilePaintW + " tilePaintH=" + tilePaintH);
             if (isRgb) {
                canvasRgb = new byte[corrCanvasW * corrCanvasH * 4];
             } else if (is16bit) {
@@ -2506,57 +2522,44 @@ public class StitchFrame extends JDialog {
                canvas8 = new byte[corrCanvasW * corrCanvasH];
             }
          }
-
-         // Corrected step accounts for overlap in corrected-tile space
-         int stepX = swapTileDims ? (th - overlapY) : (tw - overlapX);
-         int stepY = swapTileDims ? (tw - overlapX) : (th - overlapY);
-
-         // Tile origin: use aligned origins when provided, otherwise nominal grid position
-         int destX;
-         int destY;
-         if (tileOrigins != null) {
-            Point2D.Float origin = tileOrigins.get(new Point(col, row));
-            destX = origin != null ? Math.round(origin.x) : col * stepX;
-            destY = origin != null ? Math.round(origin.y) : row * stepY;
-         } else {
-            destX = col * stepX;
-            destY = row * stepY;
+         final Object canvas = canvasRgb != null ? canvasRgb
+               : (canvas16 != null ? (Object) canvas16 : canvas8);
+         if (canvas.getClass() != tilePix.getClass()) {
+            studio.logs().logMessage("Stitch: skipping tile at row=" + row + " col=" + col
+                  + " - pixel type differs from the other tiles");
+            continue;
          }
+
          // Clip copy region to canvas bounds, handling negative origins from alignment.
+         final int destX = destXs[i];
+         final int destY = destYs[i];
          int srcX0 = Math.max(0, -destX);
          int srcY0 = Math.max(0, -destY);
          int dstX0 = Math.max(0, destX);
          int dstY0 = Math.max(0, destY);
          int copyW = Math.min(tilePaintW - srcX0, corrCanvasW - dstX0);
          int copyH = Math.min(tilePaintH - srcY0, corrCanvasH - dstY0);
-         if (copyW <= 0 || copyH <= 0) {
-            processed++;
-            continue;
-         }
          for (int ty = 0; ty < copyH; ty++) {
-            if (canvas16 != null) {
-               int srcOff = (srcY0 + ty) * tilePaintW + srcX0;
-               int dstOff = (dstY0 + ty) * corrCanvasW + dstX0;
-               System.arraycopy(tilePix, srcOff, canvas16, dstOff, copyW);
-            } else if (canvas8 != null) {
-               int srcOff = (srcY0 + ty) * tilePaintW + srcX0;
-               int dstOff = (dstY0 + ty) * corrCanvasW + dstX0;
-               System.arraycopy(tilePix, srcOff, canvas8, dstOff, copyW);
-            } else if (canvasRgb != null) {
-               // RGB: offsets and lengths are in bytes (4 bytes per pixel)
-               int srcOff = ((srcY0 + ty) * tilePaintW + srcX0) * 4;
-               int dstOff = ((dstY0 + ty) * corrCanvasW + dstX0) * 4;
-               System.arraycopy(tilePix, srcOff, canvasRgb, dstOff, copyW * 4);
+            int py = dstY0 + ty;
+            int tx = 0;
+            while (tx < copyW) {
+               if (!seams.owns(i, dstX0 + tx, py)) {
+                  tx++;
+                  continue;
+               }
+               int runStart = tx;
+               while (tx < copyW && seams.owns(i, dstX0 + tx, py)) {
+                  tx++;
+               }
+               int srcOff = (srcY0 + ty) * tilePaintW + srcX0 + runStart;
+               int dstOff = py * corrCanvasW + dstX0 + runStart;
+               System.arraycopy(tilePix, srcOff * elementsPerPixel, canvas,
+                     dstOff * elementsPerPixel, (tx - runStart) * elementsPerPixel);
             }
          }
 
          studio.logs().logDebugMessage("Stitch: tile row=" + row + " col=" + col
                + " destX=" + destX + " destY=" + destY);
-         processed++;
-         final int pct = total > 0 ? processed * 100 / total : 100;
-         if (progress != null) {
-            progress.accept(pct);
-         }
       }
 
       if (canvas16 != null) {
