@@ -94,4 +94,24 @@ public class DecodedTileCacheTest {
       cache.put(tile(0, 0), 0, pix, cache.generation());
       assertSame(pix, cache.get(tile(0, 0), 0));
    }
+
+   @Test
+   public void cachesOnOneBudgetEvictEachOthersOldestTiles() {
+      DecodedTileCache.Budget budget = new DecodedTileCache.Budget(50);
+      DecodedTileCache first = new DecodedTileCache(budget);
+      DecodedTileCache second = new DecodedTileCache(budget);
+      first.put(tile(0, 0), 0, new short[10], first.generation());
+      first.put(tile(0, 1), 0, new short[10], first.generation());
+      second.put(tile(0, 0), 0, new short[10], second.generation());
+      assertNull(first.get(tile(0, 0), 0));
+      assertEquals(20, first.sizeInBytes());
+      assertEquals(20, second.sizeInBytes());
+      // Same axes in another cache is another tile.
+      assertSame(first.get(tile(0, 1), 0), first.get(tile(0, 1), 0));
+      first.clear();
+      assertEquals(0, first.sizeInBytes());
+      assertEquals(20, second.sizeInBytes());
+      second.put(tile(0, 1), 0, new short[10], second.generation());
+      assertEquals(40, second.sizeInBytes());
+   }
 }
