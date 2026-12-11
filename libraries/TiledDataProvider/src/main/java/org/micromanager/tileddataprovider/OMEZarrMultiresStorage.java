@@ -81,6 +81,9 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
     */
    private final Map<String, List<Object>> axisValues_ = new ConcurrentHashMap<>();
 
+   /** Decoded tiles reused between renders by {@link #getDisplayImage}. */
+   private final DecodedTileCache tileCache_ = new DecodedTileCache();
+
    // ---------------------------------------------------------------------------------------
    // Construction
    // ---------------------------------------------------------------------------------------
@@ -174,6 +177,8 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
       String metaJson = metadata != null ? metadata.toString() : null;
       Future<Void> f = store_.putImage(pixels, metaJson, translated, rgb, bitDepth,
             imageHeight, imageWidth);
+      // After the store accepts the image, so a concurrent render cannot re-cache the old tile.
+      tileCache_.invalidate(original);
       return wrap(f);
    }
 
@@ -368,6 +373,7 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
       Object out = isByte ? new byte[n] : new short[n];
       JSONObject tags = null;
 
+      HashMap<String, Object> anyTile = null;
       for (HashMap<String, Object> a : axesSet_) {
          if (!matchesBase(a, base)) {
             continue;
@@ -377,12 +383,20 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
          if (row == null || col == null) {
             continue;
          }
-         TaggedImage tile = getImage(a, resolutionLevel);
-         if (tile == null || tile.pix == null) {
+         if (anyTile == null) {
+            anyTile = a;
+         }
+         // Decoding a tile is the expensive step, so skip tiles outside the display image.
+         if (!TileGridMath.tileIntersects(imageWidth, imageHeight, xOffset, yOffset,
+               col, row, strideX0, strideY0, resolutionLevel)) {
+            continue;
+         }
+         Object pix = tilePixels(a, resolutionLevel);
+         if (pix == null) {
             continue;
          }
          if (tags == null) {
-            tags = tile.tags;
+            tags = getImageMetadata(a);
          }
          EssentialImageMetadata em = getEssentialImageMetadata(a, resolutionLevel);
          int tw = em != null ? em.width : (tileWidth_ >> resolutionLevel);
@@ -390,13 +404,40 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
          // Display seamless (non-overlapping) tiles: show only the center "effective" region
          // of each stored tile, so the painted tile matches the (tile - overlap) grid square.
          TileGridMath.blitTile(out, imageWidth, imageHeight, xOffset, yOffset,
-               tile.pix, tw, th, col, row, strideX0, strideY0, overlapX_, overlapY_,
+               pix, tw, th, col, row, strideX0, strideY0, overlapX_, overlapY_,
                resolutionLevel, isByte);
+      }
+      if (tags == null && anyTile != null) {
+         // No tile in view: still report representative tags, as callers expect them.
+         tags = getImageMetadata(anyTile);
       }
       if (tags == null) {
          tags = new JSONObject();
       }
       return new TaggedImage(out, tags);
+   }
+
+   /**
+    * Returns the decoded pixels of one stored tile for compositing, or null when absent. The
+    * array may be shared with the cache and must not be modified.
+    */
+   private Object tilePixels(HashMap<String, Object> axes, int resolutionLevel) {
+      Object cached = tileCache_.get(axes, resolutionLevel);
+      if (cached != null) {
+         return cached;
+      }
+      long generation = tileCache_.generation();
+      OMEZarrImage img = store_.getImage(translate(axes), resolutionLevel);
+      if (img == null || img.pix == null) {
+         return null;
+      }
+      // Absent metadata means the axes matched no stored plane; see getImage.
+      String meta = img.metadataJson;
+      if (meta == null || meta.isEmpty() || "{}".equals(meta.trim())) {
+         return null;
+      }
+      tileCache_.put(axes, resolutionLevel, img.pix, generation);
+      return img.pix;
    }
 
    // ---------------------------------------------------------------------------------------
@@ -425,11 +466,13 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
 
    @Override
    public void close() {
+      tileCache_.clear();
       store_.close();
    }
 
    @Override
    public void closeAndWait() throws InterruptedException {
+      tileCache_.clear();
       store_.closeAndWait();
    }
 
