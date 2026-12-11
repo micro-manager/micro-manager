@@ -2,11 +2,13 @@ package org.micromanager.stitch;
 
 import com.google.common.eventbus.Subscribe;
 import java.awt.Dialog;
+import java.awt.Font;
 import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -30,6 +32,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JProgressBar;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
@@ -136,6 +139,7 @@ public class StitchFrame extends JDialog {
    private static final String PREF_OUTPUT_DIR = "outputDir";
    private static final String PREF_NAME_PREFIX = "namePrefix";
    private static final String PREF_MAX_DISPLACEMENT = "maxDisplacement";
+   private static final String PREF_WARN_CALIBRATION = "warnCalibration";
 
    private final Studio studio_;
    private final DisplayWindow displayWindow_;
@@ -161,6 +165,8 @@ public class StitchFrame extends JDialog {
    private JButton browseButton_;
    private JTextField namePrefixField_;
    private JTextField maxDisplacementField_;
+   // Step correction measured by the last t=0 alignment; written and read on the export thread.
+   private double[] stepCorrection_;
    private boolean registeredForEvents_ = false;
 
    /**
@@ -568,6 +574,9 @@ public class StitchFrame extends JDialog {
          // the per-tile pixel transform AND tile placement (they can never diverge).
          int[] correction = null;
          StitchDataProviderAdapter.OrientationModel orientationModel = null;
+         AffineTransform calibrationAffine = null;
+         int[] placementOp = null;
+         stepCorrection_ = null;
          if (doCorrectOrientation) {
             // resolveOrientation shows its own user-facing message (and returns null) when it
             // cannot proceed -- either no affine at all, or a miscalibrated one -- so no
@@ -576,6 +585,8 @@ public class StitchFrame extends JDialog {
             if (resolved != null) {
                correction = resolved.pixelOp;
                orientationModel = resolved.model;
+               calibrationAffine = resolved.affine;
+               placementOp = resolved.placementOp;
                int rot = correction != null ? correction[0] : 0;
                boolean mir = correction != null && correction[1] != 0;
                // Breadcrumb: the correction is whatever the affine encodes. A mirrored
@@ -646,6 +657,8 @@ public class StitchFrame extends JDialog {
                   canvasW, canvasH, doBlend, doAlign, finalCorrection, finalMaxDisplacement,
                   toStack, toTiled, backend, destPath, datasetName, exportAlignZ,
                   sourceDisplaySettings, bar, statusLabel, progressDialog);
+            showCalibrationWarning(sourceWindow, stepCorrection_, calibrationAffine,
+                  placementOp);
          } catch (OutOfMemoryError oom) {
             // OutOfMemoryError is an Error, not an Exception, so it would otherwise
             // escape the catch below and kill the export thread silently.
@@ -1021,6 +1034,7 @@ public class StitchFrame extends JDialog {
                SwingUtilities.invokeLater(() -> statusLabel.setText(msg));
             } else {
                String stats = t0Aligner.getLastAlignmentStats();
+               stepCorrection_ = t0Aligner.getLastStepCorrection();
                // Labelled t=1 to match the 1-based numbering used for the other time
                // points below; this is the first one, precomputed before the loop.
                studio_.logs().logMessage("Stitch alignment t=1: " + stats);
@@ -2675,12 +2689,86 @@ public class StitchFrame extends JDialog {
    private static final class ResolvedOrientation {
       final int[] pixelOp;                                   // {rotation, mirror} or null
       final StitchDataProviderAdapter.OrientationModel model; // placement model or null
+      final AffineTransform affine;                           // the pixelSizeAffine used
+      final int[] placementOp;                                // {rotation, mirror} behind model
 
       ResolvedOrientation(int[] pixelOp,
-                          StitchDataProviderAdapter.OrientationModel model) {
+                          StitchDataProviderAdapter.OrientationModel model,
+                          AffineTransform affine, int[] placementOp) {
          this.pixelOp = pixelOp;
          this.model = model;
+         this.affine = affine;
+         this.placementOp = placementOp;
       }
+   }
+
+   /**
+    * Tells the user, without blocking, that alignment found the tiles consistently offset
+    * from their stage positions, and suggests a corrected pixel-size affine when one is known.
+    *
+    * @param stepCorrection {@link TileAligner#getLastStepCorrection()}, or null for no warning
+    * @param affine         the pixelSizeAffine that placed the tiles, or null
+    * @param placementOp    {rotation, mirror} orientation used for placement, or null
+    */
+   private void showCalibrationWarning(Window owner, double[] stepCorrection,
+                                       AffineTransform affine, int[] placementOp) {
+      if (stepCorrection == null || !settings_.getBoolean(PREF_WARN_CALIBRATION, true)) {
+         return;
+      }
+      final double[] c = stepCorrection;
+      StringBuilder msg = new StringBuilder();
+      msg.append("Neighbouring tiles are consistently offset from where their stage positions"
+            + "\nand the pixel size calibration put them:\n\n");
+      msg.append(String.format("   one tile to the right:  %+.2f%% distance, %+.2f deg%n",
+            100.0 * (Math.hypot(c[0], c[2]) - 1.0), Math.toDegrees(Math.atan2(c[2], c[0]))));
+      msg.append(String.format("   one tile down:          %+.2f%% distance, %+.2f deg%n%n",
+            100.0 * (Math.hypot(c[1], c[3]) - 1.0), Math.toDegrees(Math.atan2(-c[1], c[3]))));
+      msg.append("Alignment corrected for this, so the stitched image is not affected.\n"
+            + "The pixel size calibration for this optical path is probably slightly off.\n");
+      if (affine != null && placementOp != null) {
+         // Canvas steps are M = O * A^-1 times stage steps; measured ones are C * M.
+         // So the affine that explains them is A' = A * O^-1 * C^-1 * O.
+         AffineTransform o = ImageTransformUtils.orientationAffine(
+               placementOp[0], placementOp[1] != 0);
+         AffineTransform suggested = new AffineTransform(
+               affine.getScaleX(), affine.getShearY(), affine.getShearX(), affine.getScaleY(),
+               0, 0);
+         try {
+            suggested.concatenate(o.createInverse());
+            suggested.concatenate(new AffineTransform(c[0], c[2], c[1], c[3], 0, 0)
+                  .createInverse());
+            suggested.concatenate(o);
+            msg.append(String.format("%nThis affine transform would fit the data"
+                  + " (Devices > Pixel Size Calibration):%n%n"
+                  + "   suggested:  %10.6f  %10.6f%n               %10.6f  %10.6f%n%n"
+                  + "   current:    %10.6f  %10.6f%n               %10.6f  %10.6f%n",
+                  suggested.getScaleX(), suggested.getShearX(),
+                  suggested.getShearY(), suggested.getScaleY(),
+                  affine.getScaleX(), affine.getShearX(),
+                  affine.getShearY(), affine.getScaleY()));
+         } catch (NoninvertibleTransformException ex) {
+            studio_.logs().logError(ex, "Stitch: could not derive a suggested affine");
+         }
+      } else {
+         msg.append("If the camera is rotated relative to the stage, enabling"
+               + "\n\"Correct camera orientation\" may help.\n");
+      }
+      final String text = msg.toString();
+      studio_.logs().logMessage("Stitch: " + text);
+      SwingUtilities.invokeLater(() -> {
+         JTextArea area = new JTextArea(text);
+         area.setEditable(false);
+         area.setOpaque(false);
+         area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, area.getFont().getSize()));
+         JCheckBox dontShow = new JCheckBox("Do not show this again");
+         dontShow.addActionListener(
+               e -> settings_.putBoolean(PREF_WARN_CALIBRATION, !dontShow.isSelected()));
+         JOptionPane pane = new JOptionPane(new Object[] {area, dontShow},
+               JOptionPane.WARNING_MESSAGE);
+         JDialog dialog = pane.createDialog(owner, "Stitch: check pixel size calibration");
+         dialog.setModal(false);
+         dialog.setVisible(true);
+      });
    }
 
    /**
@@ -2757,7 +2845,7 @@ public class StitchFrame extends JDialog {
       // A pixelOp that collapses to identity means "no per-tile pixel transform".
       int[] effectivePixelOp =
             (pixelOp[0] == 0 && pixelOp[1] == 0) ? null : pixelOp;
-      return new ResolvedOrientation(effectivePixelOp, model);
+      return new ResolvedOrientation(effectivePixelOp, model, affine, placementOp);
    }
 
    /**

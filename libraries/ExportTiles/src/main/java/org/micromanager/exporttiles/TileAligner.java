@@ -41,8 +41,10 @@ public class TileAligner {
    private static final int MIN_PAIRS_FOR_MEDIAN = 3;
    /** Weight of the typical-step constraint standing in for a pair that was not measured. */
    private static final double FALLBACK_WEIGHT = 0.01;
-   /** A median pair shift beyond this suggests the pixel size calibration is off. */
-   private static final double CALIBRATION_HINT_PX = 5.0;
+   /** A typical step off by more than this many pixels and this fraction of the step
+    *  suggests that the pixel size calibration is off. */
+   private static final double CALIBRATION_HINT_PX = 2.0;
+   private static final double CALIBRATION_HINT_FRACTION = 0.002;
 
    private final TiledDataProviderAPI storage_;
    private final HashMap<String, Object> baseAxes_;
@@ -58,6 +60,7 @@ public class TileAligner {
 
    /** Set by the last call to computeAlignedOrigins(); null until then. */
    private String lastAlignmentStats_ = null;
+   private double[] lastStepCorrection_ = null;
 
    /**
     * Returns a human-readable summary of the most recent alignment run, or null
@@ -66,6 +69,20 @@ public class TileAligner {
     */
    public String getLastAlignmentStats() {
       return lastAlignmentStats_;
+   }
+
+   /**
+    * Returns how the typical measured step between neighbouring tiles differed from the
+    * nominal step in the most recent alignment run, or null if the two agreed or there were
+    * too few pairs to tell. A non-null result means that the calibration relating stage
+    * positions to pixels is probably off.
+    *
+    * @return 2x2 matrix C in row-major order {c00, c01, c10, c11} such that
+    *         {@code measured displacement = C * nominal displacement}, in the pixel frame of
+    *         the (transformed) tiles, or null
+    */
+   public double[] getLastStepCorrection() {
+      return lastStepCorrection_ == null ? null : lastStepCorrection_.clone();
    }
 
    private static class TranslationResult {
@@ -234,8 +251,12 @@ public class TileAligner {
 
       // A miscalibrated pixel size or camera angle shifts every pair by the same amount, so
       // pairs are judged against the typical measured step, not against the nominal grid.
-      final double[] hMed = medianDeviation(measured, true, fullStepX, fullStepY, alignScale);
-      final double[] vMed = medianDeviation(measured, false, fullStepX, fullStepY, alignScale);
+      final double[] hMeasured =
+            medianDeviation(measured, true, fullStepX, fullStepY, alignScale);
+      final double[] vMeasured =
+            medianDeviation(measured, false, fullStepX, fullStepY, alignScale);
+      final double[] hMed = hMeasured != null ? hMeasured : new double[] {0, 0};
+      final double[] vMed = vMeasured != null ? vMeasured : new double[] {0, 0};
       final double hStepX = fullStepX + hMed[0];
       final double hStepY = hMed[1];
       final double vStepX = vMed[0];
@@ -286,10 +307,18 @@ public class TileAligner {
             translations.size(), totalPairs, totalPairs - measured.size(),
             measured.size() - translations.size(),
             hMed[0], hMed[1], vMed[0], vMed[1], maxResidualPx, rmsDevPx);
-      if (Math.hypot(hMed[0], hMed[1]) > CALIBRATION_HINT_PX
-            || Math.hypot(vMed[0], vMed[1]) > CALIBRATION_HINT_PX) {
-         stats += ". Neighbouring tiles are consistently offset from their stage positions;"
-               + " the pixel size (affine) calibration is probably off";
+      lastStepCorrection_ = null;
+      if (hMeasured != null && vMeasured != null) {
+         double[] c = {hStepX / fullStepX, vStepX / fullStepY,
+                       hStepY / fullStepX, vStepY / fullStepY};
+         double maxPx = Math.max(Math.hypot(hMed[0], hMed[1]), Math.hypot(vMed[0], vMed[1]));
+         double maxFraction = Math.max(Math.max(Math.abs(c[0] - 1), Math.abs(c[3] - 1)),
+               Math.max(Math.abs(c[1]), Math.abs(c[2])));
+         if (maxPx > CALIBRATION_HINT_PX && maxFraction > CALIBRATION_HINT_FRACTION) {
+            lastStepCorrection_ = c;
+            stats += ". Neighbouring tiles are consistently offset from their stage"
+                  + " positions; the pixel size (affine) calibration is probably off";
+         }
       }
       lastAlignmentStats_ = stats;
 
@@ -892,7 +921,7 @@ public class TileAligner {
 
    /**
     * Median deviation of the measured pair offsets from the nominal step in one direction.
-    * Returns {0, 0} when there are too few pairs to tell a trend from an outlier.
+    * Returns null when there are too few pairs to tell a trend from an outlier.
     */
    private static double[] medianDeviation(List<TranslationResult> translations,
                                            boolean horizontal, int fullStepX, int fullStepY,
@@ -910,7 +939,7 @@ public class TileAligner {
          count++;
       }
       if (count < MIN_PAIRS_FOR_MEDIAN) {
-         return new double[] {0, 0};
+         return null;
       }
       return new double[] {median(devX, count), median(devY, count)};
    }

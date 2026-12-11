@@ -2,6 +2,7 @@ package org.micromanager.exporttiles;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.awt.Point;
 import java.awt.geom.Point2D;
@@ -193,8 +194,9 @@ public class TileAlignerTest {
     * Aligns the grid and checks every origin. The moved tile, if any, is expected where it was
     * cut when {@code followMoved} is set, and on the regular pattern otherwise.
     */
-   private static void assertOrigins(Grid grid, int numLevels, int maxDisplacementPx,
-                                     boolean followMoved, double tolerancePx) throws Exception {
+   private static TileAligner assertOrigins(Grid grid, int numLevels, int maxDisplacementPx,
+                                            boolean followMoved, double tolerancePx)
+         throws Exception {
       JSONObject summary = new JSONObject();
       summary.put("Width", grid.tile);
       summary.put("Height", grid.tile);
@@ -215,11 +217,13 @@ public class TileAlignerTest {
          assertEquals(where, expectedX, e.getValue().x, tolerancePx);
          assertEquals(where, expectedY, e.getValue().y, tolerancePx);
       }
+      return aligner;
    }
 
    @Test
    public void fullResolutionAlignmentRecoversTheGrid() throws Exception {
-      assertOrigins(new Grid(), 1, -1, true, 0.5);
+      TileAligner aligner = assertOrigins(new Grid(), 1, -1, true, 0.5);
+      assertNull(aligner.getLastStepCorrection());
    }
 
    @Test
@@ -231,7 +235,14 @@ public class TileAlignerTest {
    @Test
    public void consistentOffsetIsFollowedBeyondMaxDisplacement() throws Exception {
       // The far corner sits about 70 px off the nominal grid, well past the 30 px limit.
-      assertOrigins(skewedGrid(), 1, 30, true, 1.0);
+      Grid grid = skewedGrid();
+      double[] c = assertOrigins(grid, 1, 30, true, 1.0).getLastStepCorrection();
+      assertNotNull(c);
+      double step = grid.step();
+      assertEquals((step + grid.colDx) / step, c[0], 0.002);
+      assertEquals(grid.rowDx / step, c[1], 0.002);
+      assertEquals(grid.colDy / step, c[2], 0.002);
+      assertEquals((step + grid.rowDy) / step, c[3], 0.002);
    }
 
    @Test
