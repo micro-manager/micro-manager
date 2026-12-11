@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.prefs.Preferences;
@@ -81,6 +82,7 @@ public class TiledDataViewer implements TiledDataViewerAPI {
    private volatile TiledDataViewerAcqInterface acq_;
    private JSONObject summaryMetadata_;
    private volatile boolean closed_ = false;
+   private final AtomicBoolean closeStarted_ = new AtomicBoolean(false);
    // Released by close() once the render executors below have been told to stop.
    private final CountDownLatch renderShutdown_ = new CountDownLatch(1);
    private volatile CoalescentExecutor[] stoppedRenderers_ = new CoalescentExecutor[0];
@@ -882,6 +884,9 @@ public class TiledDataViewer implements TiledDataViewerAPI {
     *
     */
    public void close() {
+      if (!closeStarted_.compareAndSet(false, true)) {
+         return;
+      }
       new Thread(new Runnable() {
          @Override
          public void run() {
