@@ -437,7 +437,13 @@ public class ExplorerFrame extends JFrame {
          if (parent != null) {
             FileDialogs.storePath(FileDialogs.MM_DATA_SET, parent);
          }
-         explorerManager_.openExplore(result.getAbsolutePath());
+         // The window's own manager runs one session, live or opened. Further datasets get
+         // a viewer-only manager each, so they can be open at the same time.
+         if (explorerManager_.isExploring()) {
+            new ExplorerManager(studio_, this, true).openExplore(result.getAbsolutePath());
+         } else {
+            explorerManager_.openExplore(result.getAbsolutePath());
+         }
       }
    }
 

@@ -202,6 +202,8 @@ public class ExplorerManager {
    private static final long SHUTDOWN_NOTICE_DELAY_MS = 400;
    // Outlives viewer_ (which is cleared early in a close) so the cleanup can wait for it.
    private volatile TiledDataViewerAPI closingViewer_ = null;
+   // An extra window on an existing dataset; the Explorer window's state is not its to set.
+   private final boolean viewerOnly_;
    // True while the acquisition thread is inside the engine's blocking acquisition call.
    private volatile boolean tileAcquisitionRunning_ = false;
    // Acquisition executor of the session closed last; its final task may still be running.
@@ -284,8 +286,24 @@ public class ExplorerManager {
    private volatile AffineTransform rawInitialPixelSizeAffine_ = null;
 
    public ExplorerManager(Studio studio, ExplorerFrame frame) {
+      this(studio, frame, false);
+   }
+
+   /**
+    * Creates a manager for the Explorer window, or one that only shows an existing dataset.
+    *
+    * @param viewerOnly true for an additional window opened with openExplore(): it leaves
+    *                   the Explorer window's controls alone and cannot start a session
+    */
+   ExplorerManager(Studio studio, ExplorerFrame frame, boolean viewerOnly) {
       studio_ = studio;
       frame_ = frame;
+      viewerOnly_ = viewerOnly;
+   }
+
+   /** Returns whether tiles are being acquired (or queued to be) in this session. */
+   boolean isAcquiring() {
+      return exploring_ && pendingBatches_.get() > 0;
    }
 
    /** Most recently started/opened Explorer session, or null if none is active. */
@@ -302,6 +320,9 @@ public class ExplorerManager {
     * Starts the explore session.
     */
    public void startExplore() {
+      if (viewerOnly_) {
+         throw new IllegalStateException("This Explorer window only shows an existing dataset");
+      }
       if (exploring_) {
          studio_.logs().showMessage("Explorer session already running.");
          return;
@@ -533,11 +554,20 @@ public class ExplorerManager {
          return;
       }
 
+      exploring_ = true;
+      viewerClosing_ = false;
+      loadedData_ = true;
+      resetSessionState();
+      // Reading a dataset takes a while; on the EDT it would stall every open viewer.
+      if (SwingUtilities.isEventDispatchThread()) {
+         new Thread(() -> loadDataset(dir), "Explorer open dataset").start();
+      } else {
+         loadDataset(dir);
+      }
+   }
+
+   private void loadDataset(String dir) {
       try {
-         exploring_ = true;
-         viewerClosing_ = false;
-         loadedData_ = true;
-         resetSessionState();
 
          displayExecutor_ = Executors.newSingleThreadExecutor(r ->
                  new Thread(r, "Explorer viewer communication"));
@@ -648,123 +678,139 @@ public class ExplorerManager {
             studio_.logs().logError(e, "Explorer: failed to parse stored summary metadata");
          }
 
-         mm2DataProvider_ = TiledDataViewerFactory.createDataProvider(
-                 studio_.data(), new NDTiffProviderAdapter(storage_), acqName_,
-                 parsedSummaryMetadata);
-         TiledDataViewerAcqInterface acqInterface = createAcqInterface();
-         mm2Viewer_ = TiledDataViewerFactory.createDataViewer(
-               studio_, dataSource_, acqInterface, mm2DataProvider_,
-               summaryMetadata, pixelSizeUm_, isRGB_);
-         mm2Viewer_.setAccumulateStats(true);
-         mm2Viewer_.registerForEvents(displaySettingsRecorder_);
-
-         // Load saved MM display settings or derive from heuristics. Applying these is
-         // deferred until after initializeViewerToLoaded() has registered the channels
-         // (below), so the settings attach to channels that already exist in the display
-         // model. The channel NAMES shown in the Inspector and overlay dropdowns come from
-         // each channel's DisplaySettings .getName() (see applyDisplaySettingsHeuristics,
-         // which now sets .name(...)), not from the channel scrollbar.
-         File mmSettingsFile = new File(dir, MM_DISPLAY_SETTINGS_FILE);
-         final DisplaySettings savedMMSettings = mmSettingsFile.canRead()
-               ? DefaultDisplaySettings.getSavedDisplaySettings(mmSettingsFile) : null;
-
-         viewer_ = mm2Viewer_.getTiledDataViewer();
-         closingViewer_ = viewer_;
-         dataSource_.setViewer(viewer_);
-         viewer_.setWindowTitle("Explorer - " + acqName_);
-
-         mm2Viewer_.setOverlayerPlugin(dataSource_);
-         viewer_.setCustomCanvasMouseListener(dataSource_);
-
-         viewer_.setReadTimeMetadataFunction(tags -> {
-            try {
-               if (tags.has("ElapsedTime-ms")) {
-                  return tags.getLong("ElapsedTime-ms");
-               }
-            } catch (Exception e) {
-               // Ignore
-            }
-            return 0L;
-         });
-         viewer_.setReadZMetadataFunction(tags -> tags.optDouble("ZPositionUm", 0.0));
-         viewer_.setViewOffset(0, 0);
-
-         File viewStateFile = new File(dir, VIEW_STATE_FILE);
-         final JSONObject savedViewState = loadViewState(viewStateFile);
-
-         if (displayExecutor_ != null && viewer_ != null) {
-            displayExecutor_.submit(() -> {
-               try {
-                  List<Image> seedImages = new ArrayList<>();
-                  List<HashMap<String, Object>> seedAxesList = new ArrayList<>();
-                  Set<Object> seenChannels = new LinkedHashSet<>();
-                  for (HashMap<String, Object> axes : storage_.getAxesSet()) {
-                     Object ch = axes.get("channel");
-                     if (!seenChannels.add(ch == null ? "" : ch)) {
-                        continue;
-                     }
-                     HashMap<String, Object> channelAxes = new HashMap<>();
-                     if (ch != null) {
-                        channelAxes.put("channel", ch);
-                     }
-                     try {
-                        Image img = mm2DataProvider_.getDownsampledImageByAxes(axes);
-                        if (img != null) {
-                           mm2DataProvider_.newImageArrived(img, channelAxes);
-                           seedImages.add(img);
-                           seedAxesList.add(channelAxes);
-                        }
-                     } catch (Exception e) {
-                        studio_.logs().logMessage(
-                                 "Explorer: exception fetching seed image: " + e);
-                     }
-                  }
-                  if (mm2Viewer_ != null && !seedImages.isEmpty()) {
-                     mm2Viewer_.newTileArrived(seedImages, seedAxesList);
-                  }
-                  // Register the (named) channels in the display model FIRST.
-                  viewer_.initializeViewerToLoaded(null);
-                  // Now that channels exist, apply display settings so they attach to the
-                  // named channels (colors, contrast). Done here -- not synchronously during
-                  // construction -- so the channel names are not lost.
-                  try {
-                     if (savedMMSettings != null) {
-                        mm2Viewer_.setDisplaySettings(savedMMSettings);
-                     } else {
-                        applyDisplaySettingsHeuristics(summaryMetadata);
-                     }
-                  } catch (Exception e) {
-                     studio_.logs().logError(e, "Failed to initialize DisplaySettings");
-                  }
-                  viewer_.update();
-
-                  if (savedViewState != null && viewer_ != null) {
-                     double mag = savedViewState.optDouble("magnification", 0);
-                     if (mag > 0) {
-                        Point2D.Double displaySize = viewer_.getDisplayImageSize();
-                        double newW = displaySize.x / mag;
-                        double newH = displaySize.y / mag;
-                        viewer_.setFullResSourceDataSize(newW, newH);
-                     }
-                     viewer_.setViewOffset(
-                             savedViewState.optDouble("xView", 0),
-                             savedViewState.optDouble("yView", 0));
-                     viewer_.update();
-                  }
-               } catch (NullPointerException e) {
-                  studio_.logs().logMessage("Explorer: NPE in histogram seed: " + e);
-               }
-            });
-         }
-
-         studio_.logs().logMessage("Explorer: opened dataset from " + dir);
-         studio_.events().registerForEvents(this);
-         activeInstance_ = this;
+         final SummaryMetadata parsedSummary = parsedSummaryMetadata;
+         runOnEdt(() -> showLoadedDataset(dir, summaryMetadata, parsedSummary));
 
       } catch (Exception e) {
+         if (!exploring_) {
+            // The session was closed while the dataset was being read.
+            return;
+         }
          studio_.logs().logMessage("Explorer: openExplore EXCEPTION: " + e);
          studio_.logs().showError(e, "Failed to open Explorer dataset.");
          stopExplore(false);
+      }
+   }
+
+   private void showLoadedDataset(String dir, JSONObject summaryMetadata,
+         SummaryMetadata parsedSummaryMetadata) {
+      // Closed while the dataset was being read (e.g. Micro-Manager is shutting down).
+      if (!exploring_) {
+         return;
+      }
+      mm2DataProvider_ = TiledDataViewerFactory.createDataProvider(
+              studio_.data(), new NDTiffProviderAdapter(storage_), acqName_,
+              parsedSummaryMetadata);
+      TiledDataViewerAcqInterface acqInterface = createAcqInterface();
+      mm2Viewer_ = TiledDataViewerFactory.createDataViewer(
+            studio_, dataSource_, acqInterface, mm2DataProvider_,
+            summaryMetadata, pixelSizeUm_, isRGB_);
+      mm2Viewer_.setAccumulateStats(true);
+      mm2Viewer_.registerForEvents(displaySettingsRecorder_);
+
+      // Load saved MM display settings or derive from heuristics. Applying these is
+      // deferred until after initializeViewerToLoaded() has registered the channels
+      // (below), so the settings attach to channels that already exist in the display
+      // model. The channel NAMES shown in the Inspector and overlay dropdowns come from
+      // each channel's DisplaySettings .getName() (see applyDisplaySettingsHeuristics,
+      // which now sets .name(...)), not from the channel scrollbar.
+      File mmSettingsFile = new File(dir, MM_DISPLAY_SETTINGS_FILE);
+      final DisplaySettings savedMMSettings = mmSettingsFile.canRead()
+            ? DefaultDisplaySettings.getSavedDisplaySettings(mmSettingsFile) : null;
+
+      viewer_ = mm2Viewer_.getTiledDataViewer();
+      closingViewer_ = viewer_;
+      dataSource_.setViewer(viewer_);
+      viewer_.setWindowTitle("Explorer - " + acqName_);
+
+      mm2Viewer_.setOverlayerPlugin(dataSource_);
+      viewer_.setCustomCanvasMouseListener(dataSource_);
+
+      viewer_.setReadTimeMetadataFunction(tags -> {
+         try {
+            if (tags.has("ElapsedTime-ms")) {
+               return tags.getLong("ElapsedTime-ms");
+            }
+         } catch (Exception e) {
+            // Ignore
+         }
+         return 0L;
+      });
+      viewer_.setReadZMetadataFunction(tags -> tags.optDouble("ZPositionUm", 0.0));
+      viewer_.setViewOffset(0, 0);
+
+      File viewStateFile = new File(dir, VIEW_STATE_FILE);
+      final JSONObject savedViewState = loadViewState(viewStateFile);
+
+      if (displayExecutor_ != null && viewer_ != null) {
+         displayExecutor_.submit(() -> {
+            try {
+               List<Image> seedImages = new ArrayList<>();
+               List<HashMap<String, Object>> seedAxesList = new ArrayList<>();
+               Set<Object> seenChannels = new LinkedHashSet<>();
+               for (HashMap<String, Object> axes : storage_.getAxesSet()) {
+                  Object ch = axes.get("channel");
+                  if (!seenChannels.add(ch == null ? "" : ch)) {
+                     continue;
+                  }
+                  HashMap<String, Object> channelAxes = new HashMap<>();
+                  if (ch != null) {
+                     channelAxes.put("channel", ch);
+                  }
+                  try {
+                     Image img = mm2DataProvider_.getDownsampledImageByAxes(axes);
+                     if (img != null) {
+                        mm2DataProvider_.newImageArrived(img, channelAxes);
+                        seedImages.add(img);
+                        seedAxesList.add(channelAxes);
+                     }
+                  } catch (Exception e) {
+                     studio_.logs().logMessage(
+                              "Explorer: exception fetching seed image: " + e);
+                  }
+               }
+               if (mm2Viewer_ != null && !seedImages.isEmpty()) {
+                  mm2Viewer_.newTileArrived(seedImages, seedAxesList);
+               }
+               // Register the (named) channels in the display model FIRST.
+               viewer_.initializeViewerToLoaded(null);
+               // Now that channels exist, apply display settings so they attach to the
+               // named channels (colors, contrast). Done here -- not synchronously during
+               // construction -- so the channel names are not lost.
+               try {
+                  if (savedMMSettings != null) {
+                     mm2Viewer_.setDisplaySettings(savedMMSettings);
+                  } else {
+                     applyDisplaySettingsHeuristics(summaryMetadata);
+                  }
+               } catch (Exception e) {
+                  studio_.logs().logError(e, "Failed to initialize DisplaySettings");
+               }
+               viewer_.update();
+
+               if (savedViewState != null && viewer_ != null) {
+                  double mag = savedViewState.optDouble("magnification", 0);
+                  if (mag > 0) {
+                     Point2D.Double displaySize = viewer_.getDisplayImageSize();
+                     double newW = displaySize.x / mag;
+                     double newH = displaySize.y / mag;
+                     viewer_.setFullResSourceDataSize(newW, newH);
+                  }
+                  viewer_.setViewOffset(
+                          savedViewState.optDouble("xView", 0),
+                          savedViewState.optDouble("yView", 0));
+                  viewer_.update();
+               }
+            } catch (NullPointerException e) {
+               studio_.logs().logMessage("Explorer: NPE in histogram seed: " + e);
+            }
+         });
+      }
+
+      studio_.logs().logMessage("Explorer: opened dataset from " + dir);
+      studio_.events().registerForEvents(this);
+      if (!viewerOnly_) {
+         activeInstance_ = this;
       }
    }
 
@@ -832,9 +878,11 @@ public class ExplorerManager {
       flipperInPipeline_         = false;
       rawPixelSizeAffine_        = null;
       rawInitialPixelSizeAffine_ = null;
-      frame_.setExploringActive(false, false);
-      // The interrupted acquisition task no longer reports its own end (its count was reset).
-      frame_.setAcquisitionInProgress(false);
+      if (!viewerOnly_) {
+         frame_.setExploringActive(false, false);
+         // The interrupted acquisition task no longer reports its own end (its count was reset).
+         frame_.setAcquisitionInProgress(false);
+      }
       vesselAnchorType_ = null;
       vesselUsedHcsCal_ = false;
       vesselOutlinePending_ = false;
@@ -1084,7 +1132,9 @@ public class ExplorerManager {
    private void resetSessionState() {
       pendingBatches_ = new AtomicInteger(0);
       shutdownInProgress_ = false;
-      frame_.setAcquisitionInProgress(false);
+      if (!viewerOnly_) {
+         frame_.setAcquisitionInProgress(false);
+      }
    }
 
    @Subscribe
@@ -2534,6 +2584,11 @@ public class ExplorerManager {
       if (!exploring_ || session == null) {
          return;
       }
+      // A second window must not move the stage under the session that is acquiring tiles.
+      final ExplorerManager main = frame_.getExplorerManager();
+      if (main != this && main != null && main.isAcquiring()) {
+         return;
+      }
       submitUnlessClosed(session, () -> {
          try {
             Point2D.Double target = pixelToStageSessionFrame(pixelX, pixelY);
@@ -2663,7 +2718,9 @@ public class ExplorerManager {
             dataSource_.setGeneratedPositionCenters(null);
             redrawOverlay();
          }
-         frame_.setGenerateEnabled(false);
+         if (!viewerOnly_) {
+            frame_.setGenerateEnabled(false);
+         }
          updateRefineZMap();
          return;
       }
