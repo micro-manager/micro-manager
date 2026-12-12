@@ -1,6 +1,7 @@
 package org.micromanager.explorer;
 
 import com.google.common.eventbus.Subscribe;
+import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dialog;
 import java.awt.GraphicsEnvironment;
@@ -45,6 +46,8 @@ import javax.swing.JDialog;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
@@ -200,6 +203,7 @@ public class ExplorerManager {
    private static final long ENGINE_SETTLE_MS = 250;
    // A cleanup shorter than this at MM shutdown shows no "closing" notice.
    private static final long SHUTDOWN_NOTICE_DELAY_MS = 400;
+   private static final int OPENING_NOTICE_DELAY_MS = 400;
    // Outlives viewer_ (which is cleared early in a close) so the cleanup can wait for it.
    private volatile TiledDataViewerAPI closingViewer_ = null;
    // An extra window on an existing dataset; the Explorer window's state is not its to set.
@@ -559,14 +563,51 @@ public class ExplorerManager {
       loadedData_ = true;
       resetSessionState();
       // Reading a dataset takes a while; on the EDT it would stall every open viewer.
+      final Runnable closeNotice = showOpeningNotice(dir);
       if (SwingUtilities.isEventDispatchThread()) {
-         new Thread(() -> loadDataset(dir), "Explorer open dataset").start();
+         new Thread(() -> loadDataset(dir, closeNotice), "Explorer open dataset").start();
       } else {
-         loadDataset(dir);
+         loadDataset(dir, closeNotice);
       }
    }
 
-   private void loadDataset(String dir) {
+   /**
+    * Shows a "busy" notice while a dataset is opened, unless opening finishes quickly.
+    *
+    * @return closes the notice; safe to call from any thread
+    */
+   private Runnable showOpeningNotice(String dir) {
+      if (GraphicsEnvironment.isHeadless()) {
+         return () -> { };
+      }
+      final Runnable[] closer = new Runnable[1];
+      runOnEdt(() -> {
+         final JDialog notice = new JDialog(frame_.isDisplayable() ? frame_ : null,
+               "Explorer", Dialog.ModalityType.MODELESS);
+         // The time to read a dataset's index cannot be predicted, hence no percentage.
+         final JProgressBar bar = new JProgressBar();
+         bar.setIndeterminate(true);
+         final JPanel panel = new JPanel(new BorderLayout(0, 10));
+         panel.setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
+         panel.add(new JLabel("Opening " + new File(dir).getName() + "..."),
+               BorderLayout.NORTH);
+         panel.add(bar, BorderLayout.CENTER);
+         notice.add(panel);
+         notice.pack();
+         notice.setLocationRelativeTo(frame_.isDisplayable() ? frame_ : null);
+         final javax.swing.Timer showTimer = new javax.swing.Timer(
+               OPENING_NOTICE_DELAY_MS, e -> notice.setVisible(true));
+         showTimer.setRepeats(false);
+         showTimer.start();
+         closer[0] = () -> SwingUtilities.invokeLater(() -> {
+            showTimer.stop();
+            notice.dispose();
+         });
+      });
+      return closer[0];
+   }
+
+   private void loadDataset(String dir, Runnable closeNotice) {
       try {
 
          displayExecutor_ = Executors.newSingleThreadExecutor(r ->
@@ -636,6 +677,7 @@ public class ExplorerManager {
             }
          }
          if (hasImages && !readable) {
+            closeNotice.run();
             studio_.logs().showError("This Explorer dataset cannot be opened: none of its "
                   + "images can be read.\nIt was probably not closed properly (for example, "
                   + "Micro-Manager exited while it was being written).\n\n" + dir);
@@ -687,8 +729,11 @@ public class ExplorerManager {
             return;
          }
          studio_.logs().logMessage("Explorer: openExplore EXCEPTION: " + e);
+         closeNotice.run();
          studio_.logs().showError(e, "Failed to open Explorer dataset.");
          stopExplore(false);
+      } finally {
+         closeNotice.run();
       }
    }
 
