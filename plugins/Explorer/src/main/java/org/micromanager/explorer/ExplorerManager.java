@@ -1,7 +1,10 @@
 package org.micromanager.explorer;
 
 import com.google.common.eventbus.Subscribe;
+import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Dialog;
+import java.awt.GraphicsEnvironment;
 import java.awt.Point;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
@@ -38,10 +41,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import javax.swing.BorderFactory;
+import javax.swing.JDialog;
 import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.WindowConstants;
 import mmcorej.DeviceType;
 import mmcorej.StrVector;
 import mmcorej.org.json.JSONArray;
@@ -52,6 +61,7 @@ import org.micromanager.PositionList;
 import org.micromanager.PropertyMap;
 import org.micromanager.StagePosition;
 import org.micromanager.Studio;
+import org.micromanager.acqj.api.AcquisitionAPI;
 import org.micromanager.acqj.main.AcqEngMetadata;
 import org.micromanager.acquisition.SequenceSettings;
 import org.micromanager.data.Coords;
@@ -103,9 +113,9 @@ import org.micromanager.tileddataviewer.TiledDataViewerFactory;
  *
  * <p>Two separate size concepts are tracked:
  * <ul>
- *   <li>{@code stageTileWidthUm_}/{@code stageTileHeightUm_} — physical stage step in microns
- *       (camera FOV × pixel size, fixed for the session).</li>
- *   <li>{@code tileWidth_}/{@code tileHeight_} (pixels) — display/storage tile size derived
+ *   <li>{@code stageTileWidthUm_}/{@code stageTileHeightUm_} - physical stage step in microns
+ *       (camera FOV x pixel size, fixed for the session).</li>
+ *   <li>{@code tileWidth_}/{@code tileHeight_} (pixels) - display/storage tile size derived
  *       from the pipeline-processed image; set after the first tile is acquired.</li>
  * </ul>
  */
@@ -168,15 +178,15 @@ public class ExplorerManager {
    private String storageDir_;
    private String acqName_;
    // Absolute path of the actual dataset directory (e.g. <base>/Explorer_<ts>.ome.zarr). This is
-   // what is kept, moved, or deleted — storageDir_ is only its (possibly shared) parent.
+   // what is kept, moved, or deleted - storageDir_ is only its (possibly shared) parent.
    private String datasetDir_;
 
    private double initialStageX_ = 0;
    private double initialStageY_ = 0;
    private double pixelSizeUm_ = 1.0;
-   // Affine: camera-pixel delta → stage-micron delta. Null = use scalar fallback.
+   // Affine: camera-pixel delta -> stage-micron delta. Null = use scalar fallback.
    private volatile AffineTransform pixelSizeAffine_ = null;
-   // Pre-computed inverse: stage-micron delta → camera-pixel delta.
+   // Pre-computed inverse: stage-micron delta -> camera-pixel delta.
    private volatile AffineTransform pixelSizeAffineInverse_ = null;
    // Session-start affine and its inverse, kept fixed so position calculations stay in
    // the tile-grid coordinate system even after a pixel-size change.
@@ -184,7 +194,25 @@ public class ExplorerManager {
    private volatile AffineTransform initialPixelSizeAffineInverse_ = null;
    private double overlapPercentage_ = 10.0;
    private volatile boolean acquisitionInterrupted_ = false;
-   private final AtomicInteger pendingBatches_ = new AtomicInteger(0);
+   // Longest wait for an interrupted tile acquisition to end before its dataset is closed.
+   private static final long ACQUISITION_STOP_TIMEOUT_S = 30;
+   private static final long DISPLAY_STOP_TIMEOUT_S = 5;
+   private static final long TILE_ABANDON_TIMEOUT_MS = 5000;
+   private static final long VIEWER_STOP_TIMEOUT_MS = 5000;
+   private static final long ENGINE_IDLE_TIMEOUT_MS = 10000;
+   private static final long ENGINE_SETTLE_MS = 250;
+   // A cleanup shorter than this at MM shutdown shows no "closing" notice.
+   private static final long SHUTDOWN_NOTICE_DELAY_MS = 400;
+   private static final int OPENING_NOTICE_DELAY_MS = 400;
+   // Outlives viewer_ (which is cleared early in a close) so the cleanup can wait for it.
+   private volatile TiledDataViewerAPI closingViewer_ = null;
+   // An extra window on an existing dataset; the Explorer window's state is not its to set.
+   private final boolean viewerOnly_;
+   // True while the acquisition thread is inside the engine's blocking acquisition call.
+   private volatile boolean tileAcquisitionRunning_ = false;
+   // Acquisition executor of the session closed last; its final task may still be running.
+   private volatile ExecutorService closingAcquisition_ = null;
+   private volatile AtomicInteger pendingBatches_ = new AtomicInteger(0);
    // True when pixel size or image dimensions differ from session initial values.
    // Blocks new tile acquisition until settings return to initial values.
    private volatile boolean settingsMismatch_ = false;
@@ -262,8 +290,24 @@ public class ExplorerManager {
    private volatile AffineTransform rawInitialPixelSizeAffine_ = null;
 
    public ExplorerManager(Studio studio, ExplorerFrame frame) {
+      this(studio, frame, false);
+   }
+
+   /**
+    * Creates a manager for the Explorer window, or one that only shows an existing dataset.
+    *
+    * @param viewerOnly true for an additional window opened with openExplore(): it leaves
+    *                   the Explorer window's controls alone and cannot start a session
+    */
+   ExplorerManager(Studio studio, ExplorerFrame frame, boolean viewerOnly) {
       studio_ = studio;
       frame_ = frame;
+      viewerOnly_ = viewerOnly;
+   }
+
+   /** Returns whether tiles are being acquired (or queued to be) in this session. */
+   boolean isAcquiring() {
+      return exploring_ && pendingBatches_.get() > 0;
    }
 
    /** Most recently started/opened Explorer session, or null if none is active. */
@@ -280,14 +324,21 @@ public class ExplorerManager {
     * Starts the explore session.
     */
    public void startExplore() {
+      if (viewerOnly_) {
+         throw new IllegalStateException("This Explorer window only shows an existing dataset");
+      }
       if (exploring_) {
          studio_.logs().showMessage("Explorer session already running.");
+         return;
+      }
+      if (previousSessionStillClosing()) {
          return;
       }
 
       try {
          exploring_ = true;
          viewerClosing_ = false;
+         resetSessionState();
 
          displayExecutor_ = Executors.newSingleThreadExecutor(r ->
                  new Thread(r, "Explorer viewer communication"));
@@ -359,7 +410,7 @@ public class ExplorerManager {
          overlapPercentage_ = studio_.profile().getSettings(ExplorerFrame.class)
                  .getInteger(ExplorerFrame.EXPLORE_OVERLAP_PERCENT, 10);
 
-         // Stage step in microns = camera FOV × pixel size
+         // Stage step in microns = camera FOV x pixel size
          stageTileWidthUm_ = cameraWidth_ * pixelSizeUm_;
          stageTileHeightUm_ = cameraHeight_ * pixelSizeUm_;
          flipperInPipeline_ = false;
@@ -428,6 +479,7 @@ public class ExplorerManager {
          mm2Viewer_.registerForEvents(displaySettingsRecorder_);
 
          viewer_ = mm2Viewer_.getTiledDataViewer();
+         closingViewer_ = viewer_;
          dataSource_.setViewer(viewer_);
          viewer_.setWindowTitle("Explorer - Right-click/drag to select, Left-click to acquire, "
                + "Left-drag to pan, Wheel to zoom, Ctrl+click to move stage");
@@ -493,6 +545,9 @@ public class ExplorerManager {
          studio_.logs().showMessage("Explorer session already running.");
          return;
       }
+      if (previousSessionStillClosing()) {
+         return;
+      }
 
       // The chooser (FileDialogs.openDir) allows picking a file inside the dataset, but the
       // storage backends all expect the dataset root. Resolve before touching any state, so an
@@ -503,10 +558,57 @@ public class ExplorerManager {
          return;
       }
 
+      exploring_ = true;
+      viewerClosing_ = false;
+      loadedData_ = true;
+      resetSessionState();
+      // Reading a dataset takes a while; on the EDT it would stall every open viewer.
+      final Runnable closeNotice = showOpeningNotice(dir);
+      if (SwingUtilities.isEventDispatchThread()) {
+         new Thread(() -> loadDataset(dir, closeNotice), "Explorer open dataset").start();
+      } else {
+         loadDataset(dir, closeNotice);
+      }
+   }
+
+   /**
+    * Shows a "busy" notice while a dataset is opened, unless opening finishes quickly.
+    *
+    * @return closes the notice; safe to call from any thread
+    */
+   private Runnable showOpeningNotice(String dir) {
+      if (GraphicsEnvironment.isHeadless()) {
+         return () -> { };
+      }
+      final Runnable[] closer = new Runnable[1];
+      runOnEdt(() -> {
+         final JDialog notice = new JDialog(frame_.isDisplayable() ? frame_ : null,
+               "Explorer", Dialog.ModalityType.MODELESS);
+         // The time to read a dataset's index cannot be predicted, hence no percentage.
+         final JProgressBar bar = new JProgressBar();
+         bar.setIndeterminate(true);
+         final JPanel panel = new JPanel(new BorderLayout(0, 10));
+         panel.setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
+         panel.add(new JLabel("Opening " + new File(dir).getName() + "..."),
+               BorderLayout.NORTH);
+         panel.add(bar, BorderLayout.CENTER);
+         notice.add(panel);
+         notice.pack();
+         notice.setLocationRelativeTo(frame_.isDisplayable() ? frame_ : null);
+         final javax.swing.Timer showTimer = new javax.swing.Timer(
+               OPENING_NOTICE_DELAY_MS, e -> notice.setVisible(true));
+         showTimer.setRepeats(false);
+         showTimer.start();
+         closer[0] = () -> SwingUtilities.invokeLater(() -> {
+            showTimer.stop();
+            notice.dispose();
+         });
+      });
+      return closer[0];
+   }
+
+   private void loadDataset(String dir, Runnable closeNotice) {
       try {
-         exploring_ = true;
-         viewerClosing_ = false;
-         loadedData_ = true;
 
          displayExecutor_ = Executors.newSingleThreadExecutor(r ->
                  new Thread(r, "Explorer viewer communication"));
@@ -561,11 +663,26 @@ public class ExplorerManager {
          // Determine tile dimensions from first stored image
          int tw = imageWidth;
          int th = imageHeight;
+         boolean hasImages = false;
+         boolean readable = false;
          for (HashMap<String, Object> axes : storage_.getAxesSet()) {
+            hasImages = true;
             EssentialImageMetadata meta = storage_.getEssentialImageMetadata(axes);
-            tw = meta.width;
-            th = meta.height;
-            break;
+            // Null for a tile whose file was not completely written (e.g. an aborted session).
+            if (meta != null) {
+               tw = meta.width;
+               th = meta.height;
+               readable = true;
+               break;
+            }
+         }
+         if (hasImages && !readable) {
+            closeNotice.run();
+            studio_.logs().showError("This Explorer dataset cannot be opened: none of its "
+                  + "images can be read.\nIt was probably not closed properly (for example, "
+                  + "Micro-Manager exited while it was being written).\n\n" + dir);
+            stopExplore(false);
+            return;
          }
          tileWidth_ = tw;
          tileHeight_ = th;
@@ -603,122 +720,142 @@ public class ExplorerManager {
             studio_.logs().logError(e, "Explorer: failed to parse stored summary metadata");
          }
 
-         mm2DataProvider_ = TiledDataViewerFactory.createDataProvider(
-                 studio_.data(), new NDTiffProviderAdapter(storage_), acqName_,
-                 parsedSummaryMetadata);
-         TiledDataViewerAcqInterface acqInterface = createAcqInterface();
-         mm2Viewer_ = TiledDataViewerFactory.createDataViewer(
-               studio_, dataSource_, acqInterface, mm2DataProvider_,
-               summaryMetadata, pixelSizeUm_, isRGB_);
-         mm2Viewer_.setAccumulateStats(true);
-         mm2Viewer_.registerForEvents(displaySettingsRecorder_);
-
-         // Load saved MM display settings or derive from heuristics. Applying these is
-         // deferred until after initializeViewerToLoaded() has registered the channels
-         // (below), so the settings attach to channels that already exist in the display
-         // model. The channel NAMES shown in the Inspector and overlay dropdowns come from
-         // each channel's DisplaySettings .getName() (see applyDisplaySettingsHeuristics,
-         // which now sets .name(...)), not from the channel scrollbar.
-         File mmSettingsFile = new File(dir, MM_DISPLAY_SETTINGS_FILE);
-         final DisplaySettings savedMMSettings = mmSettingsFile.canRead()
-               ? DefaultDisplaySettings.getSavedDisplaySettings(mmSettingsFile) : null;
-
-         viewer_ = mm2Viewer_.getTiledDataViewer();
-         dataSource_.setViewer(viewer_);
-         viewer_.setWindowTitle("Explorer - " + acqName_);
-
-         mm2Viewer_.setOverlayerPlugin(dataSource_);
-         viewer_.setCustomCanvasMouseListener(dataSource_);
-
-         viewer_.setReadTimeMetadataFunction(tags -> {
-            try {
-               if (tags.has("ElapsedTime-ms")) {
-                  return tags.getLong("ElapsedTime-ms");
-               }
-            } catch (Exception e) {
-               // Ignore
-            }
-            return 0L;
-         });
-         viewer_.setReadZMetadataFunction(tags -> tags.optDouble("ZPositionUm", 0.0));
-         viewer_.setViewOffset(0, 0);
-
-         File viewStateFile = new File(dir, VIEW_STATE_FILE);
-         final JSONObject savedViewState = loadViewState(viewStateFile);
-
-         if (displayExecutor_ != null && viewer_ != null) {
-            displayExecutor_.submit(() -> {
-               try {
-                  List<Image> seedImages = new ArrayList<>();
-                  List<HashMap<String, Object>> seedAxesList = new ArrayList<>();
-                  Set<Object> seenChannels = new LinkedHashSet<>();
-                  for (HashMap<String, Object> axes : storage_.getAxesSet()) {
-                     Object ch = axes.get("channel");
-                     if (!seenChannels.add(ch == null ? "" : ch)) {
-                        continue;
-                     }
-                     HashMap<String, Object> channelAxes = new HashMap<>();
-                     if (ch != null) {
-                        channelAxes.put("channel", ch);
-                     }
-                     try {
-                        Image img = mm2DataProvider_.getDownsampledImageByAxes(axes);
-                        if (img != null) {
-                           mm2DataProvider_.newImageArrived(img, channelAxes);
-                           seedImages.add(img);
-                           seedAxesList.add(channelAxes);
-                        }
-                     } catch (Exception e) {
-                        studio_.logs().logMessage(
-                                 "Explorer: exception fetching seed image: " + e);
-                     }
-                  }
-                  if (mm2Viewer_ != null && !seedImages.isEmpty()) {
-                     mm2Viewer_.newTileArrived(seedImages, seedAxesList);
-                  }
-                  // Register the (named) channels in the display model FIRST.
-                  viewer_.initializeViewerToLoaded(null);
-                  // Now that channels exist, apply display settings so they attach to the
-                  // named channels (colors, contrast). Done here -- not synchronously during
-                  // construction -- so the channel names are not lost.
-                  try {
-                     if (savedMMSettings != null) {
-                        mm2Viewer_.setDisplaySettings(savedMMSettings);
-                     } else {
-                        applyDisplaySettingsHeuristics(summaryMetadata);
-                     }
-                  } catch (Exception e) {
-                     studio_.logs().logError(e, "Failed to initialize DisplaySettings");
-                  }
-                  viewer_.update();
-
-                  if (savedViewState != null && viewer_ != null) {
-                     double mag = savedViewState.optDouble("magnification", 0);
-                     if (mag > 0) {
-                        Point2D.Double displaySize = viewer_.getDisplayImageSize();
-                        double newW = displaySize.x / mag;
-                        double newH = displaySize.y / mag;
-                        viewer_.setFullResSourceDataSize(newW, newH);
-                     }
-                     viewer_.setViewOffset(
-                             savedViewState.optDouble("xView", 0),
-                             savedViewState.optDouble("yView", 0));
-                     viewer_.update();
-                  }
-               } catch (NullPointerException e) {
-                  studio_.logs().logMessage("Explorer: NPE in histogram seed: " + e);
-               }
-            });
-         }
-
-         studio_.logs().logMessage("Explorer: opened dataset from " + dir);
-         studio_.events().registerForEvents(this);
-         activeInstance_ = this;
+         final SummaryMetadata parsedSummary = parsedSummaryMetadata;
+         runOnEdt(() -> showLoadedDataset(dir, summaryMetadata, parsedSummary));
 
       } catch (Exception e) {
+         if (!exploring_) {
+            // The session was closed while the dataset was being read.
+            return;
+         }
          studio_.logs().logMessage("Explorer: openExplore EXCEPTION: " + e);
+         closeNotice.run();
          studio_.logs().showError(e, "Failed to open Explorer dataset.");
          stopExplore(false);
+      } finally {
+         closeNotice.run();
+      }
+   }
+
+   private void showLoadedDataset(String dir, JSONObject summaryMetadata,
+         SummaryMetadata parsedSummaryMetadata) {
+      // Closed while the dataset was being read (e.g. Micro-Manager is shutting down).
+      if (!exploring_) {
+         return;
+      }
+      mm2DataProvider_ = TiledDataViewerFactory.createDataProvider(
+              studio_.data(), new NDTiffProviderAdapter(storage_), acqName_,
+              parsedSummaryMetadata);
+      TiledDataViewerAcqInterface acqInterface = createAcqInterface();
+      mm2Viewer_ = TiledDataViewerFactory.createDataViewer(
+            studio_, dataSource_, acqInterface, mm2DataProvider_,
+            summaryMetadata, pixelSizeUm_, isRGB_);
+      mm2Viewer_.setAccumulateStats(true);
+      mm2Viewer_.registerForEvents(displaySettingsRecorder_);
+
+      // Load saved MM display settings or derive from heuristics. Applying these is
+      // deferred until after initializeViewerToLoaded() has registered the channels
+      // (below), so the settings attach to channels that already exist in the display
+      // model. The channel NAMES shown in the Inspector and overlay dropdowns come from
+      // each channel's DisplaySettings .getName() (see applyDisplaySettingsHeuristics,
+      // which now sets .name(...)), not from the channel scrollbar.
+      File mmSettingsFile = new File(dir, MM_DISPLAY_SETTINGS_FILE);
+      final DisplaySettings savedMMSettings = mmSettingsFile.canRead()
+            ? DefaultDisplaySettings.getSavedDisplaySettings(mmSettingsFile) : null;
+
+      viewer_ = mm2Viewer_.getTiledDataViewer();
+      closingViewer_ = viewer_;
+      dataSource_.setViewer(viewer_);
+      viewer_.setWindowTitle("Explorer - " + acqName_);
+
+      mm2Viewer_.setOverlayerPlugin(dataSource_);
+      viewer_.setCustomCanvasMouseListener(dataSource_);
+
+      viewer_.setReadTimeMetadataFunction(tags -> {
+         try {
+            if (tags.has("ElapsedTime-ms")) {
+               return tags.getLong("ElapsedTime-ms");
+            }
+         } catch (Exception e) {
+            // Ignore
+         }
+         return 0L;
+      });
+      viewer_.setReadZMetadataFunction(tags -> tags.optDouble("ZPositionUm", 0.0));
+      viewer_.setViewOffset(0, 0);
+
+      File viewStateFile = new File(dir, VIEW_STATE_FILE);
+      final JSONObject savedViewState = loadViewState(viewStateFile);
+
+      if (displayExecutor_ != null && viewer_ != null) {
+         displayExecutor_.submit(() -> {
+            try {
+               List<Image> seedImages = new ArrayList<>();
+               List<HashMap<String, Object>> seedAxesList = new ArrayList<>();
+               Set<Object> seenChannels = new LinkedHashSet<>();
+               for (HashMap<String, Object> axes : storage_.getAxesSet()) {
+                  Object ch = axes.get("channel");
+                  if (!seenChannels.add(ch == null ? "" : ch)) {
+                     continue;
+                  }
+                  HashMap<String, Object> channelAxes = new HashMap<>();
+                  if (ch != null) {
+                     channelAxes.put("channel", ch);
+                  }
+                  try {
+                     Image img = mm2DataProvider_.getDownsampledImageByAxes(axes);
+                     if (img != null) {
+                        mm2DataProvider_.newImageArrived(img, channelAxes);
+                        seedImages.add(img);
+                        seedAxesList.add(channelAxes);
+                     }
+                  } catch (Exception e) {
+                     studio_.logs().logMessage(
+                              "Explorer: exception fetching seed image: " + e);
+                  }
+               }
+               if (mm2Viewer_ != null && !seedImages.isEmpty()) {
+                  mm2Viewer_.newTileArrived(seedImages, seedAxesList);
+               }
+               // Register the (named) channels in the display model FIRST.
+               viewer_.initializeViewerToLoaded(null);
+               // Now that channels exist, apply display settings so they attach to the
+               // named channels (colors, contrast). Done here -- not synchronously during
+               // construction -- so the channel names are not lost.
+               try {
+                  if (savedMMSettings != null) {
+                     mm2Viewer_.setDisplaySettings(savedMMSettings);
+                  } else {
+                     applyDisplaySettingsHeuristics(summaryMetadata);
+                  }
+               } catch (Exception e) {
+                  studio_.logs().logError(e, "Failed to initialize DisplaySettings");
+               }
+               viewer_.update();
+
+               if (savedViewState != null && viewer_ != null) {
+                  double mag = savedViewState.optDouble("magnification", 0);
+                  if (mag > 0) {
+                     Point2D.Double displaySize = viewer_.getDisplayImageSize();
+                     double newW = displaySize.x / mag;
+                     double newH = displaySize.y / mag;
+                     viewer_.setFullResSourceDataSize(newW, newH);
+                  }
+                  viewer_.setViewOffset(
+                          savedViewState.optDouble("xView", 0),
+                          savedViewState.optDouble("yView", 0));
+                  viewer_.update();
+               }
+            } catch (NullPointerException e) {
+               studio_.logs().logMessage("Explorer: NPE in histogram seed: " + e);
+            }
+         });
+      }
+
+      studio_.logs().logMessage("Explorer: opened dataset from " + dir);
+      studio_.events().registerForEvents(this);
+      if (!viewerOnly_) {
+         activeInstance_ = this;
       }
    }
 
@@ -786,7 +923,11 @@ public class ExplorerManager {
       flipperInPipeline_         = false;
       rawPixelSizeAffine_        = null;
       rawInitialPixelSizeAffine_ = null;
-      frame_.setExploringActive(false, false);
+      if (!viewerOnly_) {
+         frame_.setExploringActive(false, false);
+         // The interrupted acquisition task no longer reports its own end (its count was reset).
+         frame_.setAcquisitionInProgress(false);
+      }
       vesselAnchorType_ = null;
       vesselUsedHcsCal_ = false;
       vesselOutlinePending_ = false;
@@ -806,13 +947,24 @@ public class ExplorerManager {
          dataSource_.setPositionTool(ExplorerDataSource.PositionTool.NONE);
       }
 
+      // Not shutdownNow(): its tasks read tiles from storage, and interrupting a thread in a
+      // file read closes that file's channel for good, which then fails the dataset's finalize.
+      final ExecutorService stoppingDisplay = displayExecutor_;
       if (displayExecutor_ != null) {
-         displayExecutor_.shutdownNow();
+         displayExecutor_.shutdown();
          displayExecutor_ = null;
       }
+      // Not shutdownNow(): an interrupt makes the blocking acquisition call report an error
+      // and return while the engine is still running. Queued tasks see the shutdown and skip
+      // their work; the tile being acquired is ended by halting the acquisition.
+      final ExecutorService stoppingAcquisition = acquisitionExecutor_;
       if (acquisitionExecutor_ != null) {
-         acquisitionExecutor_.shutdownNow();
+         acquisitionExecutor_.shutdown();
+         closingAcquisition_ = acquisitionExecutor_;
          acquisitionExecutor_ = null;
+         if (tileAcquisitionRunning_) {
+            studio_.acquisitions().abortAcquisition();
+         }
       }
       if (stagePollingExecutor_ != null) {
          stagePollingExecutor_.shutdownNow();
@@ -864,15 +1016,43 @@ public class ExplorerManager {
          dataSource_ = null;
       }
 
+      final TiledDataViewerAPI stoppingViewer = closingViewer_;
+      closingViewer_ = null;
       final MultiresNDTiffAPI storageToClose = storage_;
       final boolean doDelete = deleteTempFiles;
       storage_ = null;
       if (storageToClose != null || doDelete) {
          Runnable cleanupTask = () -> {
-            try {
-               Thread.sleep(1000);
-            } catch (InterruptedException ignored) {
-               Thread.currentThread().interrupt();
+            // shutdownNow() only interrupts: a tile still being acquired could hand images to
+            // the storage after it is finalized, so wait for that task to end first.
+            if (stoppingAcquisition != null) {
+               try {
+                  if (!stoppingAcquisition.awaitTermination(
+                        ACQUISITION_STOP_TIMEOUT_S, TimeUnit.SECONDS)) {
+                     studio_.logs().logError("Explorer: tile acquisition did not stop within "
+                           + ACQUISITION_STOP_TIMEOUT_S + " s; closing the dataset anyway");
+                  }
+               } catch (InterruptedException ignored) {
+                  Thread.currentThread().interrupt();
+               }
+            }
+            // Tasks reading tiles for the display get a moment to end by themselves; one that
+            // is stuck (e.g. waiting for a busy EDT during shutdown) is interrupted after all.
+            if (stoppingDisplay != null) {
+               try {
+                  if (!stoppingDisplay.awaitTermination(
+                        DISPLAY_STOP_TIMEOUT_S, TimeUnit.SECONDS)) {
+                     stoppingDisplay.shutdownNow();
+                  }
+               } catch (InterruptedException ignored) {
+                  Thread.currentThread().interrupt();
+               }
+            }
+            // The closing viewer may still be rendering from the storage on its own threads.
+            if (stoppingViewer != null
+                  && !stoppingViewer.awaitRenderingStopped(VIEWER_STOP_TIMEOUT_MS)) {
+               studio_.logs().logMessage("Explorer: the viewer was still rendering after "
+                     + VIEWER_STOP_TIMEOUT_MS + " ms; closing the dataset anyway");
             }
             if (storageToClose != null) {
                try {
@@ -891,9 +1071,14 @@ public class ExplorerManager {
                   if (!storageToClose.isFinished()) {
                      storageToClose.finishedWriting();
                   }
+               } catch (Exception e) {
+                  logStorageCloseError(e, "finalizing", doDelete);
+               }
+               // Always close, also after a failed finalize: open files cannot be deleted.
+               try {
                   storageToClose.close();
                } catch (Exception e) {
-                  studio_.logs().logError(e, "Error closing storage");
+                  logStorageCloseError(e, "closing", doDelete);
                }
             }
             if (doDelete) {
@@ -905,11 +1090,95 @@ public class ExplorerManager {
                deleteTempStorage();
             }
          };
-         if (deleteTempFiles && shutdownInProgress_) {
-            cleanupTask.run();
+         // During shutdown the JVM exits without waiting for other threads, which would leave
+         // the dataset half finalized (or half deleted), so do the work before returning.
+         if (shutdownInProgress_) {
+            runCleanupDuringShutdown(cleanupTask);
          } else {
             new Thread(cleanupTask, "Explorer cleanup").start();
          }
+      }
+   }
+
+   /**
+    * Runs the cleanup to completion before returning. On the EDT it runs on a worker thread
+    * behind a modal notice, which keeps the UI painting and tells the user what MM waits for.
+    */
+   private void runCleanupDuringShutdown(Runnable cleanupTask) {
+      if (!SwingUtilities.isEventDispatchThread() || GraphicsEnvironment.isHeadless()) {
+         cleanupTask.run();
+         return;
+      }
+      final JDialog notice = new JDialog(frame_.isDisplayable() ? frame_ : null,
+            "Explorer", Dialog.ModalityType.APPLICATION_MODAL);
+      notice.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+      final JLabel label = new JLabel("Closing the Explorer dataset, please wait...");
+      label.setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
+      notice.add(label);
+      notice.pack();
+      notice.setLocationRelativeTo(frame_.isDisplayable() ? frame_ : null);
+      final Thread worker = new Thread(() -> {
+         try {
+            cleanupTask.run();
+         } finally {
+            SwingUtilities.invokeLater(notice::dispose);
+         }
+      }, "Explorer cleanup");
+      worker.start();
+      try {
+         worker.join(SHUTDOWN_NOTICE_DELAY_MS);
+      } catch (InterruptedException e) {
+         Thread.currentThread().interrupt();
+      }
+      if (worker.isAlive()) {
+         // Blocks here, dispatching events, until the worker disposes the notice.
+         notice.setVisible(true);
+      }
+   }
+
+   /**
+    * Tells the user to wait when the previous session's last tile is still being wound down:
+    * that task shares this manager's state and would add its tile to a new session.
+    */
+   private boolean previousSessionStillClosing() {
+      final ExecutorService closing = closingAcquisition_;
+      if (closing == null || closing.isTerminated()) {
+         closingAcquisition_ = null;
+         return false;
+      }
+      studio_.logs().showMessage(
+            "The previous Explorer session is still closing. Please try again in a moment.");
+      return true;
+   }
+
+   /** Submits a task, doing nothing when the session closed (and shut the executor) meanwhile. */
+   private static void submitUnlessClosed(ExecutorService session, Runnable task) {
+      try {
+         session.submit(task);
+      } catch (RejectedExecutionException ignored) {
+         // Closing the session has already reset everything this task would have reported.
+      }
+   }
+
+   /** A dataset that is about to be deleted need not be intact, so its errors stay brief. */
+   private void logStorageCloseError(Exception e, String action, boolean deleting) {
+      if (deleting) {
+         studio_.logs().logMessage("Explorer: " + action + " the temporary dataset failed ("
+               + e + "); it is being deleted anyway");
+      } else {
+         studio_.logs().logError(e, "Explorer: error " + action + " the dataset");
+      }
+   }
+
+   /**
+    * Clears state that a previous session can leave behind. The batch count is a new object
+    * because a task still running from that session lowers the count it started with.
+    */
+   private void resetSessionState() {
+      pendingBatches_ = new AtomicInteger(0);
+      shutdownInProgress_ = false;
+      if (!viewerOnly_) {
+         frame_.setAcquisitionInProgress(false);
       }
    }
 
@@ -923,7 +1192,13 @@ public class ExplorerManager {
          return;
       }
       shutdownInProgress_ = true;
-      onViewerClosed();
+      if (viewerClosing_) {
+         return;
+      }
+      viewerClosing_ = true;
+      // Not onViewerClosed(): the viewer did not start this close, so it must be closed too,
+      // or it keeps rendering from the storage that is finalized or deleted below.
+      stopExplore(!loadedData_ && !keepTempDataOnClose_);
    }
 
    @Subscribe
@@ -1417,10 +1692,11 @@ public class ExplorerManager {
 
    /**
     * Acquires multiple tiles sequentially, moving the stage between positions.
-    * Stage step is based on the camera FOV × pixel size (stageTileWidthUm_/stageTileHeightUm_).
+    * Stage step is based on the camera FOV x pixel size (stageTileWidthUm_/stageTileHeightUm_).
     */
    public void acquireMultipleTiles(List<Point> tiles) {
-      if (!exploring_ || acquisitionExecutor_ == null || tiles.isEmpty()) {
+      final ExecutorService session = acquisitionExecutor_;
+      if (!exploring_ || session == null || tiles.isEmpty()) {
          return;
       }
       if (settingsMismatch_) {
@@ -1429,7 +1705,8 @@ public class ExplorerManager {
 
       acquisitionInterrupted_ = false;
 
-      int batchCount = pendingBatches_.incrementAndGet();
+      final AtomicInteger batches = pendingBatches_;
+      int batchCount = batches.incrementAndGet();
       if (batchCount == 1) {
          dataSource_.setAcquisitionInProgress(true);
          frame_.setAcquisitionInProgress(true);
@@ -1440,15 +1717,15 @@ public class ExplorerManager {
       }
       redrawOverlay();
 
-      acquisitionExecutor_.submit(() -> {
+      final Runnable task = () -> {
          try {
             for (Point tile : tiles) {
-               if (acquisitionInterrupted_) {
+               if (acquisitionInterrupted_ || session.isShutdown()) {
                   break;
                }
                if (settingsMismatch_) {
                   studio_.logs().logMessage(
-                        "Explorer: aborting in-flight acquisition — settings changed "
+                        "Explorer: aborting in-flight acquisition - settings changed "
                               + "(pixel size or ROI mismatch)");
                   acquisitionInterrupted_ = true;
                   break;
@@ -1456,15 +1733,22 @@ public class ExplorerManager {
                moveStageAndAcquireTile(tile.x, tile.y);
             }
 
+         } catch (InterruptedException e) {
+            // The session was closed while acquiring; nothing went wrong.
+            studio_.logs().logMessage("Explorer: tile acquisition stopped, session closed");
          } catch (Exception e) {
             studio_.logs().logError(e, "Explorer: error during multi-tile acquisition");
          } finally {
-            if (pendingBatches_.decrementAndGet() == 0) {
-               dataSource_.setAcquisitionInProgress(false);
+            if (batches.decrementAndGet() == 0) {
+               final ExplorerDataSource dataSource = dataSource_;
+               if (dataSource != null) {
+                  dataSource.setAcquisitionInProgress(false);
+               }
                frame_.setAcquisitionInProgress(false);
             }
          }
-      });
+      };
+      submitUnlessClosed(session, task);
    }
 
    /**
@@ -1522,7 +1806,8 @@ public class ExplorerManager {
     *     failed to store
     */
    public void acquireTileBlocking(int row, int col) throws Exception {
-      if (!exploring_ || acquisitionExecutor_ == null) {
+      final ExecutorService session = acquisitionExecutor_;
+      if (!exploring_ || session == null) {
          throw new IllegalStateException("Explorer: no active session; call startExplore() "
                + "(or open the Explorer window) first.");
       }
@@ -1537,7 +1822,8 @@ public class ExplorerManager {
       }
 
       acquisitionInterrupted_ = false;
-      int batchCount = pendingBatches_.incrementAndGet();
+      final AtomicInteger batches = pendingBatches_;
+      int batchCount = batches.incrementAndGet();
       try {
          runOnEdt(() -> {
             if (batchCount == 1) {
@@ -1548,8 +1834,18 @@ public class ExplorerManager {
             redrawOverlay();
          });
 
-         Future<CompletableFuture<Boolean>> future = acquisitionExecutor_.submit(
-               () -> moveStageAndAcquireTile(row, col));
+         Future<CompletableFuture<Boolean>> future;
+         try {
+            future = session.submit(() -> {
+               if (session.isShutdown()) {
+                  throw new IOException(
+                        "Explorer: session stopped before the tile was acquired");
+               }
+               return moveStageAndAcquireTile(row, col);
+            });
+         } catch (RejectedExecutionException e) {
+            throw new IOException("Explorer: session stopped before the tile was acquired");
+         }
          CompletableFuture<Boolean> stored;
          try {
             stored = future.get();
@@ -1562,7 +1858,7 @@ public class ExplorerManager {
                     + row + ", col=" + col);
          }
       } finally {
-         if (pendingBatches_.decrementAndGet() == 0) {
+         if (batches.decrementAndGet() == 0) {
             runOnEdt(() -> {
                dataSource_.setAcquisitionInProgress(false);
                frame_.setAcquisitionInProgress(false);
@@ -1670,8 +1966,22 @@ public class ExplorerManager {
             sb.useFrames(true).numFrames(1).intervalMs(0);
          }
 
-         Datastore testStore = studio_.acquisitions().runAcquisitionWithSettings(
-                 sb.build(), true);
+         // The flag tells a closing session that there is an acquisition to halt.
+         Datastore testStore = null;
+         boolean started = false;
+         tileAcquisitionRunning_ = true;
+         try {
+            if (exploring_) {
+               started = true;
+               testStore = studio_.acquisitions().runAcquisitionWithSettings(sb.build(), true);
+            }
+         } finally {
+            tileAcquisitionRunning_ = false;
+         }
+
+         if (!exploring_) {
+            return started ? abandonTile(testStore) : CompletableFuture.completedFuture(false);
+         }
 
          if (testStore == null) {
             studio_.logs().showError("Explorer: test acquisition failed at row="
@@ -1848,6 +2158,10 @@ public class ExplorerManager {
          return result;
 
       } catch (Exception e) {
+         if (!exploring_) {
+            // Failures of a tile that was cut short by closing the session are expected.
+            return CompletableFuture.completedFuture(false);
+         }
          studio_.logs().logError(e,
                   "Explorer: error acquiring tile at row=" + row + ", col=" + col);
          if (!tileAcquisitionErrorShown_) {
@@ -1867,6 +2181,9 @@ public class ExplorerManager {
                                  List<Image> storedImages) {
       // Snapshot every field this task touches: stopExplore() nulls them from another
       // thread, and its shutdownNow() only interrupts this task, it does not wait for it.
+      if (!exploring_) {
+         return;
+      }
       final TiledDataViewerDataViewerAPI viewerRef = mm2Viewer_;
       final TiledDataViewerDataProviderAPI providerRef = mm2DataProvider_;
       final ExplorerDataSource dataSourceRef = dataSource_;
@@ -1935,6 +2252,58 @@ public class ExplorerManager {
          this.image = image;
          this.axes = axes;
          this.write = write;
+      }
+   }
+
+   /**
+    * Ends a tile whose acquisition was cut short because the session closed. Closing wakes this
+    * thread while the engine may still be delivering images, and freezing the store under it
+    * makes the engine throw, so the engine is stopped and waited for first.
+    *
+    * @param testStore the (possibly incomplete) result of the acquisition, or null
+    */
+   private CompletableFuture<Boolean> abandonTile(Datastore testStore) {
+      studio_.acquisitions().abortAcquisition();
+      boolean interrupted = Thread.interrupted();
+      final long deadline = System.currentTimeMillis() + TILE_ABANDON_TIMEOUT_MS;
+      while (studio_.acquisitions().isAcquisitionRunning()
+            && System.currentTimeMillis() < deadline) {
+         try {
+            Thread.sleep(50);
+         } catch (InterruptedException e) {
+            interrupted = true;
+         }
+      }
+      awaitEngineIdle();
+      if (testStore != null) {
+         freezeAndClose(testStore);
+      }
+      if (interrupted) {
+         Thread.currentThread().interrupt();
+      }
+      return CompletableFuture.completedFuture(false);
+   }
+
+   /**
+    * An aborted acquisition reports itself finished while the engine still works through the
+    * events it had queued; MM unloading the devices under those makes them fail. The engine
+    * keeps the acquisition listed until it has gone through all of them.
+    */
+   private void awaitEngineIdle() {
+      final long deadline = System.currentTimeMillis() + ENGINE_IDLE_TIMEOUT_MS;
+      try {
+         while (AcquisitionAPI.anyAcquisitionsRunning()) {
+            if (System.currentTimeMillis() > deadline) {
+               studio_.logs().logMessage("Explorer: the acquisition engine was still busy "
+                     + "after " + ENGINE_IDLE_TIMEOUT_MS + " ms");
+               return;
+            }
+            Thread.sleep(50);
+         }
+         // The engine's final event may still be executing when the listing clears.
+         Thread.sleep(ENGINE_SETTLE_MS);
+      } catch (InterruptedException e) {
+         Thread.currentThread().interrupt();
       }
    }
 
@@ -2256,13 +2625,19 @@ public class ExplorerManager {
     * Moves the stage so that the given pixel position becomes the center of the FOV.
     */
    public void moveStageToPixelPosition(double pixelX, double pixelY) {
-      if (!exploring_ || acquisitionExecutor_ == null) {
+      final ExecutorService session = acquisitionExecutor_;
+      if (!exploring_ || session == null) {
          return;
       }
-      acquisitionExecutor_.submit(() -> {
+      // A second window must not move the stage under the session that is acquiring tiles.
+      final ExplorerManager main = frame_.getExplorerManager();
+      if (main != this && main != null && main.isAcquiring()) {
+         return;
+      }
+      submitUnlessClosed(session, () -> {
          try {
             Point2D.Double target = pixelToStageSessionFrame(pixelX, pixelY);
-            if (target == null) {
+            if (target == null || session.isShutdown()) {
                return;
             }
             studio_.core().setXYPosition(target.x, target.y);
@@ -2388,7 +2763,9 @@ public class ExplorerManager {
             dataSource_.setGeneratedPositionCenters(null);
             redrawOverlay();
          }
-         frame_.setGenerateEnabled(false);
+         if (!viewerOnly_) {
+            frame_.setGenerateEnabled(false);
+         }
          updateRefineZMap();
          return;
       }
@@ -3799,8 +4176,12 @@ public class ExplorerManager {
          pushRefineZMarkers();
          setRefineZStatus("Set Z (" + refineZPointCount() + " points).");
          // Snap the in-focus image off the EDT, then push thumbnails on the EDT.
-         if (acquisitionExecutor_ != null) {
-            acquisitionExecutor_.submit(() -> {
+         final ExecutorService session = acquisitionExecutor_;
+         if (session != null) {
+            submitUnlessClosed(session, () -> {
+               if (session.isShutdown()) {
+                  return;
+               }
                rp.thumb = grabRefineZThumbnail();
                SwingUtilities.invokeLater(this::pushRefineZThumbnails);
             });
@@ -4007,7 +4388,7 @@ public class ExplorerManager {
             smb.zStepUm(settings.sliceZStepUm());
          }
          DefaultSummaryMetadata sm = (DefaultSummaryMetadata) smb.build();
-         // PixelType has no builder method — inject directly into the PropertyMap
+         // PixelType has no builder method - inject directly into the PropertyMap
          return DefaultSummaryMetadata.fromPropertyMap(
                sm.toPropertyMap().copyBuilder()
                      .putString("PixelType",

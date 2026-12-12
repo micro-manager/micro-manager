@@ -1,5 +1,6 @@
 package org.micromanager.explorer;
 
+import java.awt.Color;
 import java.awt.Toolkit;
 import java.awt.event.ActionListener;
 import java.io.File;
@@ -16,6 +17,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
+import javax.swing.JSeparator;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -40,9 +42,11 @@ public class ExplorerFrame extends JFrame {
    private static final int DEFAULT_WIN_X = 100;
    private static final int DEFAULT_WIN_Y = 100;
    private static final String DIALOG_TITLE = "Explorer";
-   // Shared width (px) for the Open Existing / Start / Interrupt / Help buttons, so the two
-   // bottom rows line up. Sized to fit the widest label, "Open Existing".
-   private static final int BUTTON_WIDTH = 114;
+   // Size group giving the Interrupt / Start / Open Existing / Help buttons the width of the
+   // widest one, so the two top rows line up.
+   private static final String BUTTON_SIZE = "sgx explorerButtons";
+   private static final Color INTERRUPT_ACTIVE_COLOR = new Color(200, 30, 30);
+   private static final String SEPARATOR_CONSTRAINTS = "span, growx, gaptop 4, gapbottom 4, wrap";
 
    static final String EXPLORE_TMP_PATH = "ExploreTmpPath";
    static final String EXPLORE_OVERLAP_PERCENT = "ExploreOverlapPercent";
@@ -67,6 +71,7 @@ public class ExplorerFrame extends JFrame {
    private boolean liveSession_ = false;
 
    private JButton stopButton_;
+   private boolean stopButtonDefaultOpaque_;
    private JComboBox<VesselType> vesselCombo_;
 
    // Source of the Z-stack and channel settings. Read once at session start; the radios
@@ -129,10 +134,47 @@ public class ExplorerFrame extends JFrame {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
       setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
-      setLayout(new MigLayout("fillx", "[grow, fill][]"));
+      // Label column + control column; hidemode 3 so hidden panels reserve no space.
+      setLayout(new MigLayout("fillx, hidemode 3", "[][grow]"));
+
+      // Own panel so the buttons stay grouped and centered instead of following the outer
+      // columns; a size group only spans one panel, so all four buttons live in it.
+      final JPanel buttonRow = new JPanel(new MigLayout("insets 0"));
+
+      // Interrupt sits alone on the top row so it is easy to hit during an acquisition.
+      stopButton_ = new JButton("Interrupt");
+      stopButton_.setToolTipText("Interrupt tile acquisition after the current tile finishes.");
+      stopButton_.setEnabled(false);
+      stopButtonDefaultOpaque_ = stopButton_.isOpaque();
+      stopButton_.addActionListener(e -> explorerManager_.interruptAcquisition());
+      buttonRow.add(stopButton_, "span 3, alignx center, " + BUTTON_SIZE + ", wrap");
+
+      JButton startButton = new JButton("Start");
+      startButton.setToolTipText(
+            "Start explore mode. Right-click to select tiles, left-click to acquire.");
+      startButton.addActionListener(e -> explorerManager_.startExplore());
+      buttonRow.add(startButton, BUTTON_SIZE);
+
+      JButton openButton = new JButton("Open Existing");
+      openButton.setToolTipText("Open a previously saved Explorer dataset.");
+      openButton.addActionListener(e -> openExplore());
+      buttonRow.add(openButton, BUTTON_SIZE);
+
+      JButton helpButton = new JButton("Help");
+      helpButton.addActionListener(e -> JOptionPane.showMessageDialog(
+            this,
+            TiledDataViewerInspectorPanelController.EXPLORE_HELP_TEXT
+                  + "\n\n"
+                  + "Images pass through the active Data Processing Pipeline.\n"
+                  + "Configure the pipeline in MM's Data Processing Pipeline window.",
+            "Explorer Help", JOptionPane.PLAIN_MESSAGE));
+      buttonRow.add(helpButton, BUTTON_SIZE);
+      add(buttonRow, "span, align center, wrap");
+
+      add(new JSeparator(), SEPARATOR_CONSTRAINTS);
 
       // Source of the Z-stack and channel settings for each tile. Locked at session start.
-      add(new JLabel("Settings:"), "split 3");
+      add(new JLabel("Settings:"));
       boolean useCurrent = settings_.getBoolean(USE_CURRENT_SETTINGS, false);
       mdaSettingsRadio_ = new JRadioButton("From MDA", !useCurrent);
       currentSettingsRadio_ = new JRadioButton("Current", useCurrent);
@@ -148,10 +190,10 @@ public class ExplorerFrame extends JFrame {
             settings_.putBoolean(USE_CURRENT_SETTINGS, currentSettingsRadio_.isSelected());
       mdaSettingsRadio_.addActionListener(settingsSourceListener);
       currentSettingsRadio_.addActionListener(settingsSourceListener);
-      add(mdaSettingsRadio_);
+      add(mdaSettingsRadio_, "split 2");
       add(currentSettingsRadio_, "wrap");
 
-      add(new JLabel("Tmp Path:"), "split 4");
+      add(new JLabel("Tmp Path:"));
       JTextField tmpPathField = new JTextField(25);
       tmpPathField.setToolTipText(
             "Directory for temporary explore data (uses system temp dir if empty)");
@@ -173,7 +215,7 @@ public class ExplorerFrame extends JFrame {
             settings_.putString(EXPLORE_TMP_PATH, tmpPathField.getText());
          }
       });
-      add(tmpPathField, "growx");
+      add(tmpPathField, "split 3, growx");
 
       JButton fromMdaButton = new JButton("from MDA");
       fromMdaButton.setToolTipText("Copy directory root from MDA Window");
@@ -206,7 +248,7 @@ public class ExplorerFrame extends JFrame {
       });
       add(browseButton, "wrap");
 
-      add(new JLabel("Overlap (%):"), "split 2");
+      add(new JLabel("Overlap (%):"));
       SpinnerNumberModel overlapModel = new SpinnerNumberModel(10, 0, 50, 5);
       JSpinner overlapSpinner = new JSpinner(overlapModel);
       overlapSpinner.setToolTipText(
@@ -217,7 +259,7 @@ public class ExplorerFrame extends JFrame {
       add(overlapSpinner, "wrap");
 
       // Storage backend selector: NDTiff (default), OME-Zarr, or OME-BigTIFF.
-      add(new JLabel("Storage:"), "split 2");
+      add(new JLabel("Storage:"));
       JComboBox<String> storageCombo = new JComboBox<>(new String[]{
             "NDTiff", "OME-Zarr (experimental)", "OME-BigTIFF (experimental)"});
       storageCombo.setToolTipText("<html>Storage backend for acquisitions.<br>"
@@ -248,8 +290,10 @@ public class ExplorerFrame extends JFrame {
       });
       add(storageCombo, "wrap");
 
+      add(new JSeparator(), SEPARATOR_CONSTRAINTS);
+
       // Vessel type selector
-      add(new JLabel("Vessel:"), "split 2");
+      add(new JLabel("Vessel:"));
       vesselCombo_ = new JComboBox<>(VesselType.builtIn().toArray(new VesselType[0]));
       String savedVessel = settings_.getString(VESSEL_TYPE, VesselType.NONE.getName());
       VesselType.builtIn().stream()
@@ -268,7 +312,7 @@ public class ExplorerFrame extends JFrame {
       });
       add(vesselCombo_, "wrap");
 
-      // ── Panel A: simple-vessel corner/center anchor (coverslips) ──────────────
+      // Panel A: simple-vessel corner/center anchor (coverslips)
       simpleAnchorPanel_ = new JPanel(new MigLayout("insets 0"));
       simpleAnchorPanel_.add(new JLabel("Anchor:"));
       for (VesselType.AnchorType at : VesselType.AnchorType.values()) {
@@ -281,10 +325,10 @@ public class ExplorerFrame extends JFrame {
          simpleAnchorPanel_.add(btn);
       }
       simpleAnchorPanel_.setVisible(false);
-      add(simpleAnchorPanel_, "growx, wrap");
+      add(simpleAnchorPanel_, "span, growx, wrap");
 
-      // ── Panel B: multi-well anchor (HCS calibration + well selector) ──────────
-      wellAnchorPanel_ = new JPanel(new MigLayout("insets 0, fillx"));
+      // Panel B: multi-well anchor (HCS calibration + well selector)
+      wellAnchorPanel_ = new JPanel(new MigLayout("insets 0"));
       wellAnchorPanel_.add(new JLabel("HCS cal:"));
       hcsStatusLabel_ = new JLabel("Not found");
       wellAnchorPanel_.add(hcsStatusLabel_, "wrap");
@@ -307,10 +351,13 @@ public class ExplorerFrame extends JFrame {
       });
       wellAnchorPanel_.add(setWellAnchorButton_, "wrap");
       wellAnchorPanel_.setVisible(false);
-      add(wellAnchorPanel_, "growx, wrap");
+      add(wellAnchorPanel_, "span, growx, wrap");
 
-      // Create Positions panel (live session only).
-      final JPanel positionPanel = new JPanel(new MigLayout("insets 0, fillx"));
+      add(new JSeparator(), SEPARATOR_CONSTRAINTS);
+
+      // Create Positions panel (live session only). Row 1 sets up the drawing, row 2 acts
+      // on the drawn ROI.
+      final JPanel positionPanel = new JPanel(new MigLayout("insets 0, fillx, hidemode 3"));
       createPositionsButton_ = new JButton("Create Positions");
       createPositionsButton_.setToolTipText(
             "Draw an ROI on the image, then add a tiled position list covering it.");
@@ -338,7 +385,7 @@ public class ExplorerFrame extends JFrame {
             explorerManager_.updatePositionPreview(withinVesselCheck_.isSelected());
          }
       });
-      positionPanel.add(withinVesselCheck_);
+      positionPanel.add(withinVesselCheck_, "wrap");
 
       generatePositionsButton_ = new JButton("Add to Position List");
       generatePositionsButton_.setToolTipText(
@@ -346,7 +393,9 @@ public class ExplorerFrame extends JFrame {
       generatePositionsButton_.setEnabled(false);
       generatePositionsButton_.addActionListener(e ->
             explorerManager_.createPositionsFromRoi(withinVesselCheck_.isSelected()));
-      positionPanel.add(generatePositionsButton_);
+      positionPanel.add(generatePositionsButton_, "span, split 3");
+
+      buildRefineZPanel(positionPanel);
 
       clearRoiButton_ = new JButton("Clear");
       clearRoiButton_.setToolTipText("Clear the drawn ROI");
@@ -357,8 +406,6 @@ public class ExplorerFrame extends JFrame {
          setPositionStatus("Draw an ROI.");
       });
       positionPanel.add(clearRoiButton_, "wrap");
-
-      buildRefineZPanel(positionPanel);
 
       // A read-only, word-wrapping JTextArea styled as a label: long status/Note text wraps to
       // multiple lines (reporting its true height to the layout, so nothing is clipped) instead
@@ -376,47 +423,7 @@ public class ExplorerFrame extends JFrame {
       positionStatusLabel_.setFont(UIManager.getFont("Label.font"));
       // wmin 0 lets the cell shrink with the panel; wmax caps the width so text wraps.
       positionPanel.add(positionStatusLabel_, "span, growx, wmin 0, wmax 400, wrap");
-      add(positionPanel, "growx, wrap");
-
-      // "Open Existing" gets its own centered row; Start/Interrupt/Help share the one below.
-      // Both rows span the frame's two columns and are centered, so the buttons keep their
-      // preferred width instead of being stretched by the growing first column.
-      JButton openButton = new JButton("Open Existing");
-      openButton.setToolTipText("Open a previously saved Explorer dataset.");
-      openButton.addActionListener(e -> openExplore());
-      // All four buttons share one fixed width so the two rows line up. BUTTON_WIDTH is the
-      // preferred width of the widest label ("Open Existing"); an explicit width is needed
-      // because the layout's first column is "[grow, fill]" and would otherwise stretch them.
-      add(openButton, "span, align center, w " + BUTTON_WIDTH + "!, wrap");
-
-      // The three buttons live in their own panel so they stay grouped with even gaps: a
-      // "split 3" row in the outer layout spreads them across the frame's full width instead.
-      final JPanel buttonRow = new JPanel(new MigLayout("insets 0"));
-
-      JButton startButton = new JButton("Start");
-      startButton.setToolTipText(
-            "Start explore mode. Right-click to select tiles, left-click to acquire.");
-      startButton.addActionListener(e -> explorerManager_.startExplore());
-      buttonRow.add(startButton, "w " + BUTTON_WIDTH + "!");
-
-      stopButton_ = new JButton("Interrupt");
-      stopButton_.setToolTipText("Interrupt tile acquisition after the current tile finishes.");
-      stopButton_.setEnabled(false);
-      stopButton_.addActionListener(e -> explorerManager_.interruptAcquisition());
-      buttonRow.add(stopButton_, "w " + BUTTON_WIDTH + "!");
-
-      JButton helpButton = new JButton("Help");
-      helpButton.addActionListener(e -> JOptionPane.showMessageDialog(
-            this,
-            TiledDataViewerInspectorPanelController.EXPLORE_HELP_TEXT
-                  + "\n\n"
-                  + "Images pass through the active Data Processing Pipeline.\n"
-                  + "Configure the pipeline in MM's Data Processing Pipeline window.",
-            "Explorer Help", JOptionPane.PLAIN_MESSAGE));
-      buttonRow.add(helpButton, "w " + BUTTON_WIDTH + "!");
-      // "w pref!" keeps the panel at its own width: the outer layout is "fillx", which would
-      // otherwise stretch it across the frame and leave its buttons bunched on the left.
-      add(buttonRow, "span, align center, w pref!, wrap");
+      add(positionPanel, "span, growx, wrap");
 
       pack();
    }
@@ -430,7 +437,13 @@ public class ExplorerFrame extends JFrame {
          if (parent != null) {
             FileDialogs.storePath(FileDialogs.MM_DATA_SET, parent);
          }
-         explorerManager_.openExplore(result.getAbsolutePath());
+         // The window's own manager runs one session, live or opened. Further datasets get
+         // a viewer-only manager each, so they can be open at the same time.
+         if (explorerManager_.isExploring()) {
+            new ExplorerManager(studio_, this, true).openExplore(result.getAbsolutePath());
+         } else {
+            explorerManager_.openExplore(result.getAbsolutePath());
+         }
       }
    }
 
@@ -440,9 +453,17 @@ public class ExplorerFrame extends JFrame {
     */
    public void setAcquisitionInProgress(boolean inProgress) {
       SwingUtilities.invokeLater(() -> {
-         if (stopButton_ != null) {
-            stopButton_.setEnabled(inProgress);
+         if (stopButton_ == null) {
+            return;
          }
+         stopButton_.setEnabled(inProgress);
+         // Flat fill: the Windows look and feel ignores the background of a normal JButton.
+         stopButton_.setContentAreaFilled(!inProgress);
+         stopButton_.setOpaque(inProgress || stopButtonDefaultOpaque_);
+         stopButton_.setBackground(inProgress
+               ? INTERRUPT_ACTIVE_COLOR : UIManager.getColor("Button.background"));
+         stopButton_.setForeground(inProgress
+               ? Color.WHITE : UIManager.getColor("Button.foreground"));
       });
    }
 
@@ -470,7 +491,7 @@ public class ExplorerFrame extends JFrame {
     */
    public void setHcsCalibrationStatus(boolean found) {
       SwingUtilities.invokeLater(() -> {
-         hcsStatusLabel_.setText(found ? "Found ✓" : "Not found");
+         hcsStatusLabel_.setText(found ? "Found" : "Not found");
          updateAnchorPanels();
       });
    }
@@ -634,7 +655,7 @@ public class ExplorerFrame extends JFrame {
             + "across the generated positions.");
       refineZButton_.setEnabled(false);
       refineZButton_.addActionListener(e -> explorerManager_.showRefineZFrame());
-      parent.add(refineZButton_, "wrap");
+      parent.add(refineZButton_);
    }
 
    /** Enables the "Refine Z..." button when a position preview exists to refine over. */

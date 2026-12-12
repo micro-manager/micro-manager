@@ -23,7 +23,7 @@ public final class VesselType {
    private final String name;
    private final double widthUm;
    private final double heightUm;
-   // Multi-well fields — all zero for simple coverslips.
+   // Multi-well fields - all zero for simple coverslips.
    private final int wellCols;
    private final int wellRows;
    private final double wellWidthUm;
@@ -35,7 +35,7 @@ public final class VesselType {
    private final boolean wellsCircular;
 
    /**
-    * Full constructor — use for multi-well plates.
+    * Full constructor - use for multi-well plates.
     * Set wellCols/wellRows to 0 for simple rectangle vessels.
     */
    public VesselType(String name, double widthUm, double heightUm,
@@ -63,7 +63,7 @@ public final class VesselType {
       this(name, widthUm, heightUm, 0, 0, 0, 0, 0, 0, 0, 0, false);
    }
 
-   // ── Built-in types ──────────────────────────────────────────────────────────
+   // -- Built-in types ----------------------------------------------------------
 
    public static final VesselType NONE =
          new VesselType("None", 0, 0);
@@ -94,19 +94,19 @@ public final class VesselType {
             WELL_6, WELL_24, WELL_96, WELL_384);
    }
 
-   // ── Static well-label utilities ──────────────────────────────────────────────
+   // -- Static well-label utilities ----------------------------------------------
 
-   /** Returns the row label for the given 0-based row index: 0 → "A", 1 → "B", … */
+   /** Returns the row label for the given 0-based row index: 0 -> "A", 1 -> "B", ... */
    public static String getRowLabel(int row) {
       return String.valueOf((char) ('A' + row));
    }
 
-   /** Returns the well label for 0-based row/col: (0,0) → "A1", (1,11) → "B12", … */
+   /** Returns the well label for 0-based row/col: (0,0) -> "A1", (1,11) -> "B12", ... */
    public static String getWellLabel(int row, int col) {
       return getRowLabel(row) + (col + 1);
    }
 
-   // ── Accessors ────────────────────────────────────────────────────────────────
+   // -- Accessors ----------------------------------------------------------------
 
    public String getName() {
       return name;

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.TimeUnit;
 
 public class CoalescentExecutor {
 
@@ -26,6 +27,24 @@ public class CoalescentExecutor {
    
    public void shutdownNow() {
       executor_.shutdownNow();
+   }
+
+   /**
+    * Stops accepting tasks and drops the queued ones, but lets a running task finish instead
+    * of interrupting it.
+    */
+   public void shutdown() {
+      executor_.shutdown();
+      synchronized (this) {
+         // Queued wrappers find nothing to run and return at once.
+         coalescedRunnables_.clear();
+         skipCounts_.clear();
+      }
+   }
+
+   /** Waits for the running task to end after a shutdown; false when the time ran out. */
+   public boolean awaitTermination(long timeout, TimeUnit unit) throws InterruptedException {
+      return executor_.awaitTermination(timeout, unit);
    }
 
    public void submitNonCoalescent(Runnable r) {

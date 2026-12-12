@@ -2,11 +2,13 @@ package org.micromanager.stitch;
 
 import com.google.common.eventbus.Subscribe;
 import java.awt.Dialog;
+import java.awt.Font;
 import java.awt.Point;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -30,6 +32,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JProgressBar;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
@@ -53,6 +56,7 @@ import org.micromanager.display.internal.event.DataViewerWillCloseEvent;
 import org.micromanager.exporttiles.ChannelUtils;
 import org.micromanager.exporttiles.TileAligner;
 import org.micromanager.exporttiles.TileBlender;
+import org.micromanager.exporttiles.TileSeams;
 import org.micromanager.imageprocessing.ImageTransformUtils;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.ndtiffstorage.MultiresNDTiffAPI;
@@ -136,6 +140,7 @@ public class StitchFrame extends JDialog {
    private static final String PREF_OUTPUT_DIR = "outputDir";
    private static final String PREF_NAME_PREFIX = "namePrefix";
    private static final String PREF_MAX_DISPLACEMENT = "maxDisplacement";
+   private static final String PREF_WARN_CALIBRATION = "warnCalibration";
 
    private final Studio studio_;
    private final DisplayWindow displayWindow_;
@@ -155,12 +160,16 @@ public class StitchFrame extends JDialog {
    private JLabel maxDisplacementLabel_;
    private JCheckBox correctOrientationCheck_;
    private JCheckBox alignCheck_;
+   private JCheckBox warnCalibrationCheck_;
    private JCheckBox blendCheck_;
    private JComboBox<String> saveFormatCombo_;
    private JTextField outputDirField_;
    private JButton browseButton_;
    private JTextField namePrefixField_;
    private JTextField maxDisplacementField_;
+   // Step correction measured by the last t=0 alignment; written and read on the export thread.
+   private double[] stepCorrection_;
+   private int[] stepPairCounts_;
    private boolean registeredForEvents_ = false;
 
    /**
@@ -256,7 +265,24 @@ public class StitchFrame extends JDialog {
       add(maxDisplacementLabel_);
       maxDisplacementField_ = new JTextField(6);
       maxDisplacementField_.setText(settings_.getString(PREF_MAX_DISPLACEMENT, ""));
+      String maxDisplacementTip = "<html>How far the measured offset between two neighbouring"
+            + " tiles may differ from the<br>typical offset of all neighbours. Pairs beyond"
+            + " this are ignored and those tiles are<br>placed at the typical offset."
+            + " Leave empty for no limit.</html>";
+      maxDisplacementLabel_.setToolTipText(maxDisplacementTip);
+      maxDisplacementField_.setToolTipText(maxDisplacementTip);
       add(maxDisplacementField_, "growx, wrap");
+
+      // Also the way back from the warning dialog's "Do not show this again".
+      add(new JLabel(""));
+      warnCalibrationCheck_ = new JCheckBox("Warn when tiles disagree with the calibration");
+      warnCalibrationCheck_.setSelected(settings_.getBoolean(PREF_WARN_CALIBRATION, true));
+      warnCalibrationCheck_.setToolTipText("<html>After aligning, report when neighbouring"
+            + " tiles are consistently offset from<br>where the stage positions and pixel"
+            + " size calibration put them.</html>");
+      warnCalibrationCheck_.addActionListener((ActionEvent e) -> settings_.putBoolean(
+            PREF_WARN_CALIBRATION, warnCalibrationCheck_.isSelected()));
+      add(warnCalibrationCheck_, "wrap");
 
       // Blend
       add(new JLabel(""));
@@ -395,6 +421,7 @@ public class StitchFrame extends JDialog {
       alignZCombo_.setEnabled(align && numZ > 1);
       maxDisplacementLabel_.setEnabled(align);
       maxDisplacementField_.setEnabled(align);
+      warnCalibrationCheck_.setEnabled(align);
    }
 
    private void chooseSaveDir() {
@@ -562,6 +589,10 @@ public class StitchFrame extends JDialog {
          // the per-tile pixel transform AND tile placement (they can never diverge).
          int[] correction = null;
          StitchDataProviderAdapter.OrientationModel orientationModel = null;
+         AffineTransform calibrationAffine = null;
+         int[] placementOp = null;
+         stepCorrection_ = null;
+         stepPairCounts_ = null;
          if (doCorrectOrientation) {
             // resolveOrientation shows its own user-facing message (and returns null) when it
             // cannot proceed -- either no affine at all, or a miscalibrated one -- so no
@@ -570,6 +601,8 @@ public class StitchFrame extends JDialog {
             if (resolved != null) {
                correction = resolved.pixelOp;
                orientationModel = resolved.model;
+               calibrationAffine = resolved.affine;
+               placementOp = resolved.placementOp;
                int rot = correction != null ? correction[0] : 0;
                boolean mir = correction != null && correction[1] != 0;
                // Breadcrumb: the correction is whatever the affine encodes. A mirrored
@@ -640,6 +673,8 @@ public class StitchFrame extends JDialog {
                   canvasW, canvasH, doBlend, doAlign, finalCorrection, finalMaxDisplacement,
                   toStack, toTiled, backend, destPath, datasetName, exportAlignZ,
                   sourceDisplaySettings, bar, statusLabel, progressDialog);
+            showCalibrationWarning(sourceWindow, stepCorrection_, stepPairCounts_,
+                  calibrationAffine, placementOp);
          } catch (OutOfMemoryError oom) {
             // OutOfMemoryError is an Error, not an Exception, so it would otherwise
             // escape the catch below and kill the export thread silently.
@@ -1015,6 +1050,8 @@ public class StitchFrame extends JDialog {
                SwingUtilities.invokeLater(() -> statusLabel.setText(msg));
             } else {
                String stats = t0Aligner.getLastAlignmentStats();
+               stepCorrection_ = t0Aligner.getLastStepCorrection();
+               stepPairCounts_ = t0Aligner.getLastStepPairCounts();
                // Labelled t=1 to match the 1-based numbering used for the other time
                // points below; this is the first one, precomputed before the loop.
                studio_.logs().logMessage("Stitch alignment t=1: " + stats);
@@ -1663,6 +1700,7 @@ public class StitchFrame extends JDialog {
          }
          compositor = new TileBlender(adapter, new JSONObject(),
                tzAxes, effectiveChNames, noFeatherMD);
+         compositor.setFeather(false);
       } else {
          compositor = new TileBlender(adapter, new JSONObject(),
                tzAxes, effectiveChNames, sourceMD);
@@ -2368,8 +2406,6 @@ public class StitchFrame extends JDialog {
       boolean doMirror = correction != null && correction[1] != 0;
       int rotationDeg = correction != null ? correction[0] : 0;
       boolean needsTransform = correction != null && (doMirror || rotationDeg != 0);
-      // swapTileDims governs stepX/stepY axis swap for 90/270° rotations
-      boolean swapTileDims = rotationDeg == 90 || rotationDeg == 270;
       // Canvas dims are already corrected by the caller
       int corrCanvasW = canvasW;
       int corrCanvasH = canvasH;
@@ -2377,107 +2413,123 @@ public class StitchFrame extends JDialog {
       Object targetZ = baseAxes.get("z");
       Object targetT = baseAxes.get(Coords.TIME_POINT);
 
-      int processed = 0;
-      Set<HashMap<String, Object>> allAxes = adapter.getAxesSet();
-      int total = allAxes.size();
-
-      int probedTileW = 0;
-      int probedTileH = 0;
-      JSONObject summaryMD = adapter.getSummaryMetadata();
-      int overlapX = summaryMD != null ? summaryMD.optInt("GridPixelOverlapX", 0) : 0;
-      int overlapY = summaryMD != null ? summaryMD.optInt("GridPixelOverlapY", 0) : 0;
-
-      for (HashMap<String, Object> axes : allAxes) {
+      // The tiles of this channel / z / time point, in a fixed order.
+      List<HashMap<String, Object>> selected = new ArrayList<>();
+      for (HashMap<String, Object> axes : adapter.getAxesSet()) {
          // Skip if z or time axis is present AND differs from target
          Object axisZ = axes.get("z");
          if (axisZ != null && targetZ != null && !targetZ.equals(axisZ)) {
-            processed++;
             continue;
          }
          Object axisT = axes.get(Coords.TIME_POINT);
          if (axisT != null && targetT != null && !targetT.equals(axisT)) {
-            processed++;
             continue;
          }
-         // Filter to the requested channel name.  Channel values can be String (named
-         // channels) or Integer (unnamed channels stored as index), so use the same
-         // matching logic as TileBlender/TileAligner.
-         // For RGB (channelName == null), skip this filter entirely — RGB datasets can
-         // still carry a channel axis (e.g. "Default") that must not cause tiles to be dropped.
-         if (channelName != null) {
-            Object axisChannel = axes.get("channel");
-            if (!ChannelUtils.channelValuesMatch(
-                  channelName, axisChannel)) {
-               processed++;
-               continue;
-            }
+         // Channel values can be String (named channels) or Integer (stored as index).
+         // For RGB (channelName == null) a channel axis must not cause tiles to be dropped.
+         if (channelName != null
+               && !ChannelUtils.channelValuesMatch(channelName, axes.get("channel"))) {
+            continue;
          }
-
-         Object rowObj = axes.get("row");
-         Object colObj = axes.get("column");
-         if (!(rowObj instanceof Integer) || !(colObj instanceof Integer)) {
+         if (!(axes.get("row") instanceof Integer) || !(axes.get("column") instanceof Integer)) {
             studio.logs().logMessage("Stitch: skipping tile - missing row/col axes=" + axes);
-            processed++;
             continue;
          }
-         final int row = (Integer) rowObj;
-         final int col = (Integer) colObj;
+         selected.add(axes);
+      }
+      selected.sort((a, b) -> {
+         int byRow = Integer.compare((Integer) a.get("row"), (Integer) b.get("row"));
+         return byRow != 0 ? byRow
+               : Integer.compare((Integer) a.get("column"), (Integer) b.get("column"));
+      });
+      final int total = selected.size();
+
+      // Tile dimensions, from the first tile that can be read.
+      int tw = 0;
+      int th = 0;
+      for (HashMap<String, Object> axes : selected) {
+         TaggedImage probe = adapter.getImage(axes, 0);
+         if (probe == null || probe.pix == null) {
+            continue;
+         }
+         int nPix;
+         if (probe.pix instanceof short[]) {
+            nPix = ((short[]) probe.pix).length;
+         } else if (probe.pix instanceof byte[]) {
+            nPix = isRgb ? ((byte[]) probe.pix).length / 4 : ((byte[]) probe.pix).length;
+         } else {
+            continue;
+         }
+         int tagW = probe.tags != null ? probe.tags.optInt("Width", 0) : 0;
+         if (tagW > 0 && nPix % tagW == 0) {
+            tw = tagW;
+            th = nPix / tagW;
+         } else {
+            tw = (int) Math.sqrt(nPix);
+            th = tw;
+         }
+         break;
+      }
+      // A 90/270 deg rotation swaps the tile's dimensions and the overlap that goes with each.
+      final boolean swapTileDims = rotationDeg == 90 || rotationDeg == 270;
+      JSONObject summaryMD = adapter.getSummaryMetadata();
+      final int overlapX = summaryMD != null ? summaryMD.optInt("GridPixelOverlapX", 0) : 0;
+      final int overlapY = summaryMD != null ? summaryMD.optInt("GridPixelOverlapY", 0) : 0;
+      final int tilePaintW = swapTileDims ? th : tw;
+      final int tilePaintH = swapTileDims ? tw : th;
+      // Corrected step accounts for overlap in corrected-tile space
+      final int stepX = swapTileDims ? (th - overlapY) : (tw - overlapX);
+      final int stepY = swapTileDims ? (tw - overlapX) : (th - overlapY);
+
+      // Where each tile goes: aligned origins when provided, otherwise the nominal grid.
+      int[] destXs = new int[total];
+      int[] destYs = new int[total];
+      for (int i = 0; i < total; i++) {
+         int row = (Integer) selected.get(i).get("row");
+         int col = (Integer) selected.get(i).get("column");
+         Point2D.Float origin =
+               tileOrigins != null ? tileOrigins.get(new Point(col, row)) : null;
+         destXs[i] = origin != null ? (int) Math.floor(origin.x) : col * stepX;
+         destYs[i] = origin != null ? (int) Math.floor(origin.y) : row * stepY;
+      }
+      // Overlapping pixels are taken from one tile each, independent of drawing order.
+      final TileSeams seams = new TileSeams(destXs, destYs, tilePaintW, tilePaintH);
+      final int elementsPerPixel = isRgb ? 4 : 1;
+
+      for (int i = 0; i < total && tw > 0; i++) {
+         HashMap<String, Object> axes = selected.get(i);
+         final int row = (Integer) axes.get("row");
+         final int col = (Integer) axes.get("column");
+         if (progress != null) {
+            progress.accept((i + 1) * 100 / total);
+         }
 
          TaggedImage tile = adapter.getImage(axes, 0);
          if (tile == null || tile.pix == null) {
             studio.logs().logMessage("Stitch: null tile at row=" + row + " col=" + col);
-            processed++;
             continue;
          }
-
-         // Determine pixel count; skip unsupported pixel types.
-         // For RGB (byte[], 4 bytes per pixel) nPix = byte count / 4.
-         int nPix;
-         if (tile.pix instanceof short[]) {
-            nPix = ((short[]) tile.pix).length;
-         } else if (tile.pix instanceof byte[]) {
-            int nBytes = ((byte[]) tile.pix).length;
-            nPix = isRgb ? nBytes / 4 : nBytes;
-         } else {
+         if (!(tile.pix instanceof short[]) && !(tile.pix instanceof byte[])) {
             studio.logs().logMessage("Stitch: skipping tile - unsupported pix type "
                   + tile.pix.getClass().getSimpleName());
-            processed++;
             continue;
          }
-         studio.logs().logDebugMessage("Stitch: tile row=" + row + " col=" + col
-               + " pix=" + tile.pix.getClass().getSimpleName()
-               + " len=" + Array.getLength(tile.pix)
-               + " nPix=" + nPix
-               + " tags=" + (tile.tags != null ? tile.tags.toString() : "null"));
-
-         // Probe tile dimensions on first valid tile
-         if (probedTileW == 0 && tile.tags != null) {
-            probedTileW = tile.tags.optInt("Width", 0);
-            if (probedTileW > 0 && nPix % probedTileW == 0) {
-               probedTileH = nPix / probedTileW;
-            }
+         if (Array.getLength(tile.pix) != tw * th * elementsPerPixel) {
+            studio.logs().logMessage("Stitch: skipping tile at row=" + row + " col=" + col
+                  + " - size differs from the other tiles");
+            continue;
          }
-         int tw = probedTileW > 0 ? probedTileW : (int) Math.sqrt(nPix);
-         int th = probedTileH > 0 ? probedTileH : tw;
 
          // Apply orientation correction to the tile pixels
          Object tilePix = tile.pix;
-         int tilePaintW = tw;
-         int tilePaintH = th;
          if (needsTransform) {
             int bpp = isRgb ? 4 : (is16bit ? 2 : 1);
-            Object[] transformed = ImageTransformUtils.transformPixels(
-                  tilePix, tw, th, bpp, doMirror, rotationDeg);
-            tilePix = transformed[0];
-            tilePaintW = (Integer) transformed[1];
-            tilePaintH = (Integer) transformed[2];
+            tilePix = ImageTransformUtils.transformPixels(
+                  tilePix, tw, th, bpp, doMirror, rotationDeg)[0];
          }
 
-         // Allocate canvas on first valid tile (using corrected dims)
+         // Allocate canvas on first valid tile
          if (canvas16 == null && canvas8 == null && canvasRgb == null) {
-            studio.logs().logDebugMessage("Stitch: allocating canvas corrCanvasW=" + corrCanvasW
-                  + " corrCanvasH=" + corrCanvasH + " isRgb=" + isRgb + " is16bit=" + is16bit
-                  + " tilePaintW=" + tilePaintW + " tilePaintH=" + tilePaintH);
             if (isRgb) {
                canvasRgb = new byte[corrCanvasW * corrCanvasH * 4];
             } else if (is16bit) {
@@ -2486,57 +2538,44 @@ public class StitchFrame extends JDialog {
                canvas8 = new byte[corrCanvasW * corrCanvasH];
             }
          }
-
-         // Corrected step accounts for overlap in corrected-tile space
-         int stepX = swapTileDims ? (th - overlapY) : (tw - overlapX);
-         int stepY = swapTileDims ? (tw - overlapX) : (th - overlapY);
-
-         // Tile origin: use aligned origins when provided, otherwise nominal grid position
-         int destX;
-         int destY;
-         if (tileOrigins != null) {
-            Point2D.Float origin = tileOrigins.get(new Point(col, row));
-            destX = origin != null ? Math.round(origin.x) : col * stepX;
-            destY = origin != null ? Math.round(origin.y) : row * stepY;
-         } else {
-            destX = col * stepX;
-            destY = row * stepY;
+         final Object canvas = canvasRgb != null ? canvasRgb
+               : (canvas16 != null ? (Object) canvas16 : canvas8);
+         if (canvas.getClass() != tilePix.getClass()) {
+            studio.logs().logMessage("Stitch: skipping tile at row=" + row + " col=" + col
+                  + " - pixel type differs from the other tiles");
+            continue;
          }
+
          // Clip copy region to canvas bounds, handling negative origins from alignment.
+         final int destX = destXs[i];
+         final int destY = destYs[i];
          int srcX0 = Math.max(0, -destX);
          int srcY0 = Math.max(0, -destY);
          int dstX0 = Math.max(0, destX);
          int dstY0 = Math.max(0, destY);
          int copyW = Math.min(tilePaintW - srcX0, corrCanvasW - dstX0);
          int copyH = Math.min(tilePaintH - srcY0, corrCanvasH - dstY0);
-         if (copyW <= 0 || copyH <= 0) {
-            processed++;
-            continue;
-         }
          for (int ty = 0; ty < copyH; ty++) {
-            if (canvas16 != null) {
-               int srcOff = (srcY0 + ty) * tilePaintW + srcX0;
-               int dstOff = (dstY0 + ty) * corrCanvasW + dstX0;
-               System.arraycopy(tilePix, srcOff, canvas16, dstOff, copyW);
-            } else if (canvas8 != null) {
-               int srcOff = (srcY0 + ty) * tilePaintW + srcX0;
-               int dstOff = (dstY0 + ty) * corrCanvasW + dstX0;
-               System.arraycopy(tilePix, srcOff, canvas8, dstOff, copyW);
-            } else if (canvasRgb != null) {
-               // RGB: offsets and lengths are in bytes (4 bytes per pixel)
-               int srcOff = ((srcY0 + ty) * tilePaintW + srcX0) * 4;
-               int dstOff = ((dstY0 + ty) * corrCanvasW + dstX0) * 4;
-               System.arraycopy(tilePix, srcOff, canvasRgb, dstOff, copyW * 4);
+            int py = dstY0 + ty;
+            int tx = 0;
+            while (tx < copyW) {
+               if (!seams.owns(i, dstX0 + tx, py)) {
+                  tx++;
+                  continue;
+               }
+               int runStart = tx;
+               while (tx < copyW && seams.owns(i, dstX0 + tx, py)) {
+                  tx++;
+               }
+               int srcOff = (srcY0 + ty) * tilePaintW + srcX0 + runStart;
+               int dstOff = py * corrCanvasW + dstX0 + runStart;
+               System.arraycopy(tilePix, srcOff * elementsPerPixel, canvas,
+                     dstOff * elementsPerPixel, (tx - runStart) * elementsPerPixel);
             }
          }
 
          studio.logs().logDebugMessage("Stitch: tile row=" + row + " col=" + col
                + " destX=" + destX + " destY=" + destY);
-         processed++;
-         final int pct = total > 0 ? processed * 100 / total : 100;
-         if (progress != null) {
-            progress.accept(pct);
-         }
       }
 
       if (canvas16 != null) {
@@ -2669,12 +2708,93 @@ public class StitchFrame extends JDialog {
    private static final class ResolvedOrientation {
       final int[] pixelOp;                                   // {rotation, mirror} or null
       final StitchDataProviderAdapter.OrientationModel model; // placement model or null
+      final AffineTransform affine;                           // the pixelSizeAffine used
+      final int[] placementOp;                                // {rotation, mirror} behind model
 
       ResolvedOrientation(int[] pixelOp,
-                          StitchDataProviderAdapter.OrientationModel model) {
+                          StitchDataProviderAdapter.OrientationModel model,
+                          AffineTransform affine, int[] placementOp) {
          this.pixelOp = pixelOp;
          this.model = model;
+         this.affine = affine;
+         this.placementOp = placementOp;
       }
+   }
+
+   /**
+    * Tells the user, without blocking, that alignment found the tiles consistently offset
+    * from their stage positions, and suggests a corrected pixel-size affine when one is known.
+    *
+    * @param stepCorrection {@link TileAligner#getLastStepCorrection()}, or null for no warning
+    * @param pairCounts     {@link TileAligner#getLastStepPairCounts()}, or null if unknown
+    * @param affine         the pixelSizeAffine that placed the tiles, or null
+    * @param placementOp    {rotation, mirror} orientation used for placement, or null
+    */
+   private void showCalibrationWarning(Window owner, double[] stepCorrection, int[] pairCounts,
+                                       AffineTransform affine, int[] placementOp) {
+      if (stepCorrection == null || !settings_.getBoolean(PREF_WARN_CALIBRATION, true)) {
+         return;
+      }
+      final double[] c = stepCorrection;
+      StringBuilder msg = new StringBuilder();
+      msg.append("Neighbouring tiles are consistently offset from where their stage positions"
+            + "\nand the pixel size calibration put them:\n\n");
+      msg.append(String.format("   one tile to the right:  %+.2f%% distance, %+.2f deg%n",
+            100.0 * (Math.hypot(c[0], c[2]) - 1.0), Math.toDegrees(Math.atan2(c[2], c[0]))));
+      msg.append(String.format("   one tile down:          %+.2f%% distance, %+.2f deg%n%n",
+            100.0 * (Math.hypot(c[1], c[3]) - 1.0), Math.toDegrees(Math.atan2(-c[1], c[3]))));
+      if (pairCounts != null) {
+         msg.append(String.format("Measured on %d horizontal and %d vertical tile pairs.%n%n",
+               pairCounts[0], pairCounts[1]));
+      }
+      msg.append("Alignment corrected for this, so the stitched image is not affected.\n"
+            + "The pixel size calibration for this optical path is probably slightly off.\n");
+      if (affine != null && placementOp != null) {
+         // Canvas steps are M = O * A^-1 times stage steps; measured ones are C * M.
+         // So the affine that explains them is A' = A * O^-1 * C^-1 * O.
+         AffineTransform o = ImageTransformUtils.orientationAffine(
+               placementOp[0], placementOp[1] != 0);
+         AffineTransform suggested = new AffineTransform(
+               affine.getScaleX(), affine.getShearY(), affine.getShearX(), affine.getScaleY(),
+               0, 0);
+         try {
+            suggested.concatenate(o.createInverse());
+            suggested.concatenate(new AffineTransform(c[0], c[2], c[1], c[3], 0, 0)
+                  .createInverse());
+            suggested.concatenate(o);
+            msg.append(String.format("%nThis affine transform would fit the data"
+                  + " (Devices > Pixel Size Calibration):%n%n"
+                  + "   suggested:  %10.6f  %10.6f%n               %10.6f  %10.6f%n%n"
+                  + "   current:    %10.6f  %10.6f%n               %10.6f  %10.6f%n",
+                  suggested.getScaleX(), suggested.getShearX(),
+                  suggested.getShearY(), suggested.getScaleY(),
+                  affine.getScaleX(), affine.getShearX(),
+                  affine.getShearY(), affine.getScaleY()));
+         } catch (NoninvertibleTransformException ex) {
+            studio_.logs().logError(ex, "Stitch: could not derive a suggested affine");
+         }
+      } else {
+         msg.append("If the camera is rotated relative to the stage, enabling"
+               + "\n\"Correct camera orientation\" may help.\n");
+      }
+      final String text = msg.toString();
+      studio_.logs().logMessage("Stitch: " + text);
+      SwingUtilities.invokeLater(() -> {
+         JTextArea area = new JTextArea(text);
+         area.setEditable(false);
+         area.setOpaque(false);
+         area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, area.getFont().getSize()));
+         JCheckBox dontShow = new JCheckBox("Do not show this again");
+         dontShow.addActionListener(e -> {
+            settings_.putBoolean(PREF_WARN_CALIBRATION, !dontShow.isSelected());
+            warnCalibrationCheck_.setSelected(!dontShow.isSelected());
+         });
+         JOptionPane pane = new JOptionPane(new Object[] {area, dontShow},
+               JOptionPane.WARNING_MESSAGE);
+         JDialog dialog = pane.createDialog(owner, "Stitch: check pixel size calibration");
+         dialog.setModal(false);
+         dialog.setVisible(true);
+      });
    }
 
    /**
@@ -2751,7 +2871,7 @@ public class StitchFrame extends JDialog {
       // A pixelOp that collapses to identity means "no per-tile pixel transform".
       int[] effectivePixelOp =
             (pixelOp[0] == 0 && pixelOp[1] == 0) ? null : pixelOp;
-      return new ResolvedOrientation(effectivePixelOp, model);
+      return new ResolvedOrientation(effectivePixelOp, model, affine, placementOp);
    }
 
    /**

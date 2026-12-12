@@ -29,6 +29,9 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.prefs.Preferences;
@@ -79,6 +82,10 @@ public class TiledDataViewer implements TiledDataViewerAPI {
    private volatile TiledDataViewerAcqInterface acq_;
    private JSONObject summaryMetadata_;
    private volatile boolean closed_ = false;
+   private final AtomicBoolean closeStarted_ = new AtomicBoolean(false);
+   // Released by close() once the render executors below have been told to stop.
+   private final CountDownLatch renderShutdown_ = new CountDownLatch(1);
+   private volatile CoalescentExecutor[] stoppedRenderers_ = new CoalescentExecutor[0];
 
    private Function<JSONObject, Long> readTimeFunction_ = null;
    private Function<JSONObject, Double> readZFunction_ = null;
@@ -877,6 +884,9 @@ public class TiledDataViewer implements TiledDataViewerAPI {
     *
     */
    public void close() {
+      if (!closeStarted_.compareAndSet(false, true)) {
+         return;
+      }
       new Thread(new Runnable() {
          @Override
          public void run() {
@@ -895,8 +905,13 @@ public class TiledDataViewer implements TiledDataViewerAPI {
                //make everything else close
                guiManager_.shutdown();
 
-               displayCalculationExecutor_.shutdownNow();
-               overlayCalculationExecutor_.shutdownNow();
+               // Not shutdownNow(): interrupting a thread in a file read closes that file's
+               // channel for good, which breaks storage that is still to be finalized.
+               displayCalculationExecutor_.shutdown();
+               overlayCalculationExecutor_.shutdown();
+               stoppedRenderers_ = new CoalescentExecutor[] {
+                  displayCalculationExecutor_, overlayCalculationExecutor_};
+               renderShutdown_.countDown();
 
                // Close the data source after render threads have stopped to avoid
                // racing with in-flight read requests issued by the display executor.
@@ -919,6 +934,26 @@ public class TiledDataViewer implements TiledDataViewerAPI {
             }
          }
       }, "TiledDataViewer closing thread").start();
+   }
+
+   @Override
+   public boolean awaitRenderingStopped(long timeoutMs) {
+      final long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
+      try {
+         if (!renderShutdown_.await(timeoutMs, TimeUnit.MILLISECONDS)) {
+            return false;
+         }
+         for (CoalescentExecutor renderer : stoppedRenderers_) {
+            if (!renderer.awaitTermination(deadline - System.nanoTime(),
+                  TimeUnit.NANOSECONDS)) {
+               return false;
+            }
+         }
+         return true;
+      } catch (InterruptedException e) {
+         Thread.currentThread().interrupt();
+         return false;
+      }
    }
 
    public JSONObject getSummaryMD() {
