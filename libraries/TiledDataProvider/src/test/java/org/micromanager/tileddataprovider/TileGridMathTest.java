@@ -118,6 +118,32 @@ public class TileGridMathTest {
    }
 
    @Test
+   public void intersectsExactlyWhenBlitPaints() {
+      int size = 40;
+      for (int level = 0; level <= 2; level++) {
+         int tileL = 16 >> level;
+         for (int offset = -30; offset <= 30; offset += 3) {
+            for (int col = -4; col <= 6; col++) {
+               for (int row = -4; row <= 6; row++) {
+                  short[] out = new short[size * size];
+                  TileGridMath.blitTile(out, size, size, offset, -offset,
+                        filledTile(tileL, 7), tileL, tileL, col, row, 12, 12, 4, 4,
+                        level, false);
+                  boolean painted = false;
+                  for (short v : out) {
+                     painted |= v != 0;
+                  }
+                  assertEquals("level " + level + " offset " + offset + " col " + col
+                        + " row " + row, painted,
+                        TileGridMath.tileIntersects(size, size, offset, -offset, col, row,
+                              12, 12, level));
+               }
+            }
+         }
+      }
+   }
+
+   @Test
    public void farTileDoesNotDrift() {
       // col * (stride >> level) would give 300 * 115 = 34500 here.
       assertEquals(34556, TileGridMath.levelStart(300, STRIDE, 4));

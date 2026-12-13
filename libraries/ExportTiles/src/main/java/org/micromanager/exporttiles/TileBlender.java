@@ -28,11 +28,15 @@ public class TileBlender {
    private final TiledDataProviderAPI storage_;
    private final JSONObject displaySettings_;
    private final HashMap<String, Object> baseAxes_;
+   // Per channel, the axes of one stored image; scanning the storage index per tile is slow.
+   private final java.util.Map<String, HashMap<String, Object>> axesTemplates_ =
+         new java.util.concurrent.ConcurrentHashMap<>();
    private final List<String> channelNames_;
    private final int overlapX_;
    private final int overlapY_;
    private final int tileWidth_;
    private final int tileHeight_;
+   private volatile boolean feather_ = true;
 
    // Per-thread reusable float accumulator scratch buffers. The tiled export composites
    // thousands of same-sized output tiles across ~N worker threads (see StitchFrame's
@@ -83,6 +87,54 @@ public class TileBlender {
       overlapY_ = summaryMetadata.optInt("GridPixelOverlapY", 0);
       tileWidth_ = summaryMetadata.optInt("Width", 0);
       tileHeight_ = summaryMetadata.optInt("Height", 0);
+   }
+
+   /**
+    * Chooses what happens where tiles overlap. With feathering (the default) overlapping
+    * tiles are cross-faded. Without it every output pixel is copied from one tile, the one
+    * whose centre is nearest (see {@link TileSeams}), so nothing is averaged.
+    */
+   public void setFeather(boolean feather) {
+      feather_ = feather;
+   }
+
+   /**
+    * Puts the tiles {row, col, originX, originY, seam index} in row-then-column order and,
+    * when not feathering, works out the seams between those that touch the ROI.
+    *
+    * @return the seams, or null when feathering
+    */
+   private TileSeams prepareTiles(List<int[]> tileList, int roiX, int roiY, int roiW,
+                                  int roiH, int tileW, int tileH) {
+      tileList.sort((a, b) -> a[0] != b[0] ? Integer.compare(a[0], b[0])
+            : Integer.compare(a[1], b[1]));
+      if (feather_) {
+         return null;
+      }
+      int[] originX = new int[tileList.size()];
+      int[] originY = new int[tileList.size()];
+      int count = 0;
+      for (int[] entry : tileList) {
+         if (entry[2] < roiX + roiW && entry[2] + tileW > roiX
+               && entry[3] < roiY + roiH && entry[3] + tileH > roiY) {
+            originX[count] = entry[2];
+            originY[count] = entry[3];
+            entry[4] = count++;
+         }
+      }
+      return new TileSeams(java.util.Arrays.copyOf(originX, count),
+            java.util.Arrays.copyOf(originY, count), tileW, tileH);
+   }
+
+   /** Weight of a tile's pixel: the feather ramp, or 1 / 0 for owned / not owned pixels. */
+   private static float weight(TileSeams seams, int seamIdx, int px, int py, int tx, int ty,
+                               int tileW, int tileH, int halfOX, int halfOY) {
+      if (seams != null) {
+         return seams.owns(seamIdx, px, py) ? 1f : 0f;
+      }
+      float wx = ramp(tx + 1, halfOX) * ramp(tileW - tx, halfOX);
+      float wy = ramp(ty + 1, halfOY) * ramp(tileH - ty, halfOY);
+      return wx * wy;
    }
 
    /**
@@ -201,10 +253,12 @@ public class TileBlender {
                ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
          int oy = corrected != null
                ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
-         tileList.add(new int[]{row, col, ox, oy});
+         tileList.add(new int[]{row, col, ox, oy, -1});
       }
 
       int numChannels = channelNames_.size();
+      final TileSeams seams = prepareTiles(tileList, dsRoiX, dsRoiY, dsRoiW, dsRoiH,
+            dsTileW, dsTileH);
       int totalTiles = tileList.size();
       int doneTiles = 0;
 
@@ -215,6 +269,7 @@ public class TileBlender {
          int col = entry[1];
          int tileOriginX = entry[2];
          int tileOriginY = entry[3];
+         int seamIdx = entry[4];
 
          // Intersection of this tile with the ROI in downsampled pixel coordinates
          int interX0 = Math.max(dsRoiX, tileOriginX);
@@ -230,10 +285,10 @@ public class TileBlender {
             for (int px = interX0; px < interX1; px++) {
                int tx = px - tileOriginX;
                int ty = py - tileOriginY;
-               float wx = ramp(tx + 1, halfOX) * ramp(dsTileW - tx, halfOX);
-               float wy = ramp(ty + 1, halfOY) * ramp(dsTileH - ty, halfOY);
+               float w = weight(seams, seamIdx, px, py, tx, ty,
+                     dsTileW, dsTileH, halfOX, halfOY);
                int outIdx = (py - dsRoiY) * dsRoiW + (px - dsRoiX);
-               wAcc[outIdx] += wx * wy;
+               wAcc[outIdx] += w;
             }
          }
 
@@ -303,9 +358,11 @@ public class TileBlender {
                      for (int px = interX0; px < interX1; px++) {
                         int tx = px - tileOriginX;
                         int ty = py - tileOriginY;
-                        float wx = ramp(tx + 1, halfOX) * ramp(dsTileW - tx, halfOX);
-                        float wy = ramp(ty + 1, halfOY) * ramp(dsTileH - ty, halfOY);
-                        float w = wx * wy;
+                        float w = weight(seams, seamIdx, px, py, tx, ty,
+                              dsTileW, dsTileH, halfOX, halfOY);
+                        if (w == 0f) {
+                           continue;
+                        }
                         int byteOff = ((ty * scale) * fullTileW + (tx * scale)) * 4;
                         if (byteOff < 0 || byteOff + 2 >= tilePix.length) {
                            continue;
@@ -336,9 +393,11 @@ public class TileBlender {
                      for (int px = interX0; px < interX1; px++) {
                         int tx = px - tileOriginX;
                         int ty = py - tileOriginY;
-                        float wx = ramp(tx + 1, halfOX) * ramp(dsTileW - tx, halfOX);
-                        float wy = ramp(ty + 1, halfOY) * ramp(dsTileH - ty, halfOY);
-                        float w = wx * wy;
+                        float w = weight(seams, seamIdx, px, py, tx, ty,
+                              dsTileW, dsTileH, halfOX, halfOY);
+                        if (w == 0f) {
+                           continue;
+                        }
                         int tileIdx = (ty * scale) * fullTileW + (tx * scale);
                         if (tileIdx < 0 || tileIdx >= tilePix.length) {
                            continue;
@@ -366,9 +425,11 @@ public class TileBlender {
                   for (int px = interX0; px < interX1; px++) {
                      int tx = px - tileOriginX;
                      int ty = py - tileOriginY;
-                     float wx = ramp(tx + 1, halfOX) * ramp(dsTileW - tx, halfOX);
-                     float wy = ramp(ty + 1, halfOY) * ramp(dsTileH - ty, halfOY);
-                     float w = wx * wy;
+                     float w = weight(seams, seamIdx, px, py, tx, ty,
+                           dsTileW, dsTileH, halfOX, halfOY);
+                     if (w == 0f) {
+                        continue;
+                     }
 
                      // Map downsampled pixel coords to full-res tile coords via stride
                      int tileIdx = (ty * scale) * fullTileW + (tx * scale);
@@ -510,11 +571,13 @@ public class TileBlender {
                ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
          int oy = corrected != null
                ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
-         tileList.add(new int[]{row, col, ox, oy});
+         tileList.add(new int[]{row, col, ox, oy, -1});
       }
 
       String chName = channelName;
 
+      final TileSeams seams = prepareTiles(tileList, dsRoiX, dsRoiY, dsRoiW, dsRoiH,
+            dsTileW, dsTileH);
       int totalTiles = tileList.size();
       int doneTiles = 0;
 
@@ -525,6 +588,7 @@ public class TileBlender {
          int col = entry[1];
          int tileOriginX = entry[2];
          int tileOriginY = entry[3];
+         int seamIdx = entry[4];
 
          int interX0 = Math.max(dsRoiX, tileOriginX);
          int interY0 = Math.max(dsRoiY, tileOriginY);
@@ -564,9 +628,11 @@ public class TileBlender {
             for (int px = interX0; px < interX1; px++) {
                int tx = px - tileOriginX;
                int ty = py - tileOriginY;
-               float wx = ramp(tx + 1, halfOX) * ramp(dsTileW - tx, halfOX);
-               float wy = ramp(ty + 1, halfOY) * ramp(dsTileH - ty, halfOY);
-               float w = wx * wy;
+               float w = weight(seams, seamIdx, px, py, tx, ty,
+                     dsTileW, dsTileH, halfOX, halfOY);
+               if (w == 0f) {
+                  continue;
+               }
                int tileIdx = (ty * scale) * fullTileW + (tx * scale);
                if (tileIdx < 0 || tileIdx >= tilePix.length) {
                   continue;
@@ -658,9 +724,11 @@ public class TileBlender {
                ? (int) Math.floor(corrected.x / scale) : nominalOrigin(col, stepX, scale);
          int oy = corrected != null
                ? (int) Math.floor(corrected.y / scale) : nominalOrigin(row, stepY, scale);
-         tileList.add(new int[]{row, col, ox, oy});
+         tileList.add(new int[]{row, col, ox, oy, -1});
       }
 
+      final TileSeams seams = prepareTiles(tileList, dsRoiX, dsRoiY, dsRoiW, dsRoiH,
+            dsTileW, dsTileH);
       int totalTiles = tileList.size();
       int doneTiles = 0;
 
@@ -671,6 +739,7 @@ public class TileBlender {
          int col = entry[1];
          int tileOriginX = entry[2];
          int tileOriginY = entry[3];
+         int seamIdx = entry[4];
 
          int interX0 = Math.max(dsRoiX, tileOriginX);
          int interY0 = Math.max(dsRoiY, tileOriginY);
@@ -709,9 +778,11 @@ public class TileBlender {
             for (int px = interX0; px < interX1; px++) {
                int tx = px - tileOriginX;
                int ty = py - tileOriginY;
-               float wx = ramp(tx + 1, halfOX) * ramp(dsTileW - tx, halfOX);
-               float wy = ramp(ty + 1, halfOY) * ramp(dsTileH - ty, halfOY);
-               float w = wx * wy;
+               float w = weight(seams, seamIdx, px, py, tx, ty,
+                     dsTileW, dsTileH, halfOX, halfOY);
+               if (w == 0f) {
+                  continue;
+               }
                int tileIdx = (ty * scale) * fullTileW + (tx * scale);
                if (tileIdx < 0 || tileIdx >= tilePix.length) {
                   continue;
@@ -757,6 +828,22 @@ public class TileBlender {
     * found in the storage index.</p>
     */
    private HashMap<String, Object> buildAxesForTile(int row, int col, String chName) {
+      final String key = chName == null ? "" : "c:" + chName;
+      HashMap<String, Object> template = axesTemplates_.get(key);
+      if (template == null) {
+         template = findAxesTemplate(chName);
+         if (template == null) {
+            return null;
+         }
+         axesTemplates_.put(key, template);
+      }
+      HashMap<String, Object> axes = new HashMap<>(template);
+      axes.put(TiledDataProviderAPI.ROW_AXIS, row);
+      axes.put(TiledDataProviderAPI.COL_AXIS, col);
+      return axes;
+   }
+
+   private HashMap<String, Object> findAxesTemplate(String chName) {
       for (HashMap<String, Object> stored : storage_.getAxesSet()) {
          // The stored set must contain row and column axes
          if (!stored.containsKey(TiledDataProviderAPI.ROW_AXIS)
@@ -786,11 +873,7 @@ public class TileBlender {
                continue;
             }
          }
-         // Found a compatible entry — copy it and set the desired row/col
-         HashMap<String, Object> axes = new HashMap<>(stored);
-         axes.put(TiledDataProviderAPI.ROW_AXIS, row);
-         axes.put(TiledDataProviderAPI.COL_AXIS, col);
-         return axes;
+         return new HashMap<>(stored);
       }
       return null;
    }

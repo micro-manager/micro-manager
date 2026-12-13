@@ -24,6 +24,32 @@ final class TileGridMath {
    }
 
    /**
+    * Returns whether {@link #blitTile} would paint at least one pixel of the given tile, so
+    * callers can skip reading tiles that lie outside the display image.
+    *
+    * @param dstW display image width
+    * @param dstH display image height
+    * @param xOffset level-pixel x of the display image's left edge
+    * @param yOffset level-pixel y of the display image's top edge
+    * @param col tile column index
+    * @param row tile row index
+    * @param strideX0 full-resolution distance between tile columns
+    * @param strideY0 full-resolution distance between tile rows
+    * @param level pyramid level; 0 is full resolution
+    * @return true when the tile's span overlaps the display image
+    */
+   static boolean tileIntersects(int dstW, int dstH, int xOffset, int yOffset,
+                                 int col, int row, int strideX0, int strideY0, int level) {
+      // long: the display offset and a far tile's start can sum past the int range
+      long destX0 = (long) levelStart(col, strideX0, level) - xOffset;
+      long destY0 = (long) levelStart(row, strideY0, level) - yOffset;
+      long destX1 = (long) levelStart(col + 1, strideX0, level) - xOffset;
+      long destY1 = (long) levelStart(row + 1, strideY0, level) - yOffset;
+      return Math.max(0, destX0) < Math.min(dstW, destX1)
+            && Math.max(0, destY0) < Math.min(dstH, destY1);
+   }
+
+   /**
     * Copies the seamless part of one stored tile into a display image at a pyramid level.
     *
     * <p>The tile fills exactly the span from its own start to the next tile's start, so

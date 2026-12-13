@@ -78,7 +78,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
    // When true, tile selection and acquisition are disabled (opened dataset, not live explore).
    private volatile boolean readOnly_ = false;
 
-   // Cache for getImageKeys() — invalidated by ExplorerManager after putImageMultiRes.
+   // Cache for getImageKeys() - invalidated by ExplorerManager after putImageMultiRes.
    private volatile Set<HashMap<String, Object>> imageKeysCache_ = null;
 
    // Lazily built from XPositionPix/YPositionPix tags; empty map = no position tags present.
@@ -99,7 +99,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
    private int tileWidth_ = -1;
    private int tileHeight_ = -1;
 
-   // Vessel outline — set by ExplorerManager when anchor is confirmed; null = not set.
+   // Vessel outline - set by ExplorerManager when anchor is confirmed; null = not set.
    private VesselType vesselType_ = null;
    // Exact pixel-space shapes (may be rotated/flipped relative to the canvas axes).
    private Shape vesselOutlinePx_ = null;
@@ -189,7 +189,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
             continue;
          }
          if (!ti.tags.has("XPositionPix") || !ti.tags.has("YPositionPix")) {
-            // This tile has no position tag — dataset does not use per-tile positioning.
+            // This tile has no position tag - dataset does not use per-tile positioning.
             tilePositions_ = new LinkedHashMap<>();
             return;
          }
@@ -606,7 +606,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       }
       buildTilePositions();
       if (tilePositions_.isEmpty()) {
-         return null; // No position tags → unbounded explore mode.
+         return null; // No position tags -> unbounded explore mode.
       }
       int xMin = Integer.MAX_VALUE;
       int yMin = Integer.MAX_VALUE;
@@ -716,7 +716,11 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
       }
       try {
          for (HashMap<String, Object> storedAxes : storage_.getAxesSet()) {
-            return storage_.getEssentialImageMetadata(storedAxes).bitDepth;
+            org.micromanager.ndtiffstorage.EssentialImageMetadata meta =
+                  storage_.getEssentialImageMetadata(storedAxes);
+            if (meta != null) {
+               return meta.bitDepth;
+            }
          }
       } catch (Exception e) {
          // Fallback
@@ -984,7 +988,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
          }
       } else if (javax.swing.SwingUtilities.isLeftMouseButton(e)) {
          // Left-drag pans the view. Note: panning intentionally does NOT clear any
-         // existing tile selection — a tentative single-tile selection set by a prior
+         // existing tile selection - a tentative single-tile selection set by a prior
          // right-press is left in place so the user can pan and then keep selecting.
          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
             isLeftDragging_ = true;
@@ -1257,7 +1261,7 @@ public class ExplorerDataSource implements TiledDataViewerDataSource, TiledDataV
          overlay.add(stageRoi);
       }
 
-      // Create-Positions ROI — added last so it draws on top of everything (including the
+      // Create-Positions ROI - added last so it draws on top of everything (including the
       // vessel) and never hides the vessel outline. Added as Roi objects (not drawn straight
       // to Graphics) so it persists across repaints, like every other overlay element.
       addPositionRoi(overlay, magnification, viewOffset);
