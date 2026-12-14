@@ -427,7 +427,7 @@ public class DeviceTab extends Panel {
 
          @Override
          protected Void doInBackground() {
-            model_.studio().logs().logMessage("Finished Sending PLogic Program");
+            model_.studio().logs().logMessage("Start Sending PLogic Program");
             model_.isUpdating(true);
 
             // set plc state from json
