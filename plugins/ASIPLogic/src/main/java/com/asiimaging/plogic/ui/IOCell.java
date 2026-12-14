@@ -90,7 +90,7 @@ public class IOCell extends Panel {
       add(spnSourceAddr_, "gapleft 20");
       add(cbxInvert_, "");
       add(cbxEdge_, "");
-      add(new JLabel("255"), "wrap");
+      add(lblValue_, "wrap");
    }
 
    private void createEventHandlers() {
