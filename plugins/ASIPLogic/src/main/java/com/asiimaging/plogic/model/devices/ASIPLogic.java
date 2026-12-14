@@ -301,7 +301,7 @@ public class ASIPLogic extends ASITigerBase {
       CELL_8_HIGH("11 - cell 8 high", 11),
       PRESET_12_ORIGINAL("12 - cell 10 = (TTL1 OR cell 8)", 12), // firmware before 3.08
       PRESET_12("12 - cell 10 = (TTL1 AND cell 8)", 12),
-      PRESET_13("13 - BNC4 source = (TTL3 AND (cell 10 or cell 1))", 13),
+      PRESET_13("13 - BNC4 source = (TTL3 AND (cell 10 OR cell 1))", 13),
       DISPIM_TLL("14 - diSPIM TTL", 14),
       MOD4_COUNTER("15 - mod4 counter", 15),
       MOD3_COUNTER("16 - mod3 counter", 16),
