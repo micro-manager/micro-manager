@@ -124,6 +124,39 @@ public class DatasetPathUtilsTest {
    }
 
    @Test
+   public void datastoreMarkerKeepsOmeDatasetsOutOfTheTiledViewer() throws Exception {
+      String marker = "{\"attributes\": {\"micro-manager\": {\"custom\": "
+            + "{\"MicroManagerDatastoreStorage\": {\"version\": 1}}}}}";
+
+      // OME-Zarr: the marker is in the root zarr.json; nested groups have their own zarr.json.
+      File zarr = Files.createTempDirectory("mda-zarr").toFile();
+      zarr.deleteOnExit();
+      Files.write(new File(zarr, "zarr.json").toPath(), marker.getBytes("UTF-8"));
+      File group = new File(zarr, "0");
+      assertTrue(group.mkdir());
+      Files.write(new File(group, "zarr.json").toPath(), "{}".getBytes("UTF-8"));
+      assertTrue(DatasetPathUtils.isDatastoreDataset(zarr.getAbsolutePath()));
+      assertFalse(DatasetPathUtils.isTiledDataset(zarr.getAbsolutePath()));
+      assertTrue("a nested group belongs to the same dataset",
+            DatasetPathUtils.isDatastoreDataset(group.getAbsolutePath()));
+      assertFalse(DatasetPathUtils.isTiledDataset(group.getAbsolutePath()));
+
+      // OME-BigTIFF: the marker is in mm-bigtiff.json.
+      File bigTiff = Files.createTempDirectory("mda-bigtiff").toFile();
+      bigTiff.deleteOnExit();
+      Files.write(new File(bigTiff, "mm-bigtiff.json").toPath(), marker.getBytes("UTF-8"));
+      assertTrue(DatasetPathUtils.isDatastoreDataset(bigTiff.getAbsolutePath()));
+      assertFalse(DatasetPathUtils.isTiledDataset(bigTiff.getAbsolutePath()));
+
+      // Without the marker, both formats still open in the tiled viewer.
+      File tiledZarr = Files.createTempDirectory("tiled-zarr").toFile();
+      tiledZarr.deleteOnExit();
+      Files.write(new File(tiledZarr, "zarr.json").toPath(), "{}".getBytes("UTF-8"));
+      assertFalse(DatasetPathUtils.isDatastoreDataset(tiledZarr.getAbsolutePath()));
+      assertTrue(DatasetPathUtils.isTiledDataset(tiledZarr.getAbsolutePath()));
+   }
+
+   @Test
    public void nonDatasetDirectoriesAreRejected() throws Exception {
       File empty = Files.createTempDirectory("not-a-dataset").toFile();
       empty.deleteOnExit();

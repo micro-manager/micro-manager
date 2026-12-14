@@ -118,7 +118,17 @@ public interface Datastore extends DataProvider {
    enum SaveMode {
       SINGLEPLANE_TIFF_SERIES,
       MULTIPAGE_TIFF,
-      ND_TIFF
+      ND_TIFF,
+      /**
+       * OME-Zarr (Zarr version 3 with OME-NGFF metadata). Can not store RGB or 32-bit
+       * (floating point) images.
+       */
+      OME_ZARR,
+      /**
+       * OME-TIFF in BigTIFF files, one file per stage position. Can only store data that
+       * uses no other axes than time, channel, z and position.
+       */
+      OME_BIGTIFF
    }
 
    /**

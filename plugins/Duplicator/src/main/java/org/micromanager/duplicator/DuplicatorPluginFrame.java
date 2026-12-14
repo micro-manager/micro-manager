@@ -108,6 +108,10 @@ public class DuplicatorPluginFrame extends JDialog {
          MULTIPAGE_TIFF);
    private static final FileFilter NDTIFFFILTER = new SaveFileFilter(
          ND_TIFF);
+   private static final FileFilter OMEZARRFILTER = new SaveFileFilter(
+         "OME-Zarr");
+   private static final FileFilter OMEBIGTIFFFILTER = new SaveFileFilter(
+         "OME-BigTIFF");
 
    // Keys for profile settings
    private static final String UNSELECTED_CHANNELS = "UnSelectedChannels";
@@ -369,11 +373,18 @@ public class DuplicatorPluginFrame extends JDialog {
       chooser.addChoosableFileFilter(SINGLEPLANEFILTER);
       chooser.addChoosableFileFilter(MULTIPAGEFILTER);
       chooser.addChoosableFileFilter(NDTIFFFILTER);
+      chooser.addChoosableFileFilter(OMEZARRFILTER);
+      chooser.addChoosableFileFilter(OMEBIGTIFFFILTER);
       if (Objects.equals(getPreferredSaveMode(studio_),
             Datastore.SaveMode.MULTIPAGE_TIFF)) {
          chooser.setFileFilter(MULTIPAGEFILTER);
       } else if (Objects.equals(getPreferredSaveMode(studio_), Datastore.SaveMode.ND_TIFF)) {
          chooser.setFileFilter(NDTIFFFILTER);
+      } else if (Objects.equals(getPreferredSaveMode(studio_), Datastore.SaveMode.OME_ZARR)) {
+         chooser.setFileFilter(OMEZARRFILTER);
+      } else if (Objects.equals(getPreferredSaveMode(studio_),
+            Datastore.SaveMode.OME_BIGTIFF)) {
+         chooser.setFileFilter(OMEBIGTIFFFILTER);
       } else {
          chooser.setFileFilter(SINGLEPLANEFILTER);
       }
@@ -404,6 +415,12 @@ public class DuplicatorPluginFrame extends JDialog {
       } else if (filter == NDTIFFFILTER) {
          mode = Datastore.SaveMode.ND_TIFF;
          saveMethod.setText("NDTiff File");
+      } else if (filter == OMEZARRFILTER) {
+         mode = Datastore.SaveMode.OME_ZARR;
+         saveMethod.setText("OME-Zarr");
+      } else if (filter == OMEBIGTIFFFILTER) {
+         mode = Datastore.SaveMode.OME_BIGTIFF;
+         saveMethod.setText("OME-BigTIFF");
       } else {
          studio_.logs().showError("Unrecognized file format filter "
                + filter.getDescription(), ourFrame);

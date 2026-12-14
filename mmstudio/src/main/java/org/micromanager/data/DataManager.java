@@ -127,6 +127,54 @@ public interface DataManager {
                                           String directory) throws IOException;
 
    /**
+    * Generate a new, "blank" Datastore that stores its data as OME-Zarr (Zarr
+    * version 3 with OME-NGFF metadata), and return it. The dataset is written
+    * to a folder named after the directory, with the extension ".ome.zarr",
+    * inside the given directory. This Datastore will not be managed by
+    * Micro-Manager by default (see the
+    * org.micromanager.api.display.DisplayManager.manage() method for more
+    * information). Be certain to call the freeze() method of the Datastore
+    * when you have finished adding data to it, as the Storage must finalize
+    * the dataset before it is properly saved to disk.
+    *
+    * <p>All images must have the same size and pixel type. RGB images and
+    * 32-bit (floating point) images can not be stored in this format.
+    *
+    * <p>More information on the library used to write this format can be found
+    * at: https://github.com/micro-manager/MM-OME-Zarr-Storage
+    *
+    * @param directory Location on disk to store the dataset.
+    * @return an empty Datastore backed by disk in the form of an OME-Zarr
+    *     dataset.
+    * @throws IOException if any errors occur while creating the directory.
+    */
+   Datastore createOMEZarrDatastore(String directory) throws IOException;
+
+   /**
+    * Generate a new, "blank" Datastore that stores its data as OME-TIFF in
+    * BigTIFF files (one file per stage position), and return it. The files
+    * are written to a folder named after the directory, with the extension
+    * ".ome.tiff", inside the given directory. This Datastore will not be
+    * managed by Micro-Manager by default (see the
+    * org.micromanager.api.display.DisplayManager.manage() method for more
+    * information). Be certain to call the freeze() method of the Datastore
+    * when you have finished adding data to it, as the Storage must finalize
+    * the dataset before it is properly saved to disk.
+    *
+    * <p>All images must have the same size and pixel type. Only the time,
+    * channel, z and position axes can be stored in this format.
+    *
+    * <p>More information on the library used to write this format can be found
+    * at: https://github.com/micro-manager/MM-OME-BigTiff-Storage
+    *
+    * @param directory Location on disk to store the dataset.
+    * @return an empty Datastore backed by disk in the form of one or more
+    *     OME-BigTIFF files.
+    * @throws IOException if any errors occur while creating the directory.
+    */
+   Datastore createOMEBigTiffDatastore(String directory) throws IOException;
+
+   /**
     * Generate a new, "blank" Datastore with multipage TIFF-based Storage and
     * return it. This format stores multiple 2D image planes in the same file,
     * up to 4GB per file. This Datastore will not be managed by Micro-Manager

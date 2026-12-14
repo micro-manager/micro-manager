@@ -58,6 +58,8 @@ import org.micromanager.data.internal.StorageRAM;
 import org.micromanager.data.internal.StorageSinglePlaneTiffSeries;
 import org.micromanager.data.internal.multipagetiff.StorageMultipageTiff;
 import org.micromanager.data.internal.ndtiff.NDTiffAdapter;
+import org.micromanager.data.internal.omestorage.OMEBigTiffAdapter;
+import org.micromanager.data.internal.omestorage.OMEZarrAdapter;
 import org.micromanager.display.DataViewer;
 import org.micromanager.display.DataViewerListener;
 import org.micromanager.display.DisplaySettings;
@@ -282,10 +284,14 @@ public final class MMAcquisition extends DataViewerListener {
       if (rootDirFiles != null) {
          for (File acqDir : rootDirFiles) {
             theName = acqDir.getName();
-            if (theName.startsWith(prefix)) {
+            // Compare without regard to case: on a file system that ignores case (Windows,
+            // and macOS by default), "Test_1" and "test_1" are the same directory, so an
+            // existing "test_1" must push the next "Test" acquisition on to "Test_2".
+            if (theName.regionMatches(true, 0, prefix, 0, prefix.length())) {
                try {
                   //e.g.: "blah_32.ome.tiff"
-                  Pattern p = Pattern.compile("\\Q" + prefix + "\\E" + "(\\d+).*+");
+                  Pattern p = Pattern.compile("\\Q" + prefix + "\\E" + "(\\d+).*+",
+                        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
                   Matcher m = p.matcher(theName);
                   if (m.matches()) {
                      number = Integer.parseInt(m.group(1));
@@ -510,6 +516,16 @@ public final class MMAcquisition extends DataViewerListener {
                return new StorageMultipageTiff(studio.app().getMainWindow(), store, path, isNew);
             case ND_TIFF:
                return new NDTiffAdapter(store, path, isNew);
+            case OME_ZARR:
+               // Refuse before the acquisition starts, rather than when the first image
+               // arrives.
+               if (studio.core().getNumberOfComponents() > 1) {
+                  throw new IOException("RGB images can not be saved as OME-Zarr. "
+                        + "Please select a different saving format.");
+               }
+               return new OMEZarrAdapter(store, path, isNew);
+            case OME_BIGTIFF:
+               return new OMEBigTiffAdapter(store, path, isNew);
             default:
                break;
          }
