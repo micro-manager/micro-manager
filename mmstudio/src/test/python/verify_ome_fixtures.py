@@ -6,13 +6,14 @@ software that shares no code with Micro-Manager -- zarr-python and tifffile -- a
 that they are what another program expects to find: the right layout on disk, axes, shapes,
 data types, calibration, channel names and exact pixel values.
 
-Usage:
-    python verify_ome_fixtures.py [fixture-directory]
+Usage, from the directory of this script (see README.md):
+    uv run verify_ome_fixtures.py [fixture-directory]
 
-The fixture directory defaults to build/ome-fixtures (where the test writes when run from
-the root of the repository). It can also be given to the test, with -Dmm.ome.fixtures=...
+Without an argument, build/ome-fixtures is looked for in the current directory, the root of
+the repository and mmstudio. The test writes to build/ome-fixtures in its working directory,
+or to the directory given to it with -Dmm.ome.fixtures=...
 
-Requires: zarr >= 3.0, tifffile, numpy   (pip install zarr tifffile numpy)
+Requires: zarr >= 3.0, tifffile, numpy (declared in pyproject.toml).
 
 Two kinds of result are reported:
 
@@ -357,10 +358,19 @@ def verify_bigtiff_rgb(root):
 # ------------------------------------------------------------------------------------------
 
 def main():
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else "build/ome-fixtures")
-    if not root.is_dir():
-        print(f"FAIL: fixture directory not found: {root.resolve()}\n"
-              "Run OMEVerificationFixtureTest (mmstudio tests) first.")
+    if len(sys.argv) > 1:
+        candidates = [Path(sys.argv[1])]
+    else:
+        # The test writes relative to its working directory, which depends on how it is run.
+        repository = Path(__file__).resolve().parents[4]
+        candidates = [base / "build" / "ome-fixtures"
+                      for base in (Path.cwd(), repository, repository / "mmstudio")]
+    root = next((c for c in candidates if c.is_dir()), None)
+    if root is None:
+        print("FAIL: fixture directory not found; looked for:")
+        for candidate in candidates:
+            print("  ", candidate.resolve())
+        print("Run OMEVerificationFixtureTest (mmstudio tests) first.")
         sys.exit(1)
     print(f"Verifying fixtures in {root.resolve()}")
 

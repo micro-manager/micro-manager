@@ -1,0 +1,15 @@
+[project]
+name = "mm-ome-verification"
+version = "0.1.0"
+description = "Checks the OME-Zarr and OME-BigTIFF datasets that Micro-Manager writes, using software that shares no code with it"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "tifffile",
+    "zarr>=3.0",
+]
+
+[tool.uv]
+# Scripts only: there is nothing to build or install.
+package = false
