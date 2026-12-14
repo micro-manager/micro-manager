@@ -325,8 +325,30 @@ public class ASIPLogic extends ASITigerBase {
       CELL_11_TRIGGER_DIV_2("34 - cell 11 as trigger/2", 34),
       BNC3_SOURCE_CELL_11("35 - BNC3 source = cell 11", 35),
       CELL_10_EQ_CELL_8("36 - cell 10 = cell 8", 36),
+      BNC1_ENABLED_OF_7("37 - BNC1 enabled of 7", 37),
+      BNC2_ENABLED_OF_7("38 - BNC2 enabled of 7", 38),
+      BNC3_ENABLED_OF_7("39 - BNC3 enabled of 7", 39),
+      BNC4_ENABLED_OF_7("40 - BNC4 enabled of 7", 40),
+      BNC5_ENABLED_OF_7("41 - BNC5 enabled of 7", 41),
+      BNC6_ENABLED_OF_7("42 - BNC6 enabled of 7", 42),
+      BNC7_ENABLED_OF_7("43 - BNC7 enabled of 7", 43),
+      BNC2_4_ENABLED_OF_7("44 - BNC2/4 enabled of 7", 44),
+      BNC3_5_ENABLED_OF_7("45 - BNC3/5 enabled of 7", 45),
+      BNC4_6_ENABLED_OF_7("46 - BNC4/6 enabled of 7", 46),
+      BNC5_7_ENABLED_OF_7("47 - BNC5/7 enabled of 7", 47),
+      BNC1_3_4_ENABLED_OF_7("48 - BNC1/3/4 enabled of 7", 48),
+      BNC2_4_6_ENABLED_OF_7("49 - BNC2/4/6 enabled of 7", 49),
+      NONE_ENABLED_OF_7("50 - None enabled of 7", 50),
       BNC1_8_ON_17_24("51 - cells 17-24 on BNC1-8", 51),
-      BNC3_SOURCE_TTL5("52 - BNC3 source = TTL5", 52);
+      BNC3_SOURCE_TTL5("52 - BNC3 source = TTL5", 52),
+      BNC1_6_ENABLED_OF_7("53 - BNC1/6 enabled of 7", 53),
+      BNC1_4_6_ENABLED_OF_7("54 - BNC1/4/6 enabled of 7", 54),
+      BNC1_4_ENABLED_OF_7("55 - BNC1/4 enabled of 7", 55),
+      BNC2_5_ENABLED_OF_7("56 - BNC2/5 enabled of 7", 56),
+      BNC3_6_ENABLED_OF_7("57 - BNC3/6 enabled of 7", 57),
+      BNC1_5_ENABLED_OF_7("58 - BNC1/5 enabled of 7", 58),
+      BNC2_6_ENABLED_OF_7("59 - BNC2/6 enabled of 7", 59),
+      MOD3_COUNTER_PRESET_60("60 - mod3 counter", 60);
 
       private final String text_;
       private final int code_;
