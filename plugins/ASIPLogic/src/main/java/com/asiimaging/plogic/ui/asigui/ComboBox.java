@@ -17,14 +17,12 @@ public class ComboBox extends JComboBox<String> {
    private static int defaultWidth_ = 100;
    private static int defaultHeight_ = 20;
 
-   private String selected_;
    private String[] labels_;
 
    public ComboBox(final String[] labels, final String selected) {
       super(labels);
       labels_ = labels;
-      selected_ = selected;
-      init(defaultWidth_, defaultHeight_);
+      init(selected, defaultWidth_, defaultHeight_);
    }
 
    public ComboBox(final String[] labels,
@@ -33,14 +31,13 @@ public class ComboBox extends JComboBox<String> {
                    final int height) {
       super(labels);
       labels_ = labels;
-      selected_ = selected;
-      init(width, height);
+      init(selected, width, height);
    }
 
    // used in the constructors
-   private void init(final int width, final int height) {
+   private void init(final String selected, final int width, final int height) {
       setAbsoluteSize(width, height);
-      setSelectedIndex(getIndex(selected_));
+      setSelectedIndex(getIndex(selected));
       setFocusable(false); // removes the focus highlight
    }
 
@@ -62,12 +59,11 @@ public class ComboBox extends JComboBox<String> {
 
    /**
     * Return the currently selected item.
-    * The cached value is updated in the actionListener.
     *
     * @return the currently selected item
     */
    public String getSelected() {
-      return selected_;
+      return (String) getSelectedItem();
    }
 
    /**
@@ -108,10 +104,7 @@ public class ComboBox extends JComboBox<String> {
     * @param method the method to run
     */
    public void registerListener(final Method method) {
-      addActionListener(event -> {
-         selected_ = (String) getSelectedItem();
-         method.run(event);
-      });
+      addActionListener(method::run);
    }
 
 }
