@@ -320,6 +320,7 @@ public class DeviceTab extends Panel {
          final int nextIndex = cmbSelectDevice_.getSelectedIndex();
          model_.selectedIndex(nextIndex);
          tab_.getFrame().setDeviceLabel(cmbSelectDevice_.getSelected()); // update ui
+         tab_.getFrame().getProgressBar().setRange(0, model_.plc().numCells() + 16);
          // update the logic cells tab based on the number of cells only
          // if the number of cells has changed, PLOGIC_16 => PLOGIC_24
          if (model_.numCellsEqual(prevIndex, nextIndex)) {
