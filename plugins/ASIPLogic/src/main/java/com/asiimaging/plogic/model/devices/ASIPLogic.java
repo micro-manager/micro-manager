@@ -478,7 +478,7 @@ public class ASIPLogic extends ASITigerBase {
    }
 
    public enum SaveSettings {
-      X("X - reload factory default on startup to card"),
+      X("X - reload factory defaults on startup to card"),
       Y("Y - restore last saved settings from card"),
       Z("Z - save settings to card (partial)"),
       NO_ACTION("no action"),
