@@ -286,7 +286,7 @@ public class ASIPLogic extends ASITigerBase {
       BNC6_ENABLED("6 - BNC6 enabled", 6),
       BNC7_ENABLED("7 - BNC7 enabled", 7),
       BNC8_ENABLED("8 - BNC8 enabled", 8),
-      BNC5_TO_BNC8_DISABLED("9 - BNC5-BNC8 all disabled", 9),
+      BNC5_TO_BNC8_DISABLED("9 - BNC5-8 all disabled", 9),
       CELL_8_LOW("10 - cell 8 low", 10),
       CELL_8_HIGH("11 - cell 8 high", 11),
       PRESET_12("12 - cell 10 = (TTL1 AND cell 8)", 12),
