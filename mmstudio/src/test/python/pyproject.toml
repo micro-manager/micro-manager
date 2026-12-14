@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "numpy",
+    "ome-zarr>=0.16.0",
+    "ome-zarr-models>=1.7",
     "tifffile",
     "zarr>=3.0",
 ]

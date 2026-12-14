@@ -2,9 +2,10 @@
 """Cross-language conformance check for Micro-Manager's OME-Zarr and OME-BigTIFF saving.
 
 Reads the fixture datasets written by OMEVerificationFixtureTest (mmstudio tests) with
-software that shares no code with Micro-Manager -- zarr-python and tifffile -- and asserts
-that they are what another program expects to find: the right layout on disk, axes, shapes,
-data types, calibration, channel names and exact pixel values.
+software that shares no code with Micro-Manager -- zarr-python, tifffile, the OME-NGFF
+validator ome-zarr-models and the reader ome-zarr-py -- and asserts that they are what
+another program expects to find: valid metadata, the right layout on disk, axes, shapes, data
+types, calibration, channel names and exact pixel values.
 
 Usage, from the directory of this script (see README.md):
     uv run verify_ome_fixtures.py [fixture-directory]
@@ -13,15 +14,14 @@ Without an argument, build/ome-fixtures is looked for in the current directory, 
 the repository and mmstudio. The test writes to build/ome-fixtures in its working directory,
 or to the directory given to it with -Dmm.ome.fixtures=...
 
-Requires: zarr >= 3.0, tifffile, numpy (declared in pyproject.toml).
+Requires: zarr >= 3.0, tifffile, numpy, ome-zarr-models, ome-zarr (declared in
+pyproject.toml).
 
-Two kinds of result are reported:
+A check that does not hold is reported as FAIL, and the script then exits with status 1.
 
-  FAIL       the dataset is wrong. The script exits with status 1.
-  KNOWN GAP  the dataset falls short of the specification, or lacks metadata it could
-             carry, in a way that is known and that has to be fixed in the storage library
-             rather than in Micro-Manager. Reported, but does not fail the run. When a gap
-             has been closed the script says so; the check should then be made a normal one.
+The datasets pass when written with MM-OME-Zarr-Storage and MM-OME-BigTiff-Storage 0.3.0 or
+later. Version 0.2.0 of these libraries fails the checks on the validity of the OME-Zarr
+metadata, on PhysicalSizeZ and TimeIncrement, and on the OME-XML of RGB files.
 
 Sizes, metadata values and the pixel formula mirror OMEVerificationFixtureTest; keep the two
 in step.
@@ -35,6 +35,10 @@ from pathlib import Path
 import numpy as np
 import tifffile
 import zarr
+from ome_zarr.io import parse_url
+from ome_zarr.reader import Reader
+from ome_zarr_models.v05.bioformats2raw import BioFormats2Raw
+from ome_zarr_models.v05.image import Image
 
 W, H = 96, 64
 SIZE_T, SIZE_C, SIZE_Z = 2, 2, 3
@@ -48,7 +52,6 @@ MARKER_KEY = "MicroManagerDatastoreStorage"
 OME_NS = {"ome": "http://www.openmicroscopy.org/Schemas/OME/2016-06"}
 
 failures = []
-gaps = []
 
 
 def check(cond, msg):
@@ -58,14 +61,6 @@ def check(cond, msg):
         print("  FAIL:", msg)
         failures.append(msg)
     return cond
-
-
-def known_gap(cond, msg):
-    if cond:
-        print("  ok (gap closed, make this a normal check):", msg)
-    else:
-        print("  KNOWN GAP:", msg)
-        gaps.append(msg)
 
 
 def expected_plane(p, t, c, z, dtype=np.uint16):
@@ -100,19 +95,35 @@ def zarr_store_dir(root, name):
     return store
 
 
+def ome_metadata(group_dir):
+    """The OME-NGFF metadata of a group.
+
+    OME-NGFF 0.5 keeps it under the "ome" attribute. MM-OME-Zarr-Storage up to 0.2.0 wrote it
+    directly into the attributes; that is read too, so that the other checks still say
+    something about such a dataset (the validator reports it as not valid).
+    """
+    attrs = json.loads((group_dir / "zarr.json").read_text()).get("attributes", {})
+    return attrs.get("ome", attrs)
+
+
+def validation_error(model, group_dir):
+    """None when ome-zarr-models accepts the group as this kind of OME-NGFF 0.5 group."""
+    try:
+        model.from_zarr(zarr.open_group(str(group_dir), mode="r"))
+        return None
+    except Exception as e:  # pydantic's ValidationError, or ValueError from the model
+        lines = [line.strip() for line in str(e).splitlines() if line.strip()]
+        return " / ".join(lines[:3])[:300]
+
+
 def zarr_root_attributes(store):
     root_json = json.loads((store / "zarr.json").read_text())
     check(root_json.get("zarr_format") == 3 and root_json.get("node_type") == "group",
           "root is a Zarr version 3 group")
-    attrs = root_json.get("attributes", {})
-    known_gap("ome" in attrs,
-              'OME-NGFF 0.5 puts its metadata under attributes["ome"]; it is written '
-              "directly into the attributes (the 0.4 placement), so software that follows "
-              "0.5 does not find it")
-    mm = attrs.get("micro-manager", {})
+    mm = root_json.get("attributes", {}).get("micro-manager", {})
     check(MARKER_KEY in mm.get("custom", {}),
           "marked as written by Micro-Manager's Datastore storage")
-    return attrs, mm
+    return ome_metadata(store), mm
 
 
 def check_zarr_image(group_dir, attrs, p, calibrated, shape, dtype):
@@ -144,10 +155,15 @@ def check_zarr_image(group_dir, attrs, p, calibrated, shape, dtype):
         labels = [c["label"] for c in attrs.get("omero", {}).get("channels", [])]
         check(labels == CHANNEL_NAMES, f"omero channel labels are {CHANNEL_NAMES} ({labels})")
 
-    array_json = json.loads((group_dir / "0" / "zarr.json").read_text())
-    known_gap(array_json.get("dimension_names") == names,
-              "OME-NGFF 0.5 requires the array's dimension_names to match the axis names; "
-              f"they are {array_json.get('dimension_names')}")
+    error = validation_error(Image, group_dir)
+    check(error is None, "the validator (ome-zarr-models) accepts the image as OME-NGFF 0.5"
+          + (f" ({error})" if error else ""))
+
+    # ome-zarr-py is the reader behind napari's OME-Zarr plugin.
+    nodes = [n for n in Reader(parse_url(str(group_dir), mode="r"))() if n.data]
+    check(len(nodes) == 1 and tuple(nodes[0].data[0].shape) == shape
+          and [a["name"] for a in nodes[0].metadata.get("axes", [])] == names,
+          "ome-zarr-py reads it as one image with the same shape and axes")
 
     arr = zarr.open_array(store=str(group_dir / "0"), mode="r")
     check(tuple(arr.shape) == shape, f"array shape is {shape} (got {tuple(arr.shape)})")
@@ -177,12 +193,19 @@ def verify_zarr_multi(root):
     attrs, _ = zarr_root_attributes(store)
     check(attrs.get("bioformats2raw.layout") == 3,
           "multi-position layout: bioformats2raw.layout == 3")
-    groups = sorted(d.name for d in store.iterdir() if d.is_dir())
-    check(groups == [str(p) for p in range(NUM_POSITIONS)],
-          f"one image group per position ({groups})")
+    positions = [str(p) for p in range(NUM_POSITIONS)]
+    groups = sorted(d.name for d in store.iterdir() if d.is_dir() and d.name.isdigit())
+    check(groups == positions, f"one image group per position ({groups})")
+    error = validation_error(BioFormats2Raw, store)
+    check(error is None, "the validator (ome-zarr-models) accepts the root as an OME-NGFF "
+          "0.5 bioformats2raw container" + (f" ({error})" if error else ""))
+    series_file = store / "OME" / "zarr.json"
+    series = ome_metadata(store / "OME").get("series") if series_file.is_file() else None
+    check(series == positions,
+          f"the OME group lists the positions as series (got {series})")
     for p in range(NUM_POSITIONS):
         print(f"  position {p}:")
-        group_attrs = json.loads((store / str(p) / "zarr.json").read_text())["attributes"]
+        group_attrs = ome_metadata(store / str(p))
         check_zarr_image(store / str(p), group_attrs, p, True,
                          (SIZE_T, SIZE_C, SIZE_Z, H, W), np.uint16)
     check_sidecar(store, NUM_POSITIONS * SIZE_T * SIZE_C * SIZE_Z, True)
@@ -263,12 +286,13 @@ def check_gray16_tiff(path, image_name, p):
               f"OME PhysicalSizeX/Y are the pixel size, {PIXEL_SIZE_UM} um")
         names = [c.get("Name") for c in pixels.findall("ome:Channel", OME_NS)]
         check(names == CHANNEL_NAMES, f"OME channel names are {CHANNEL_NAMES} ({names})")
-        known_gap(pixels.get("PhysicalSizeZ") is not None
-                  and close(float(pixels.get("PhysicalSizeZ")), Z_STEP_UM),
-                  f"OME PhysicalSizeZ should be the z step ({Z_STEP_UM} um); it is not written")
-        known_gap(pixels.get("TimeIncrement") is not None,
-                  f"OME TimeIncrement should be the interval ({INTERVAL_S} s); "
-                  "it is not written")
+        check(close(float(pixels.get("PhysicalSizeZ", 0)), Z_STEP_UM),
+              f"OME PhysicalSizeZ is the z step, {Z_STEP_UM} um "
+              f"(got {pixels.get('PhysicalSizeZ')})")
+        check(close(float(pixels.get("TimeIncrement", 0)), INTERVAL_S)
+              and pixels.get("TimeIncrementUnit", "s") == "s",
+              f"OME TimeIncrement is the interval, {INTERVAL_S} s "
+              f"(got {pixels.get('TimeIncrement')})")
 
         page = tif.pages[0]
         pixels_per_cm = 1e4 / PIXEL_SIZE_UM
@@ -317,8 +341,10 @@ def verify_bigtiff_gray8(root):
               f"one {W} x {H} uint8 plane (got {data.shape} {data.dtype})")
         check(np.array_equal(data, expected_plane(0, 0, 0, 0, np.uint8)),
               "the plane has the expected pixels")
-        check(pixels_element(tif).get("PhysicalSizeX") is None,
-              "no pixel size is claimed for uncalibrated data")
+        pixels = pixels_element(tif)
+        check(all(pixels.get(a) is None
+                  for a in ("PhysicalSizeX", "PhysicalSizeZ", "TimeIncrement")),
+              "no pixel size, z step or interval is claimed for uncalibrated data")
     check_sidecar(store, 1, False)
 
 
@@ -335,11 +361,12 @@ def verify_bigtiff_rgb(root):
         check(pixels.get("Interleaved") == "true"
               and pixels.find("ome:Channel", OME_NS).get("SamplesPerPixel") == "3",
               "OME-XML describes one interleaved channel of 3 samples")
-        known_gap(not warnings and pixels.get("SizeC") == "3",
-                  "OME SizeC must count samples (3 for RGB) but is "
-                  f"{pixels.get('SizeC')}; tifffile rejects the OME-XML of a file with more "
-                  "than one RGB plane and falls back on reading it as a plain page sequence"
-                  + (f" ({warnings[0]})" if warnings else ""))
+        check(pixels.get("SizeC") == "3",
+              f"OME SizeC counts the samples, 3 for RGB (got {pixels.get('SizeC')})")
+        check(not warnings, "tifffile accepts the OME-XML without complaint"
+              + (f" ({warnings[0]})" if warnings else ""))
+        check(tif.series[0].axes == "TYXS",
+              f"series axes are TYXS (got {tif.series[0].axes})")
 
         data = tif.series[0].asarray()
         if check(data.shape == (SIZE_T, H, W, 3) and data.dtype == np.uint8,
@@ -383,12 +410,10 @@ def main():
             check(False, f"{verify.__name__} could not read its fixture: {e!r}")
 
     print()
-    if gaps:
-        print(f"{len(set(gaps))} known gap(s), to be fixed in the storage libraries:")
-        for gap in dict.fromkeys(gaps):
-            print("  -", gap)
     if failures:
-        print(f"{len(failures)} check(s) FAILED")
+        print(f"{len(failures)} check(s) FAILED:")
+        for failure in dict.fromkeys(failures):
+            print("  -", failure)
         sys.exit(1)
     print("All checks passed.")
 

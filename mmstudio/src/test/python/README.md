@@ -2,7 +2,9 @@
 
 `verify_ome_fixtures.py` reads datasets written by Micro-Manager's OME-Zarr and OME-BigTIFF
 saving with zarr-python and tifffile, which share no code with Micro-Manager, and checks
-that they are what other software expects to find.
+that they are what other software expects to find. The OME-Zarr datasets are also validated
+against OME-NGFF 0.5 with ome-zarr-models, and read with ome-zarr-py (the reader behind
+napari's OME-Zarr plugin).
 
 ## Running
 
@@ -21,5 +23,8 @@ that they are what other software expects to find.
    argument, the script looks for `build/ome-fixtures` in the current directory, the root of
    the repository, and `mmstudio`.
 
-The script exits with status 1 when a check fails. A "KNOWN GAP" is a shortcoming of the
-storage libraries that is known and does not fail the run; see the top of the script.
+The script exits with status 1 when a check fails, and lists the failed checks at the end.
+
+The datasets pass when written with version 0.3.0 or later of MM-OME-Zarr-Storage and
+MM-OME-BigTiff-Storage. With version 0.2.0 the checks on the validity of the OME-Zarr
+metadata, on `PhysicalSizeZ` and `TimeIncrement`, and on the OME-XML of RGB files fail.
