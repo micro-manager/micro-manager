@@ -273,10 +273,10 @@ public class OMEStorageAdapterTest {
       checkZarrRejects(rgbPixels(), 3, "RGB");
    }
 
-   // The library can not write float data yet; it must be refused rather than lost.
+   // Needs MM-OME-Zarr-Storage 0.3.0 or later; earlier versions fail to write float data.
    @Test
-   public void testZarrRejectsGray32() throws IOException {
-      checkZarrRejects(gray32Pixels(), 1, "32-bit");
+   public void testZarrGray32() throws IOException {
+      roundTripSingleImage(Format.ZARR, gray32Pixels(), 4, 1);
    }
 
    @Test

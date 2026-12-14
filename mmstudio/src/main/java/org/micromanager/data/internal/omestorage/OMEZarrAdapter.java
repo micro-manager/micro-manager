@@ -39,7 +39,7 @@ import org.micromanager.mmomezarr.OMEZarrStorageConfig;
  * Storage that saves data as OME-Zarr (Zarr version 3, OME-NGFF metadata), using the
  * MM-OME-Zarr-Storage library. No resolution pyramid is written.
  *
- * <p>Limitations: RGB images and 32-bit (floating point) images can not be stored.
+ * <p>Limitation: RGB images can not be stored.
  */
 public final class OMEZarrAdapter extends OMEStorageAdapter {
 
@@ -104,13 +104,6 @@ public final class OMEZarrAdapter extends OMEStorageAdapter {
    protected void checkSupported(List<String> axes, Image image) throws IOException {
       if (image.getNumComponents() > 1) {
          throw new IOException("RGB images can not be saved as OME-Zarr. "
-               + "Please select a different file format.");
-      }
-      // Version 0.2.0 of MM-OME-Zarr-Storage fails to write float data (zarr-java can not
-      // encode the array it is handed), and only reports so when the dataset is finished.
-      // Refuse here, before any data are lost. Remove once the library can write floats.
-      if (image.getBytesPerPixel() == 4) {
-         throw new IOException("32-bit (floating point) images can not be saved as OME-Zarr. "
                + "Please select a different file format.");
       }
    }

@@ -137,8 +137,8 @@ public interface DataManager {
     * when you have finished adding data to it, as the Storage must finalize
     * the dataset before it is properly saved to disk.
     *
-    * <p>All images must have the same size and pixel type. RGB images and
-    * 32-bit (floating point) images can not be stored in this format.
+    * <p>All images must have the same size and pixel type. RGB images can
+    * not be stored in this format.
     *
     * <p>More information on the library used to write this format can be found
     * at: https://github.com/micro-manager/MM-OME-Zarr-Storage

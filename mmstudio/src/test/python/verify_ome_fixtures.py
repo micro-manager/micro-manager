@@ -68,6 +68,11 @@ def expected_plane(p, t, c, z, dtype=np.uint16):
     return (x + y + 1000 * p + 100 * t + 10 * c + z).astype(dtype)
 
 
+def expected_float_plane(t):
+    y, x = np.mgrid[0:H, 0:W]
+    return (0.5 * x - 0.25 * y + 1000.5 * t).astype(np.float32)
+
+
 def close(a, b):
     return abs(a - b) < 1e-9
 
@@ -169,9 +174,13 @@ def check_zarr_image(group_dir, attrs, p, calibrated, shape, dtype):
     check(tuple(arr.shape) == shape, f"array shape is {shape} (got {tuple(arr.shape)})")
     check(str(arr.dtype) == np.dtype(dtype).name, f"array data type is {np.dtype(dtype).name}")
     data = arr[:]
+    if np.dtype(dtype) == np.float32:
+        expected = lambda t, c, z: expected_float_plane(t)  # noqa: E731
+    else:
+        expected = lambda t, c, z: expected_plane(p, t, c, z, dtype)  # noqa: E731
     wrong = [(t, c, z)
              for t in range(shape[0]) for c in range(shape[1]) for z in range(shape[2])
-             if not np.array_equal(data[t, c, z], expected_plane(p, t, c, z, dtype))]
+             if not np.array_equal(data[t, c, z], expected(t, c, z))]
     check(not wrong, f"all {shape[0] * shape[1] * shape[2]} planes have the expected pixels"
           + (f" (wrong at t,c,z = {wrong[:5]})" if wrong else ""))
 
@@ -217,6 +226,14 @@ def verify_zarr_gray8(root):
     attrs, _ = zarr_root_attributes(store)
     check_zarr_image(store, attrs, 0, False, (1, 1, 1, H, W), np.uint8)
     check_sidecar(store, 1, False)
+
+
+def verify_zarr_float32(root):
+    print("\nOME-Zarr, 32-bit floating point time series:")
+    store = zarr_store_dir(root, "zarr-float32")
+    attrs, _ = zarr_root_attributes(store)
+    check_zarr_image(store, attrs, 0, False, (SIZE_T, 1, 1, H, W), np.float32)
+    check_sidecar(store, SIZE_T, False)
 
 
 # ------------------------------------------------------------------------------------------
@@ -348,6 +365,28 @@ def verify_bigtiff_gray8(root):
     check_sidecar(store, 1, False)
 
 
+def verify_bigtiff_float32(root):
+    print("\nOME-BigTIFF, 32-bit floating point time series:")
+    store = bigtiff_store_dir(root, "bigtiff-float32")
+    tif, warnings = open_tiff(store / "bigtiff-float32.ome.tif")
+    with tif:
+        check(tif.is_bigtiff and tif.is_ome, "file is BigTIFF with OME-XML")
+        check(not warnings, "tifffile accepts the OME-XML without complaint"
+              + (f" ({warnings[0]})" if warnings else ""))
+        check(pixels_element(tif).get("Type") == "float", "OME pixel type is float")
+        series = tif.series[0]
+        data = np.squeeze(series.asarray())
+        if check(data.shape == (SIZE_T, H, W) and data.dtype == np.float32
+                 and series.axes.startswith("T"),
+                 f"data are {SIZE_T} time points of {W} x {H} float32 "
+                 f"(got {series.axes} {data.shape} {data.dtype})"):
+            wrong = [t for t in range(SIZE_T)
+                     if not np.array_equal(data[t], expected_float_plane(t))]
+            check(not wrong, "the planes have the expected pixels, bit for bit"
+                  + (f" (wrong at t = {wrong})" if wrong else ""))
+    check_sidecar(store, SIZE_T, False)
+
+
 def verify_bigtiff_rgb(root):
     print("\nOME-BigTIFF, RGB time series:")
     store = bigtiff_store_dir(root, "bigtiff-rgb")
@@ -402,8 +441,9 @@ def main():
     print(f"Verifying fixtures in {root.resolve()}")
 
     for verify in (verify_zarr_single, verify_zarr_multi, verify_zarr_gray8,
+                   verify_zarr_float32,
                    verify_bigtiff_single, verify_bigtiff_multi, verify_bigtiff_gray8,
-                   verify_bigtiff_rgb):
+                   verify_bigtiff_float32, verify_bigtiff_rgb):
         try:
             verify(root)
         except Exception as e:  # a fixture that can not be read at all is a failure too

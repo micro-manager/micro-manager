@@ -144,6 +144,28 @@ public class OMEVerificationFixtureTest {
    }
 
    /**
+    * Two time points of 32-bit floating point images, as produced by image processing. The
+    * values are ones that an integer type could not hold: negative and fractional.
+    */
+   private static void writeGray32(boolean zarr, String name) throws IOException {
+      DefaultDatastore store = new DefaultDatastore(null);
+      OMEStorageAdapter storage = createStorage(zarr, store, fixtureDir(name));
+      for (int t = 0; t < NUM_TIMEPOINTS; t++) {
+         float[] pixels = new float[WIDTH * HEIGHT];
+         for (int y = 0; y < HEIGHT; y++) {
+            for (int x = 0; x < WIDTH; x++) {
+               pixels[y * WIDTH + x] = 0.5f * x - 0.25f * y + 1000.5f * t;
+            }
+         }
+         store.putImage(new DefaultImage(pixels, WIDTH, HEIGHT, 4, 1,
+               new DefaultCoords.Builder().timePoint(t).build(),
+               new DefaultMetadata.Builder().pixelSizeUm(PIXEL_SIZE_UM).build()));
+      }
+      store.freeze();
+      storage.close();
+   }
+
+   /**
     * Two time points of RGB images. Micro-Manager holds these as 4 bytes per pixel: blue,
     * green, red, unused.
     */
@@ -173,6 +195,7 @@ public class OMEVerificationFixtureTest {
       writeGray16(true, "zarr-single", 1);
       writeGray16(true, "zarr-multi", NUM_POSITIONS);
       writeGray8(true, "zarr-gray8");
+      writeGray32(true, "zarr-float32");
       System.out.println("OME-Zarr fixtures written to " + fixtureRoot());
    }
 
@@ -181,6 +204,7 @@ public class OMEVerificationFixtureTest {
       writeGray16(false, "bigtiff-single", 1);
       writeGray16(false, "bigtiff-multi", NUM_POSITIONS);
       writeGray8(false, "bigtiff-gray8");
+      writeGray32(false, "bigtiff-float32");
       writeRgb("bigtiff-rgb");
       System.out.println("OME-BigTIFF fixtures written to " + fixtureRoot());
    }

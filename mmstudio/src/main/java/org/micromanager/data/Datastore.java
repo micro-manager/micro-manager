@@ -120,8 +120,7 @@ public interface Datastore extends DataProvider {
       MULTIPAGE_TIFF,
       ND_TIFF,
       /**
-       * OME-Zarr (Zarr version 3 with OME-NGFF metadata). Can not store RGB or 32-bit
-       * (floating point) images.
+       * OME-Zarr (Zarr version 3 with OME-NGFF metadata). Can not store RGB images.
        */
       OME_ZARR,
       /**
