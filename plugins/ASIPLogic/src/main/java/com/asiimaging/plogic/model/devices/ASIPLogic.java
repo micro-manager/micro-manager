@@ -195,7 +195,17 @@ public class ASIPLogic extends ASITigerBase {
       return getProperty(Properties.EDIT_CELL_UPDATE_AUTO).equals(Values.YES);
    }
 
+   /**
+    * Set the card preset by its code.
+    *
+    * @param code the preset code
+    */
    public void preset(final int code) {
+      // the device adapter has a different name for preset 12 before firmware 3.08
+      if (code == Preset.PRESET_12.toCode() && firmwareVersion() < 3.08) {
+         setProperty(Properties.SET_CARD_PRESET, Preset.PRESET_12_ORIGINAL.toString());
+         return;
+      }
       setProperty(Properties.SET_CARD_PRESET, Preset.fromCode(code));
    }
 
@@ -289,6 +299,7 @@ public class ASIPLogic extends ASITigerBase {
       BNC5_TO_BNC8_DISABLED("9 - BNC5-8 all disabled", 9),
       CELL_8_LOW("10 - cell 8 low", 10),
       CELL_8_HIGH("11 - cell 8 high", 11),
+      PRESET_12_ORIGINAL("12 - cell 10 = (TTL1 OR cell 8)", 12), // firmware before 3.08
       PRESET_12("12 - cell 10 = (TTL1 AND cell 8)", 12),
       PRESET_13("13 - BNC4 source = (TTL3 AND (cell 10 or cell 1))", 13),
       DISPIM_TLL("14 - diSPIM TTL", 14),
@@ -297,7 +308,7 @@ public class ASIPLogic extends ASITigerBase {
       COUNTER_CLOCK_FALLING_TTL1("17 - counter clock = falling TTL1", 17),
       COUNTER_CLOCK_FALLING_TTL3("18 - counter clock = falling TTL3", 18),
       BNC1_8_ON_9_16("19 - cells 9-16 on BNC1-8", 19),
-      BNC5_8_ON_13_16("20 - cells 13-16 on BNC5-8", 20), // CELLS_13_TO_16_ON_BNC5_TO_BNC8
+      BNC5_8_ON_13_16("20 - cells 13-16 on BNC5-8", 20),
       MOD2_COUNTER("21 - mod2 counter", 21),
       NO_COUNTER("22 - no counter", 22),
       TTL0_7_ON_BNC1_8("23 - TTL0-7 on BNC1-8", 23),
@@ -323,8 +334,11 @@ public class ASIPLogic extends ASITigerBase {
       private static final Map<String, Preset> stringToEnum =
             Stream.of(values()).collect(Collectors.toMap(Object::toString, e -> e));
 
+      // PRESET_12 and PRESET_12_ORIGINAL share code 12; preset(int) picks by firmware version
       private static final Map<Integer, String> presets =
-            Stream.of(values()).collect(Collectors.toMap(Preset::toCode, Object::toString));
+            Stream.of(values())
+                  .filter(p -> p != PRESET_12_ORIGINAL)
+                  .collect(Collectors.toMap(Preset::toCode, Object::toString));
 
       Preset(final String text, final int code) {
          text_ = text;
