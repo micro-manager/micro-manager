@@ -176,8 +176,8 @@
            dev.zarr:zarr-java - and, via its POM, cdm-core from the Unidata resolver - for
            Zarr), including zarr-java's AWS SDK exclusion, so nothing further needs to be
            declared here. -->
-      <dependency conf="compile" org="org.micro-manager" name="MM-OME-BigTiff-Storage" rev="0.1.0"/>
-      <dependency org="org.micro-manager" name="MM-OME-Zarr-Storage" rev="0.1.0"/>
+      <dependency conf="compile" org="org.micro-manager" name="MM-OME-BigTiff-Storage" rev="0.3.0"/>
+      <dependency org="org.micro-manager" name="MM-OME-Zarr-Storage" rev="0.3.0"/>
       <!-- zarr-java's transitive tree (via cdm-core -> httpservices) brings guava 30.1 and
            protobuf 3, which collide with the older versions Micro-Manager pins (guava 17.0,
            protobuf 2.6.1) and whose newer APIs MM's own code is NOT built against (e.g.
