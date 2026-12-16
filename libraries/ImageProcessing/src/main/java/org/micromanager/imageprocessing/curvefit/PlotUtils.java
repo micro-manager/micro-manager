@@ -1,7 +1,6 @@
 ///////////////////////////////////////////////////////////////////////////////
 //FILE:          PlotUtils.java
 //PROJECT:       Micro-Manager
-//SUBSYSTEM:     ASIdiSPIM plugin
 //-----------------------------------------------------------------------------
 //
 // AUTHOR:       Nico Stuurman, Jon Daniels
