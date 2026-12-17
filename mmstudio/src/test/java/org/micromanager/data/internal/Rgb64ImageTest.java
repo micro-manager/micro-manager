@@ -26,7 +26,7 @@ public class Rgb64ImageTest {
 
    @Test
    public void testPixelTypeValueFor() {
-      PixelType pt = PixelType.valueFor(8, 2, 4);
+      PixelType pt = PixelType.valueFor(8, 2, 3);
       Assert.assertEquals(PixelType.RGB64, pt);
    }
 
@@ -47,13 +47,16 @@ public class Rgb64ImageTest {
    public void testPixelTypeDimensions() {
       Assert.assertEquals(8, PixelType.RGB64.getBytesPerPixel());
       Assert.assertEquals(2, PixelType.RGB64.getBytesPerComponent());
-      Assert.assertEquals(4, PixelType.RGB64.getNumberOfComponents());
+      Assert.assertEquals(3, PixelType.RGB64.getNumberOfComponents());
    }
 
    @Test
    public void testPixelTypeComponentSampleOffsets() {
-      for (int component = 0; component < 4; component++) {
-         Assert.assertEquals(component,
+      // Components are R-G-B; samples are stored B-G-R-pad (same as RGB32).
+      for (int component = 0; component < 3; component++) {
+         Assert.assertEquals(2 - component,
+               PixelType.RGB64.getComponentSampleOffset(component));
+         Assert.assertEquals(PixelType.RGB32.getComponentSampleOffset(component),
                PixelType.RGB64.getComponentSampleOffset(component));
       }
    }
@@ -73,7 +76,7 @@ public class Rgb64ImageTest {
    @Test
    public void testValueForRejectsUnsupportedCombos() {
       assertValueForThrows(2, 1, 1);
-      assertValueForThrows(8, 2, 3);
+      assertValueForThrows(8, 2, 4);
       assertValueForThrows(2, 2, 4);
       assertValueForThrows(8, 1, 4);
    }
@@ -118,8 +121,9 @@ public class Rgb64ImageTest {
 
    private static DefaultImage makeRgb64Image(short[] px, int w, int h) {
       Coords coords = new DefaultCoords.Builder().build();
-      Metadata metadata = new DefaultMetadata.Builder().build();
-      return new DefaultImage(px, w, h, 8, 4, coords, metadata);
+      // The camera delivers 12 valid bits per sample
+      Metadata metadata = new DefaultMetadata.Builder().bitDepth(12).build();
+      return new DefaultImage(px, w, h, 8, 3, coords, metadata);
    }
 
    @Test
@@ -130,7 +134,7 @@ public class Rgb64ImageTest {
       Assert.assertEquals(2, img.getWidth());
       Assert.assertEquals(2, img.getHeight());
       Assert.assertEquals(8, img.getBytesPerPixel());
-      Assert.assertEquals(4, img.getNumComponents());
+      Assert.assertEquals(3, img.getNumComponents());
       Assert.assertTrue("getRawPixels() should return short[]",
             img.getRawPixels() instanceof short[]);
    }
@@ -161,10 +165,11 @@ public class Rgb64ImageTest {
    public void testRgb64ComponentIntensities() {
       DefaultImage img = makeRgb64Image(makeTwoByTwoPixels(), 2, 2);
       // Pixel (0,0): B=0x111, G=0x222, R=0x333, plus an ignored pad sample.
-      Assert.assertEquals(0x111, img.getComponentIntensityAt(0, 0, 0));
+      // Components are in R-G-B order.
+      Assert.assertEquals(0x333, img.getComponentIntensityAt(0, 0, 0));
       Assert.assertEquals(0x222, img.getComponentIntensityAt(0, 0, 1));
-      Assert.assertEquals(0x333, img.getComponentIntensityAt(0, 0, 2));
-      Assert.assertEquals(4, img.getComponentIntensitiesAt(0, 0).length);
+      Assert.assertEquals(0x111, img.getComponentIntensityAt(0, 0, 2));
+      Assert.assertEquals(3, img.getComponentIntensitiesAt(0, 0).length);
    }
 
    // ------------------------------------------------------------------
@@ -217,6 +222,25 @@ public class Rgb64ImageTest {
                   expected, processor.getPixel(x, y) & 0xFFFFFF);
          }
       }
+   }
+
+   @Test
+   public void testCreateProcessorKeepsSamples() {
+      short[] px = makeTwoByTwoPixels();
+      ImageProcessor processor = DefaultImageJConverter.createProcessor(
+            makeRgb64Image(px, 2, 2), false);
+      Assert.assertTrue(processor instanceof Rgb64ColorProcessor);
+      Assert.assertSame(px, ((Rgb64ColorProcessor) processor).getSamples());
+   }
+
+   @Test
+   public void testCreateProcessorWithoutBitDepthAssumes16Bits() {
+      short[] px = new short[] {(short) 0xFFFF, (short) 0x8000, 0x0100, 0};
+      Coords coords = new DefaultCoords.Builder().build();
+      Metadata metadata = new DefaultMetadata.Builder().build();
+      ImageProcessor processor = DefaultImageJConverter.createProcessor(
+            new DefaultImage(px, 1, 1, 8, 3, coords, metadata), true);
+      Assert.assertEquals(0x0180FF, processor.getPixel(0, 0) & 0xFFFFFF);
    }
 
    @Test

@@ -57,18 +57,17 @@ public enum PixelType {
       }
    },
    /**
-    * RGB 888 format stored in 16-bit samples, with a fourth padding
-    * component.
+    * RGB format stored in 16-bit samples, with a fourth padding sample.
     *
     * <p>Delivered by cameras such as the Zeiss AxioCam in color mode: 8
-    * bytes per pixel as four 16-bit components in B-G-R-pad order, with
-    * only the low 12 bits of each sample valid. The pad component is
-    * ignored when converting for display.
+    * bytes per pixel as four 16-bit samples in B-G-R-pad order, with
+    * only the low 12 bits of each sample valid.
     *
     * <p>As a Java array, this is a {@code short[]} with four samples per
-    * pixel stored in B-G-R-pad order.
+    * pixel stored in B-G-R-pad order. Like RGB32, this has 3 components,
+    * ordered R-G-B; the pad sample is not a component.
     */
-   RGB64(8, 2, 4) {
+   RGB64(8, 2, 3, new int[] {2, 1, 0}) {
       @Override
       public int imageJConstant() {
          return 3;
@@ -149,9 +148,7 @@ public enum PixelType {
             if (bytesPerPixel == 4) {
                return RGB32;
             }
-         }
-      } else if (numberOfComponents == 4) {
-         if (bytesPerComponent == 2) {
+         } else if (bytesPerComponent == 2) {
             if (bytesPerPixel == 8) {
                return RGB64;
             }
