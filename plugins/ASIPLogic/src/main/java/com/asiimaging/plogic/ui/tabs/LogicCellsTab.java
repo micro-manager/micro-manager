@@ -55,7 +55,7 @@ public class LogicCellsTab extends Panel {
       // add logic cells to panel
       for (int i = 0; i < numCells; i++) {
          String constraints = ((i + 1) % rowLength == 0) ? "wrap" : "";
-         if (i == cells_.length - 1) {
+         if (i == numCells - 1) {
             constraints = "";
          }
          add(cells_[i], "aligny top, " + constraints);
