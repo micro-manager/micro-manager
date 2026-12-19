@@ -75,6 +75,8 @@ public class DefaultDatastore implements Datastore {
    private static final String SINGLEPLANE_TIFF_SERIES = "Separate Image Files";
    private static final String MULTIPAGE_TIFF = "Image Stack File";
    private static final String ND_TIFF = "NDTiff stack";
+   private static final String OME_ZARR = "OME-Zarr";
+   private static final String OME_BIGTIFF = "OME-BigTIFF";
 
    // FileFilters for saving.
    private static final FileFilter SINGLEPLANEFILTER = new SaveFileFilter(
@@ -83,6 +85,10 @@ public class DefaultDatastore implements Datastore {
          MULTIPAGE_TIFF);
    private static final FileFilter NDTIFFFILTER = new SaveFileFilter(
            ND_TIFF);
+   private static final FileFilter OMEZARRFILTER = new SaveFileFilter(
+         OME_ZARR);
+   private static final FileFilter OMEBIGTIFFFILTER = new SaveFileFilter(
+         OME_BIGTIFF);
    private static final String PREFERRED_SAVE_FORMAT = "default format for saving data";
 
    protected Storage storage_ = null;
@@ -473,10 +479,16 @@ public class DefaultDatastore implements Datastore {
       chooser.addChoosableFileFilter(SINGLEPLANEFILTER);
       chooser.addChoosableFileFilter(MULTIPAGEFILTER);
       chooser.addChoosableFileFilter(NDTIFFFILTER);
+      chooser.addChoosableFileFilter(OMEZARRFILTER);
+      chooser.addChoosableFileFilter(OMEBIGTIFFFILTER);
       if (Objects.equals(getPreferredSaveMode(studio_), SaveMode.MULTIPAGE_TIFF)) {
          chooser.setFileFilter(MULTIPAGEFILTER);
       } else if  (Objects.equals(getPreferredSaveMode(studio_), SaveMode.ND_TIFF)) {
          chooser.setFileFilter(NDTIFFFILTER);
+      } else if (Objects.equals(getPreferredSaveMode(studio_), SaveMode.OME_ZARR)) {
+         chooser.setFileFilter(OMEZARRFILTER);
+      } else if (Objects.equals(getPreferredSaveMode(studio_), SaveMode.OME_BIGTIFF)) {
+         chooser.setFileFilter(OMEBIGTIFFFILTER);
       } else {
          chooser.setFileFilter(SINGLEPLANEFILTER);
       }
@@ -502,6 +514,10 @@ public class DefaultDatastore implements Datastore {
          mode = SaveMode.MULTIPAGE_TIFF;
       } else if (filter == NDTIFFFILTER) {
          mode = SaveMode.ND_TIFF;
+      } else if (filter == OMEZARRFILTER) {
+         mode = SaveMode.OME_ZARR;
+      } else if (filter == OMEBIGTIFFFILTER) {
+         mode = SaveMode.OME_BIGTIFF;
       } else {
          studio_.logs().showError("Unrecognized file format filter "
                + filter.getDescription(), parent);
@@ -578,6 +594,10 @@ public class DefaultDatastore implements Datastore {
          return Datastore.SaveMode.MULTIPAGE_TIFF;
       } else if (modeStr.equals(SINGLEPLANE_TIFF_SERIES)) {
          return Datastore.SaveMode.SINGLEPLANE_TIFF_SERIES;
+      } else if (modeStr.equals(OME_ZARR)) {
+         return Datastore.SaveMode.OME_ZARR;
+      } else if (modeStr.equals(OME_BIGTIFF)) {
+         return Datastore.SaveMode.OME_BIGTIFF;
       } else {
          ReportingUtils.logError("Unrecognized save mode " + modeStr);
          return null;
@@ -604,6 +624,12 @@ public class DefaultDatastore implements Datastore {
                break;
             case SINGLEPLANE_TIFF_SERIES:
                modeStr = SINGLEPLANE_TIFF_SERIES;
+               break;
+            case OME_ZARR:
+               modeStr = OME_ZARR;
+               break;
+            case OME_BIGTIFF:
+               modeStr = OME_BIGTIFF;
                break;
             default:
                ReportingUtils.logError("Unrecognized save mode " + mode);
