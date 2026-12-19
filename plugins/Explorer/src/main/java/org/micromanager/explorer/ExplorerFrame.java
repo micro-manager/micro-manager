@@ -57,6 +57,7 @@ public class ExplorerFrame extends JFrame {
    // Deprecated: superseded by STORAGE_BACKEND. Used only as the fallback default when
    // STORAGE_BACKEND has never been set; no value is ever written back under this key.
    static final String USE_OME_ZARR = "UseOmeZarrStorage";
+   static final String SHOW_POSITION_LIST = "ShowPositionList";
    static final String STORAGE_BACKEND = "StorageBackend";
    static final String BACKEND_NDTIFF = "NDTiff";
    static final String BACKEND_OME_ZARR = "OMEZarr";
@@ -354,6 +355,17 @@ public class ExplorerFrame extends JFrame {
       add(wellAnchorPanel_, "span, growx, wrap");
 
       add(new JSeparator(), SEPARATOR_CONSTRAINTS);
+
+      JCheckBox showPositionListCheck = new JCheckBox("Show Position List",
+            settings_.getBoolean(SHOW_POSITION_LIST, true));
+      showPositionListCheck.setToolTipText(
+            "<html>Outline the positions of the Stage Position List in yellow.<br>"
+            + "Only during a live (Started) session.</html>");
+      showPositionListCheck.addActionListener(e -> {
+         settings_.putBoolean(SHOW_POSITION_LIST, showPositionListCheck.isSelected());
+         explorerManager_.setShowPositionList(showPositionListCheck.isSelected());
+      });
+      add(showPositionListCheck, "span, wrap");
 
       // Create Positions panel (live session only). Row 1 sets up the drawing, row 2 acts
       // on the drawn ROI.
