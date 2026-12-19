@@ -647,7 +647,10 @@ public final class StorageMultipageTiff implements Storage {
    private String getIJDescriptionString() {
       StringBuilder sb = new StringBuilder();
       sb.append("ImageJ=" + ImageJ.VERSION + "\n");
-      int numChannels = getIntendedSize(Coords.CHANNEL);
+      // ImageJ opens each 16-bit RGB image as three 16-bit channels
+      boolean rgb48 = firstImage_ != null && firstImage_.getNumComponents() == 3
+            && firstImage_.getBytesPerComponent() == 2;
+      int numChannels = getIntendedSize(Coords.CHANNEL) * (rgb48 ? 3 : 1);
       int numFrames = getIntendedSize(Coords.TIME_POINT);
       int numSlices = getIntendedSize(Coords.Z_SLICE);
       if (numChannels > 1) {
@@ -666,7 +669,7 @@ public final class StorageMultipageTiff implements Storage {
          // indicating XYZCT instead if the description has "order=zct".
          // ImageJ ignores all other "order= " variants.
 
-         if (numChannels > 1 && numSlices > 1 && slicesFirst()) {
+         if (!rgb48 && numChannels > 1 && numSlices > 1 && slicesFirst()) {
             sb.append("order=zct\n");
          }
       }
@@ -687,7 +690,9 @@ public final class StorageMultipageTiff implements Storage {
       // DisplaySettings settings = DefaultDisplaySettings.builder().build();
       DisplaySettings settings = getDisplaySettings();
 
-      if (numChannels == 1) {
+      if (rgb48) {
+         sb.append("mode=composite\n");
+      } else if (numChannels == 1) {
          sb.append("mode=gray\n");
          if (settings != null) {
             sb.append("min=").append(settings.getSafeContrastMin(0, 0, 0)).append("\n");
