@@ -260,6 +260,9 @@ public class ExplorerManager {
    // True when anchor is set but stageToPixel() was not ready; retry after first tile.
    private boolean vesselOutlinePending_ = false;
 
+   // Whether the Stage Position List is outlined on the canvas (ExplorerFrame checkbox).
+   private volatile boolean showPositionList_ = true;
+
    // Create-Positions: number of regions already committed this session (for "Reg<n>" labels).
    private int regionCounter_ = 0;
 
@@ -500,6 +503,11 @@ public class ExplorerManager {
          });
          viewer_.setReadZMetadataFunction(tags -> tags.optDouble("ZPositionUm", 0.0));
          viewer_.setViewOffset(0, 0);
+
+         showPositionList_ = frame_.getSettings()
+                 .getBoolean(ExplorerFrame.SHOW_POSITION_LIST, true);
+         // Tile dimensions are still the camera estimate; the first tile pushes again.
+         pushPositionListFovs();
 
          startStagePositionPolling();
          studio_.events().registerForEvents(this);
@@ -3817,6 +3825,10 @@ public class ExplorerManager {
       if (dataSource_ == null || !exploring_ || loadedData_) {
          return;
       }
+      if (!showPositionList_) {
+         dataSource_.setPositionListCenters(null);
+         return;
+      }
       int tw = dataSource_.getTileWidth();
       int th = dataSource_.getTileHeight();
       java.util.List<Point2D.Double> centers = new java.util.ArrayList<>();
@@ -3839,6 +3851,13 @@ public class ExplorerManager {
          }
       }
       dataSource_.setPositionListCenters(centers);
+   }
+
+   /** Shows or hides the Stage Position List outlines on the canvas. */
+   public void setShowPositionList(boolean show) {
+      showPositionList_ = show;
+      pushPositionListFovs();
+      redrawOverlay();
    }
 
    /**
