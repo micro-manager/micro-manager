@@ -12,7 +12,6 @@ nobase_mmplugin_DATA = \
 	AIDPC.jar \
 	ASIPLogic.jar \
 	ASIRingTIRF.jar \
-	ASIdiSPIM.jar \
 	AcquireMultipleRegions.jar \
 	Assemble.jar \
 	AutoLase.jar \
