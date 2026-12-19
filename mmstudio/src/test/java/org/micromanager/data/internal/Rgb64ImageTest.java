@@ -1,12 +1,22 @@
 package org.micromanager.data.internal;
 
+import com.google.common.io.Files;
+import ij.CompositeImage;
+import ij.ImagePlus;
+import ij.io.Opener;
 import ij.process.ColorProcessor;
 import ij.process.ImageProcessor;
 import ij.process.ShortProcessor;
+import java.awt.Color;
+import java.io.File;
+import java.io.IOException;
 import org.junit.Assert;
 import org.junit.Test;
 import org.micromanager.data.Coords;
+import org.micromanager.data.Image;
 import org.micromanager.data.Metadata;
+import org.micromanager.data.internal.multipagetiff.StorageMultipageTiff;
+import org.micromanager.data.internal.ndtiff.NDTiffAdapter;
 
 /**
  * Tests for RGB64 image support: 8 bytes per pixel stored as four 16-bit
@@ -275,5 +285,168 @@ public class Rgb64ImageTest {
       Assert.assertTrue("RGB32 should convert to ColorProcessor",
             prgb instanceof ColorProcessor);
       Assert.assertEquals(0x1E140A, prgb.getPixel(0, 0) & 0xFFFFFF);
+   }
+
+   // ------------------------------------------------------------------
+   // Storage tests
+   // ------------------------------------------------------------------
+
+   // Samples use the full 16 bits, and differ per component and per pixel.
+   private static DefaultImage makeStorageTestImage(int w, int h) {
+      short[] px = new short[w * h * 4];
+      for (int p = 0; p < w * h; p++) {
+         px[4 * p] = (short) (p * 7 + 1);          // B
+         px[4 * p + 1] = (short) (p * 13 + 20000); // G
+         px[4 * p + 2] = (short) (p * 29 + 50000); // R
+      }
+      return makeRgb64Image(px, w, h);
+   }
+
+   private static void assertSameRgb64(Image expected, Image actual) {
+      Assert.assertNotNull("Loaded image should not be null", actual);
+      Assert.assertEquals(8, actual.getBytesPerPixel());
+      Assert.assertEquals(3, actual.getNumComponents());
+      Assert.assertEquals(expected.getWidth(), actual.getWidth());
+      Assert.assertEquals(expected.getHeight(), actual.getHeight());
+      Assert.assertArrayEquals((short[]) expected.getRawPixels(),
+            (short[]) actual.getRawPixels());
+   }
+
+   @Test
+   public void testMultipageTiffRoundTrip() throws Exception {
+      Image image = makeStorageTestImage(64, 48);
+      String path = Files.createTempDir().getPath() + "/rgb64_multipage";
+
+      DefaultDatastore writeStore = new DefaultDatastore(null);
+      StorageMultipageTiff writeStorage = new StorageMultipageTiff(
+            null, writeStore, path, true, false, false);
+      writeStore.setStorage(writeStorage);
+      writeStore.setSummaryMetadata(new DefaultSummaryMetadata.Builder().build());
+      writeStore.putImage(image);
+      writeStore.freeze();
+      writeStorage.close();
+
+      DefaultDatastore readStore = new DefaultDatastore(null);
+      StorageMultipageTiff readStorage = new StorageMultipageTiff(
+            null, readStore, path, false, false, false);
+      assertSameRgb64(image, readStorage.getImage(image.getCoords()));
+      readStorage.close();
+   }
+
+   @Test
+   public void testRgb32MultipageTiffRoundTrip() throws Exception {
+      byte[] px = new byte[64 * 48 * 4];
+      for (int p = 0; p < 64 * 48; p++) {
+         px[4 * p] = (byte) (p * 7 + 1);
+         px[4 * p + 1] = (byte) (p * 13 + 90);
+         px[4 * p + 2] = (byte) (p * 29 + 170);
+      }
+      Coords coords = new DefaultCoords.Builder().build();
+      Image image = new DefaultImage(px, 64, 48, 4, 3, coords,
+            new DefaultMetadata.Builder().build());
+      String path = Files.createTempDir().getPath() + "/rgb32_multipage";
+
+      DefaultDatastore writeStore = new DefaultDatastore(null);
+      StorageMultipageTiff writeStorage = new StorageMultipageTiff(
+            null, writeStore, path, true, false, false);
+      writeStore.setStorage(writeStorage);
+      writeStore.setSummaryMetadata(new DefaultSummaryMetadata.Builder().build());
+      writeStore.putImage(image);
+      writeStore.freeze();
+      writeStorage.close();
+
+      DefaultDatastore readStore = new DefaultDatastore(null);
+      StorageMultipageTiff readStorage = new StorageMultipageTiff(
+            null, readStore, path, false, false, false);
+      Image loaded = readStorage.getImage(coords);
+      Assert.assertNotNull(loaded);
+      Assert.assertEquals(3, loaded.getNumComponents());
+      Assert.assertArrayEquals(px, (byte[]) loaded.getRawPixels());
+      readStorage.close();
+   }
+
+   @Test
+   public void testSinglePlaneTiffSeriesRoundTrip() throws Exception {
+      // Images are stored in a folder per position, as in an acquisition
+      Image source = makeStorageTestImage(64, 48);
+      Image image = source.copyWithMetadata(
+            source.getMetadata().copyBuilderPreservingUUID().positionName("Pos0").build());
+      String path = Files.createTempDir().getPath() + "/rgb64_series";
+
+      DefaultDatastore writeStore = new DefaultDatastore(null);
+      StorageSinglePlaneTiffSeries writeStorage =
+            new StorageSinglePlaneTiffSeries(writeStore, path, true);
+      writeStore.setStorage(writeStorage);
+      writeStore.setSummaryMetadata(new DefaultSummaryMetadata.Builder().build());
+      writeStore.putImage(image);
+      writeStore.freeze();
+      writeStorage.close();
+
+      DefaultDatastore readStore = new DefaultDatastore(null);
+      StorageSinglePlaneTiffSeries readStorage =
+            new StorageSinglePlaneTiffSeries(readStore, path, false);
+      assertSameRgb64(image, readStorage.getImage(image.getCoords()));
+      readStorage.close();
+   }
+
+   @Test
+   public void testNDTiffRefusesRgb64() throws Exception {
+      File dir = new File(Files.createTempDir(), "rgb64_ndtiff");
+      NDTiffAdapter adapter = new NDTiffAdapter(
+            new DefaultDatastore(null), dir.getPath(), true);
+      try {
+         adapter.putImage(makeStorageTestImage(8, 8));
+         Assert.fail("NDTiff should refuse RGB64 images");
+      } catch (IOException expected) {
+         Assert.assertTrue(expected.getMessage().contains("RGB64"));
+      }
+   }
+
+   private static void assertRgbComposite(ImagePlus imp, int frames) {
+      Assert.assertNotNull(imp);
+      Assert.assertEquals(3, imp.getNChannels());
+      Assert.assertEquals(1, imp.getNSlices());
+      Assert.assertEquals(frames, imp.getNFrames());
+      Assert.assertTrue(imp.isComposite());
+      Assert.assertEquals(Color.RED.getRGB(), ((CompositeImage) imp).getChannelLut(1).getRGB(255));
+      Assert.assertEquals(Color.BLUE.getRGB(), ((CompositeImage) imp).getChannelLut(3).getRGB(255));
+   }
+
+   @Test
+   public void testImageJOpensMultipageTimelapseAsRgbComposite() throws Exception {
+      String path = Files.createTempDir().getPath() + "/rgb64_ij_multipage";
+      DefaultDatastore store = new DefaultDatastore(null);
+      StorageMultipageTiff storage = new StorageMultipageTiff(
+            null, store, path, true, false, false);
+      store.setStorage(storage);
+      store.setSummaryMetadata(new DefaultSummaryMetadata.Builder()
+            .intendedDimensions(new DefaultCoords.Builder().t(2).build()).build());
+      for (int t = 0; t < 2; t++) {
+         store.putImage(makeStorageTestImage(64, 48).copyAtCoords(
+               new DefaultCoords.Builder().t(t).build()));
+      }
+      store.freeze();
+      storage.close();
+
+      File[] files = new File(path).listFiles((dir, name) -> name.endsWith(".tif"));
+      assertRgbComposite(new Opener().openImage(files[0].getPath()), 2);
+   }
+
+   @Test
+   public void testImageJOpensSeriesFileAsRgbComposite() throws Exception {
+      Image source = makeStorageTestImage(64, 48);
+      Image image = source.copyWithMetadata(
+            source.getMetadata().copyBuilderPreservingUUID().positionName("Pos0").build());
+      String path = Files.createTempDir().getPath() + "/rgb64_ij_series";
+      DefaultDatastore store = new DefaultDatastore(null);
+      StorageSinglePlaneTiffSeries storage = new StorageSinglePlaneTiffSeries(store, path, true);
+      store.setStorage(storage);
+      store.setSummaryMetadata(new DefaultSummaryMetadata.Builder().build());
+      store.putImage(image);
+      store.freeze();
+      storage.close();
+
+      File[] files = new File(path, "Pos0").listFiles((dir, name) -> name.endsWith(".tif"));
+      assertRgbComposite(new Opener().openImage(files[0].getPath()), 1);
    }
 }
