@@ -16,6 +16,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.table.AbstractTableModel;
 import mmcorej.CMMCore;
 import mmcorej.MMCoreJ;
+import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.utils.DaytimeNighttime;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -163,23 +164,20 @@ public final class PeripheralSetupDlg extends JDialog {
       JPanel contentPanel = new JPanel();
       contentPanel.setBorder(new EmptyBorder(5, 5, 5, 5));
       getContentPane().add(contentPanel, BorderLayout.CENTER);
-      contentPanel.setLayout(null);
+      contentPanel.setLayout(new MigLayout("fill, insets 5", "[grow]", "[][grow]"));
 
       JScrollPane scrollPane = new JScrollPane();
-      scrollPane.setBounds(UiScale.bounds(10, 36, 453, 236));
-      contentPanel.add(scrollPane);
+      contentPanel.add(scrollPane, "cell 0 1, grow");
 
       deviceTable_ = new DaytimeNighttime.Table();
       deviceTable_.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
       scrollPane.setViewportView(deviceTable_);
 
       JLabel lblNewLabel = new JLabel("HUB (parent device):");
-      lblNewLabel.setBounds(UiScale.bounds(10, 11, 111, 14));
-      contentPanel.add(lblNewLabel);
+      contentPanel.add(lblNewLabel, "cell 0 0");
 
       JLabel lblParentDev = new JLabel(hub);
-      lblParentDev.setBounds(UiScale.bounds(131, 11, 332, 14));
-      contentPanel.add(lblParentDev);
+      contentPanel.add(lblParentDev, "cell 0 0");
 
          {
          JPanel buttonPane = new JPanel();

@@ -45,7 +45,6 @@ import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
-import javax.swing.SpringLayout;
 import javax.swing.SwingUtilities;
 import javax.swing.border.BevelBorder;
 import javax.swing.event.PopupMenuEvent;
@@ -54,6 +53,7 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
+import net.miginfocom.swing.MigLayout;
 import org.micromanager.Studio;
 import org.micromanager.UserProfile;
 import org.micromanager.events.ChannelGroupChangedEvent;
@@ -105,8 +105,7 @@ public final class AutofocusPropertyEditor extends JDialog {
          table.addColumn(column);
       }
 
-      SpringLayout springLayout = new SpringLayout();
-      getContentPane().setLayout(springLayout);
+      getContentPane().setLayout(new MigLayout("fill, insets 10 5 5 5", "[grow]", "[][][grow]"));
       setSize(UiScale.scale(551), UiScale.scale(514));
       final UserProfile profile = MMStudio.getInstance().profile();
       addWindowListener(new WindowAdapter() {
@@ -135,19 +134,7 @@ public final class AutofocusPropertyEditor extends JDialog {
       JScrollPane scrollPane = new JScrollPane();
       scrollPane.setFont(UiScale.font(Font.PLAIN, 10));
       scrollPane.setBorder(new BevelBorder(BevelBorder.LOWERED));
-      getContentPane().add(scrollPane);
-      springLayout
-            .putConstraint(SpringLayout.SOUTH, scrollPane, UiScale.scale(-5),
-                  SpringLayout.SOUTH, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.NORTH, scrollPane, UiScale.scale(70),
-                  SpringLayout.NORTH, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.EAST, scrollPane, UiScale.scale(-5),
-                  SpringLayout.EAST, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.WEST, scrollPane, UiScale.scale(5),
-                  SpringLayout.WEST, getContentPane());
+      getContentPane().add(scrollPane, "cell 0 2, grow");
 
       scrollPane.setViewportView(table);
 
@@ -155,36 +142,16 @@ public final class AutofocusPropertyEditor extends JDialog {
       table.setAutoCreateColumnsFromModel(false);
 
       final JButton refreshButton = new JButton();
-      springLayout
-            .putConstraint(SpringLayout.NORTH, refreshButton, UiScale.scale(10),
-                  SpringLayout.NORTH, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.WEST, refreshButton, UiScale.scale(10),
-                  SpringLayout.WEST, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.SOUTH, refreshButton, UiScale.scale(33),
-                  SpringLayout.NORTH, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.EAST, refreshButton, UiScale.scale(110),
-                  SpringLayout.WEST, getContentPane());
       URL resource = getClass().getResource("/org/micromanager/icons/arrow_refresh.png");
       if (resource != null) {
          refreshButton.setIcon(new ImageIcon(resource));
       }
       refreshButton.setFont(UiScale.font(Font.PLAIN, 10));
-      getContentPane().add(refreshButton);
+      getContentPane().add(refreshButton, "cell 0 0, gapleft 5, w 100!");
       refreshButton.addActionListener(e -> refresh());
       refreshButton.setText("Refresh! ");
 
       showReadonlyCheckBox_ = new JCheckBox();
-      springLayout.putConstraint(SpringLayout.NORTH, showReadonlyCheckBox_, UiScale.scale(41),
-            SpringLayout.NORTH, getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, showReadonlyCheckBox_, UiScale.scale(10),
-            SpringLayout.WEST, getContentPane());
-      springLayout.putConstraint(SpringLayout.SOUTH, showReadonlyCheckBox_, UiScale.scale(64),
-            SpringLayout.NORTH, getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, showReadonlyCheckBox_, UiScale.scale(183),
-            SpringLayout.WEST, getContentPane());
       showReadonlyCheckBox_.setFont(UiScale.font(Font.PLAIN, 10));
       showReadonlyCheckBox_.addActionListener(e -> {
          // show/hide read-only properties
@@ -193,7 +160,7 @@ public final class AutofocusPropertyEditor extends JDialog {
          data_.fireTableStructureChanged();
       });
       showReadonlyCheckBox_.setText("Show read-only properties");
-      getContentPane().add(showReadonlyCheckBox_);
+      getContentPane().add(showReadonlyCheckBox_, "cell 0 1, gapleft 5");
 
       // restore values from the previous session
       showReadonlyCheckBox_.setSelected(profile.getSettings(
@@ -204,13 +171,6 @@ public final class AutofocusPropertyEditor extends JDialog {
          cleanup();
          dispose();
       });
-      springLayout
-            .putConstraint(SpringLayout.SOUTH, btnClose, 0,
-                  SpringLayout.SOUTH, refreshButton);
-      springLayout
-            .putConstraint(SpringLayout.EAST, btnClose, UiScale.scale(-10),
-                  SpringLayout.EAST, getContentPane());
-      getContentPane().add(btnClose);
 
       if (afMgr_ != null) {
          methodCombo_ = new JComboBox<>();
@@ -223,17 +183,10 @@ public final class AutofocusPropertyEditor extends JDialog {
          }
          methodCombo_.addActionListener(
                arg0 -> changeAFMethod((String) methodCombo_.getSelectedItem()));
-         springLayout
-               .putConstraint(SpringLayout.WEST, methodCombo_, UiScale.scale(80), SpringLayout.EAST,
-                     refreshButton);
-         springLayout
-               .putConstraint(SpringLayout.SOUTH, methodCombo_, 0, SpringLayout.SOUTH,
-                     refreshButton);
-         springLayout.putConstraint(SpringLayout.EAST, methodCombo_, UiScale.scale(-6),
-               SpringLayout.WEST,
-               btnClose);
-         getContentPane().add(methodCombo_);
+         getContentPane().add(methodCombo_, "cell 0 0, gapleft 80, growx, pushx");
       }
+      // Added last so that it comes after the method selector in its row.
+      getContentPane().add(btnClose, "cell 0 0, gapleft push, gapright 5");
 
       data_.setShowReadOnly(showReadonlyCheckBox_.isSelected());
       studio_.events().registerForEvents(this);

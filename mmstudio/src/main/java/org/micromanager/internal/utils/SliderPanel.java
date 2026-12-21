@@ -35,14 +35,13 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.JScrollBar;
 import javax.swing.JTextField;
-import javax.swing.SpringLayout;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
+import net.miginfocom.swing.MigLayout;
 
 
 public final class SliderPanel extends JPanel {
    private static final long serialVersionUID = -6039226355990936685L;
-   private SpringLayout springLayout_;
    private JTextField textField_;
    private double lowerLimit_ = 0.0;
    private double upperLimit_ = 10.0;
@@ -58,8 +57,7 @@ public final class SliderPanel extends JPanel {
     */
    public SliderPanel() {
       super();
-      springLayout_ = new SpringLayout();
-      setLayout(springLayout_);
+      setLayout(new MigLayout("fill, insets 0, gap 1", "[40!, fill][grow, fill]", "[grow, fill]"));
       setPreferredSize(UiScale.dim(304, 18));
 
       textField_ = new JTextField();
@@ -70,12 +68,7 @@ public final class SliderPanel extends JPanel {
             onEditChange();
          }
       });
-      add(textField_);
-      springLayout_.putConstraint(SpringLayout.EAST, textField_, UiScale.scale(40),
-            SpringLayout.WEST, this);
-      springLayout_.putConstraint(SpringLayout.WEST, textField_, 0, SpringLayout.WEST, this);
-      springLayout_.putConstraint(SpringLayout.SOUTH, textField_, 0, SpringLayout.SOUTH, this);
-      springLayout_.putConstraint(SpringLayout.NORTH, textField_, 0, SpringLayout.NORTH, this);
+      add(textField_, "hmin 0");
 
       sliderChangeListener_ = new ChangeListener() {
          @Override
@@ -86,12 +79,7 @@ public final class SliderPanel extends JPanel {
 
       slider_ = new JScrollBar(JScrollBar.HORIZONTAL);
       slider_.getModel().addChangeListener(sliderChangeListener_);
-      add(slider_);
-      springLayout_.putConstraint(SpringLayout.EAST, slider_, 0, SpringLayout.EAST, this);
-      springLayout_.putConstraint(SpringLayout.WEST, slider_, UiScale.scale(41),
-            SpringLayout.WEST, this);
-      springLayout_.putConstraint(SpringLayout.SOUTH, slider_, 0, SpringLayout.SOUTH, this);
-      springLayout_.putConstraint(SpringLayout.NORTH, slider_, 0, SpringLayout.NORTH, this);
+      add(slider_, "hmin 0");
    }
 
 

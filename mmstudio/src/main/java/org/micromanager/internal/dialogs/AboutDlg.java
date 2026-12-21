@@ -38,6 +38,7 @@ import javax.swing.JTextArea;
 import javax.swing.WindowConstants;
 import javax.swing.border.BevelBorder;
 import javax.swing.border.LineBorder;
+import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.MMVersion;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.UiScale;
@@ -73,7 +74,7 @@ public final class AboutDlg extends JDialog {
       setName("aboutDlg");
       setResizable(false);
       setModal(true);
-      getContentPane().setLayout(null);
+      getContentPane().setLayout(new MigLayout("insets 8 5 8 5, gapy 6", "[]6[grow]"));
       setTitle("About Micro-Manager");
 
       Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
@@ -83,21 +84,18 @@ public final class AboutDlg extends JDialog {
       final JLabel micromanageLabel = new JLabel();
       micromanageLabel.setFont(UiScale.font(Font.BOLD, 16));
       micromanageLabel.setText("Micro-Manager " + MMVersion.VERSION_STRING);
-      micromanageLabel.setBounds(UiScale.bounds(44, 11, 250, 23));
-      getContentPane().add(micromanageLabel);
+      getContentPane().add(micromanageLabel, "cell 1 0");
 
       final JLabel openSourceAutomatedLabel = new JLabel();
       openSourceAutomatedLabel.setFont(UiScale.font(Font.PLAIN, 10));
       openSourceAutomatedLabel.setText("The Open Source Microscopy Software");
-      openSourceAutomatedLabel.setBounds(UiScale.bounds(44, 30, 329, 18));
-      getContentPane().add(openSourceAutomatedLabel);
+      getContentPane().add(openSourceAutomatedLabel, "cell 1 1, gaptop 0");
 
       final JLabel citeUs = new JLabel();
       citeUs.setFont(UiScale.font(Font.PLAIN, 10));
       citeUs.setBorder(new LineBorder(Color.black, 1, false));
       citeUs.setText(
             "<html>If you've found this software useful, please <a href=\"https://micro-manager.org/wiki/Citing_Micro-Manager\">cite Micro-Manager</a> in your publications.");
-      citeUs.setBounds(UiScale.bounds(5, 277, 368, 40));
       // When users click on the citation plea, we spawn a new thread to send
       // their browser to the MM wiki.
       citeUs.addMouseListener(new MouseAdapter() {
@@ -108,22 +106,20 @@ public final class AboutDlg extends JDialog {
                   .start();
          }
       });
-      getContentPane().add(citeUs);
+      getContentPane().add(citeUs, "cell 0 5 2 1, w 368!, h 40!");
 
 
       final JButton okButton = new JButton();
       okButton.setFont(UiScale.font(Font.PLAIN, 10));
       okButton.addActionListener(e -> dispose());
       okButton.setText("OK");
-      okButton.setBounds(UiScale.bounds(145, 322, 91, 28));
-      getContentPane().add(okButton);
+      getContentPane().add(okButton, "cell 0 6 2 1, alignx center, w 91!, h 28!");
 
       versionInfo_ = new JTextArea();
       versionInfo_.setEditable(false);
       versionInfo_.setBorder(new BevelBorder(BevelBorder.LOWERED));
       versionInfo_.setFont(UiScale.font(Font.PLAIN, 10));
-      versionInfo_.setBounds(UiScale.bounds(5, 49, 368, 66));
-      getContentPane().add(versionInfo_);
+      getContentPane().add(versionInfo_, "cell 0 2 2 1, w 368!, h 66!");
 
       JTextArea contactInfoTextArea = new JTextArea();
       contactInfoTextArea.setEditable(false);
@@ -131,14 +127,12 @@ public final class AboutDlg extends JDialog {
       contactInfoTextArea.setFont(UiScale.font(Font.MONOSPACED, Font.PLAIN, 12));
       contactInfoTextArea.setText(
             " Website & Docs: https://micro-manager.org\n Support:        https://forum.image.sc\n                 (tag micro-manager)");
-      contactInfoTextArea.setBounds(UiScale.bounds(5, 219, 368, 47));
-      getContentPane().add(contactInfoTextArea);
+      getContentPane().add(contactInfoTextArea, "cell 0 4 2 1, w 368!");
 
       final JLabel label = new JLabel();
       label.setIcon(new ImageIcon(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      label.setBounds(UiScale.bounds(6, 14, 32, 32));
-      getContentPane().add(label);
+      getContentPane().add(label, "cell 0 0 1 2");
 
       JTextArea welcomeTextArea = new JTextArea();
       welcomeTextArea.setBorder(new LineBorder(Color.black, 1, false));
@@ -149,8 +143,8 @@ public final class AboutDlg extends JDialog {
       welcomeTextArea.setFont(UiScale.font(Font.PLAIN, 10));
       welcomeTextArea.setFocusable(false);
       welcomeTextArea.setEditable(false);
-      welcomeTextArea.setBounds(UiScale.bounds(5, 126, 368, 87));
-      getContentPane().add(welcomeTextArea);
+      getContentPane().add(welcomeTextArea, "cell 0 3 2 1, w 368!, h 87!");
+      pack();
    }
 
    public void setVersionInfo(String verText) {

@@ -60,7 +60,6 @@ import javax.swing.JTextField;
 import javax.swing.JTextPane;
 import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpringLayout;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.event.DocumentEvent;
@@ -73,6 +72,7 @@ import javax.swing.text.PlainDocument;
 import javax.swing.text.Style;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyleContext;
+import net.miginfocom.swing.MigLayout;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 import org.fife.ui.rsyntaxtextarea.SyntaxConstants;
 import org.fife.ui.rtextarea.RTextScrollPane;
@@ -443,9 +443,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       setIconImage(Toolkit.getDefaultToolkit().getImage(
             MMStudio.class.getResource("/org/micromanager/icons/microscope.gif")));
 
-      int buttonHeight = 15;
-      final Dimension buttonSize = new Dimension(80, buttonHeight);
-      final int gap = 5; // determines gap between buttons
+      final Dimension buttonSize = UiScale.dim(80, 15);
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
@@ -453,13 +451,12 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       final JPanel leftPanel = new JPanel();
-      SpringLayout spLeft = new SpringLayout();
-      leftPanel.setLayout(spLeft);
+      leftPanel.setLayout(new MigLayout("fill, insets 5 5 5 0, gap 5", "[grow]", "[][grow]"));
       DropTarget dropTargetLeft1 = new DropTarget(leftPanel, new LeftFrameDropListener(this));
 
       final JPanel topRightPanel = new JPanel();
-      SpringLayout spTopRight = new SpringLayout();
-      topRightPanel.setLayout(spTopRight);
+      topRightPanel.setLayout(new MigLayout("fill, insets 5 0 5 0, gap 5",
+            "[grow]", "[][grow][]"));
       DropTarget dropTarget = new DropTarget(topRightPanel, new TopRightFrameDropListener(this));
 
       final JPanel bottomRightPanel = new JPanel();
@@ -472,9 +469,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       addButton.setText("Add");
       addButton.setToolTipText("Add shortcut to beanshell script in file system");
       addButton.setPreferredSize(buttonSize);
-      spLeft.putConstraint(SpringLayout.NORTH, addButton, gap, SpringLayout.NORTH, leftPanel);
-      spLeft.putConstraint(SpringLayout.WEST, addButton, gap, SpringLayout.WEST, leftPanel);
-      leftPanel.add(addButton);
+      leftPanel.add(addButton, "cell 0 0");
 
       final JButton removeButton = new JButton();
       removeButton.setMargin(new Insets(0, 0, 0, 0));
@@ -483,9 +478,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       removeButton.setText("Remove");
       removeButton.setToolTipText("Remove currently selected shortcut");
       removeButton.setPreferredSize(buttonSize);
-      spLeft.putConstraint(SpringLayout.NORTH, removeButton, gap, SpringLayout.NORTH, leftPanel);
-      spLeft.putConstraint(SpringLayout.WEST, removeButton, gap, SpringLayout.EAST, addButton);
-      leftPanel.add(removeButton);
+      leftPanel.add(removeButton, "cell 0 0");
 
 
       final JButton hotkeyButton = new JButton();
@@ -499,17 +492,11 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
             + "shortcuts manager window.  Allows the creation "
             + "of keyboard shortcuts to automatically run scripts"));
       hotkeyButton.setPreferredSize(buttonSize);
-      spLeft.putConstraint(SpringLayout.NORTH, hotkeyButton, gap, SpringLayout.NORTH, leftPanel);
-      spLeft.putConstraint(SpringLayout.WEST, hotkeyButton, gap, SpringLayout.EAST, removeButton);
-      leftPanel.add(hotkeyButton);
+      leftPanel.add(hotkeyButton, "cell 0 0");
 
       // Scrollpane for shortcut table
       final JScrollPane scrollPane = new JScrollPane();
-      leftPanel.add(scrollPane);
-      spLeft.putConstraint(SpringLayout.EAST, scrollPane, 0, SpringLayout.EAST, leftPanel);
-      spLeft.putConstraint(SpringLayout.SOUTH, scrollPane, -gap, SpringLayout.SOUTH, leftPanel);
-      spLeft.putConstraint(SpringLayout.WEST, scrollPane, gap, SpringLayout.WEST, leftPanel);
-      spLeft.putConstraint(SpringLayout.NORTH, scrollPane, gap, SpringLayout.SOUTH, removeButton);
+      leftPanel.add(scrollPane, "cell 0 1, grow");
 
 
       scriptArea_ = new RSyntaxTextArea(1, 20);
@@ -533,13 +520,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       sp.setFocusTraversalKeysEnabled(false);
       sp.setLineNumbersEnabled(true);
 
-      spTopRight.putConstraint(SpringLayout.EAST, sp, 0, SpringLayout.EAST, topRightPanel);
-      spTopRight.putConstraint(SpringLayout.SOUTH, sp, -(buttonHeight + 2 * gap),
-            SpringLayout.SOUTH, topRightPanel);
-      spTopRight.putConstraint(SpringLayout.WEST, sp, 0, SpringLayout.WEST, topRightPanel);
-      spTopRight.putConstraint(SpringLayout.NORTH, sp, buttonHeight + 2 * gap,
-            SpringLayout.NORTH, topRightPanel);
-      topRightPanel.add(sp);
+      topRightPanel.add(sp, "cell 0 1, grow");
 
 
       bottomRightPanel.add(cons_);
@@ -608,78 +589,54 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       // -------- top row of buttons -------- //
 
       runButton_ = new JButton();
-      topRightPanel.add(runButton_);
+      topRightPanel.add(runButton_, "cell 0 0, gapleft 5");
       runButton_.setFont(UiScale.font(Font.PLAIN, 10));
       runButton_.addActionListener((ActionEvent arg0) -> runPane());
       runButton_.setText("Run");
       runButton_.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(
-            SpringLayout.NORTH, runButton_, gap, SpringLayout.NORTH, topRightPanel);
-      spTopRight.putConstraint(
-            SpringLayout.WEST, runButton_, gap, SpringLayout.WEST, topRightPanel);
 
       stopButton_ = new JButton();
-      topRightPanel.add(stopButton_);
+      topRightPanel.add(stopButton_, "cell 0 0");
       stopButton_.setFont(UiScale.font(Font.PLAIN, 10));
       stopButton_.addActionListener((ActionEvent arg0) ->
             stopScript("Interrupt".equals(stopButton_.getText())));
       stopButton_.setText("Interrupt");
       stopButton_.setEnabled(false);
       stopButton_.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(
-            SpringLayout.NORTH, stopButton_, gap, SpringLayout.NORTH, topRightPanel);
-      spTopRight.putConstraint(
-            SpringLayout.WEST, stopButton_, gap, SpringLayout.EAST, runButton_);
 
       final JButton newButton = new JButton();
-      topRightPanel.add(newButton);
+      topRightPanel.add(newButton, "cell 0 0");
       newButton.setFont(UiScale.font(Font.PLAIN, 10));
       newButton.addActionListener((ActionEvent arg0) -> newPane());
       newButton.setText("New");
       newButton.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(
-            SpringLayout.NORTH, newButton, gap, SpringLayout.NORTH, topRightPanel);
-      spTopRight.putConstraint(
-            SpringLayout.WEST, newButton, gap, SpringLayout.EAST, stopButton_);
 
       final JButton openButton = new JButton();
-      topRightPanel.add(openButton);
+      topRightPanel.add(openButton, "cell 0 0");
       openButton.setFont(UiScale.font(Font.PLAIN, 10));
       openButton.addActionListener((ActionEvent arg0) -> openScriptInPane());
       openButton.setText("Open");
       openButton.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(
-            SpringLayout.NORTH, openButton, gap, SpringLayout.NORTH, topRightPanel);
-      spTopRight.putConstraint(
-            SpringLayout.WEST, openButton, gap, SpringLayout.EAST, newButton);
 
       final JButton saveButton = new JButton();
-      topRightPanel.add(saveButton);
+      topRightPanel.add(saveButton, "cell 0 0");
       saveButton.setFont(UiScale.font(Font.PLAIN, 10));
       saveButton.addActionListener((ActionEvent arg0) -> saveScript(-1));
       saveButton.setText("Save");
       saveButton.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(
-            SpringLayout.NORTH, saveButton, gap, SpringLayout.NORTH, topRightPanel);
-      spTopRight.putConstraint(
-            SpringLayout.WEST, saveButton, gap, SpringLayout.EAST, openButton);
 
       final JButton saveAsButton = new JButton();
       saveAsButton.setMargin(new Insets(0, 0, 0, 0));
-      topRightPanel.add(saveAsButton);
+      topRightPanel.add(saveAsButton, "cell 0 0");
       saveAsButton.setFont(UiScale.font(Font.PLAIN, 10));
       saveAsButton.addActionListener((ActionEvent arg0) -> saveScriptAs());
       saveAsButton.setText("Save As");
       saveAsButton.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(
-            SpringLayout.NORTH, saveAsButton, gap, SpringLayout.NORTH, topRightPanel);
-      spTopRight.putConstraint(
-            SpringLayout.WEST, saveAsButton, gap, SpringLayout.EAST, saveButton);
 
 
       final JButton helpButton = new JButton();
       helpButton.setMargin(new Insets(0, 0, 0, 0));
-      topRightPanel.add(helpButton);
+      topRightPanel.add(helpButton, "cell 0 0");
       helpButton.setFont(UiScale.font(Font.PLAIN, 10));
       helpButton.addActionListener((ActionEvent e) -> {
          try {
@@ -691,58 +648,38 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       });
       helpButton.setText("Help");
       helpButton.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(
-            SpringLayout.NORTH, helpButton, gap, SpringLayout.NORTH, topRightPanel);
-      spTopRight.putConstraint(
-            SpringLayout.WEST, helpButton, gap, SpringLayout.EAST, saveAsButton);
 
       JLabel fLabel = new JLabel("Find:");
-      topRightPanel.add(fLabel);
+      topRightPanel.add(fLabel, "cell 0 2, gapleft 5");
       fLabel.setFont(UiScale.font(Font.PLAIN, 10));
-      spTopRight.putConstraint(SpringLayout.SOUTH, fLabel, -gap,
-            SpringLayout.SOUTH, topRightPanel);
-      spTopRight.putConstraint(SpringLayout.WEST, fLabel, gap,
-            SpringLayout.WEST, topRightPanel);
 
 
       // ---------- Find area --------- //
 
       // Find text field
       final JTextField findTextField = new JTextField(20);
-      topRightPanel.add(findTextField);
+      topRightPanel.add(findTextField, "cell 0 2");
       findTextField.setFont(UiScale.font(Font.PLAIN, 10));
-      spTopRight.putConstraint(SpringLayout.SOUTH, findTextField, 0,
-            SpringLayout.SOUTH, topRightPanel);
-      spTopRight.putConstraint(SpringLayout.WEST, findTextField, gap,
-            SpringLayout.EAST, fLabel);
 
       final SearchContext context = new SearchContext();
 
       // find next Button
       final JButton findButton = new JButton();
-      topRightPanel.add(findButton);
+      topRightPanel.add(findButton, "cell 0 2");
       findButton.setFont(UiScale.font(Font.PLAIN, 10));
       findButton.addActionListener((ActionEvent arg0) ->
             find(context, findTextField.getText(), false));
       findButton.setText("Find Next");
       findButton.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(SpringLayout.SOUTH, findButton, -gap,
-            SpringLayout.SOUTH, topRightPanel);
-      spTopRight.putConstraint(SpringLayout.WEST, findButton, gap,
-            SpringLayout.EAST, findTextField);
 
       // find previous Button
       final JButton findRevButton = new JButton();
-      topRightPanel.add(findRevButton);
+      topRightPanel.add(findRevButton, "cell 0 2");
       findRevButton.setFont(UiScale.font(Font.PLAIN, 10));
       findRevButton.addActionListener((ActionEvent arg0) ->
             find(context, findTextField.getText(), true));
       findRevButton.setText("Find Previous");
       findRevButton.setPreferredSize(buttonSize);
-      spTopRight.putConstraint(SpringLayout.SOUTH, findRevButton, -gap,
-            SpringLayout.SOUTH, topRightPanel);
-      spTopRight.putConstraint(SpringLayout.WEST, findRevButton, gap,
-            SpringLayout.EAST, findButton);
 
 
       // Set up basic structure

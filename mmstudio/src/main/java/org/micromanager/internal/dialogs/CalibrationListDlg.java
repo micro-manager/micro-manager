@@ -34,10 +34,10 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
-import javax.swing.SpringLayout;
 import javax.swing.table.AbstractTableModel;
 import mmcorej.CMMCore;
 import mmcorej.Configuration;
+import net.miginfocom.swing.MigLayout;
 import org.micromanager.Studio;
 import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.internal.MMStudio;
@@ -154,8 +154,8 @@ public final class CalibrationListDlg extends JDialog {
       super();
       core_ = core;
       super.setTitle("Pixel Size Calibration");
-      SpringLayout springLayout = new SpringLayout();
-      super.getContentPane().setLayout(springLayout);
+      super.getContentPane().setLayout(new MigLayout("fill, insets 15 10 16 5, gapy 2",
+            "[grow, fill]5[100!, fill]", "[][][][][grow, bottom]"));
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
@@ -167,11 +167,7 @@ public final class CalibrationListDlg extends JDialog {
       r.x += 1;
 
       final JScrollPane scrollPane = new JScrollPane();
-      super.getContentPane().add(scrollPane);
-      springLayout.putConstraint(SpringLayout.SOUTH, scrollPane, UiScale.scale(-16),
-            SpringLayout.SOUTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, scrollPane, UiScale.scale(15),
-            SpringLayout.NORTH, super.getContentPane());
+      super.getContentPane().add(scrollPane, "cell 0 0 1 5, grow");
 
       calibrationList_ = new CalibrationList(core_);
       calibrationList_.getCalibrationsFromCore();
@@ -217,78 +213,32 @@ public final class CalibrationListDlg extends JDialog {
       newButton.setFont(UiScale.font(Font.PLAIN, 10));
       newButton.addActionListener((ActionEvent arg0) -> addNewCalibration());
       newButton.setText("New");
-      super.getContentPane().add(newButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, newButton, UiScale.scale(40),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, newButton, UiScale.scale(17),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, newButton, UiScale.scale(-9),
-            SpringLayout.EAST, super.getContentPane());
+      super.getContentPane().add(newButton, "cell 1 0");
 
       final JButton editButton = new JButton();
       editButton.setFont(UiScale.font(Font.PLAIN, 10));
       editButton.addActionListener((ActionEvent arg0) -> editCalibration());
       editButton.setText("Edit");
-      super.getContentPane().add(editButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, editButton, UiScale.scale(65),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, editButton, UiScale.scale(42),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, editButton, UiScale.scale(-9),
-            SpringLayout.EAST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, editButton, UiScale.scale(-109),
-            SpringLayout.EAST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, newButton, 0,
-            SpringLayout.WEST, editButton);
+      super.getContentPane().add(editButton, "cell 1 1");
 
       final JButton removeButton = new JButton();
       removeButton.setFont(UiScale.font(Font.PLAIN, 10));
       removeButton.addActionListener((ActionEvent arg0) -> removeCalibration());
 
       removeButton.setText("Remove");
-      super.getContentPane().add(removeButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, removeButton, UiScale.scale(88),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, removeButton, UiScale.scale(65),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, removeButton, UiScale.scale(-9),
-            SpringLayout.EAST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, removeButton, UiScale.scale(-109),
-            SpringLayout.EAST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, newButton, 0,
-            SpringLayout.WEST, removeButton);
+      super.getContentPane().add(removeButton, "cell 1 2");
 
       final JButton removeAllButton = new JButton();
       removeAllButton.setFont(UiScale.font(Font.PLAIN, 10));
       removeAllButton.addActionListener((ActionEvent arg0) -> removeAllCalibrations());
       removeAllButton.setText("Remove All");
-      super.getContentPane().add(removeAllButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, removeAllButton, UiScale.scale(111),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, removeAllButton, UiScale.scale(88),
-            SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, removeAllButton, UiScale.scale(100),
-            SpringLayout.WEST, removeButton);
-      springLayout.putConstraint(SpringLayout.WEST, removeAllButton, 0,
-            SpringLayout.WEST, removeButton);
+      super.getContentPane().add(removeAllButton, "cell 1 3");
       final JButton closeButton = new JButton();
       closeButton.setFont(UiScale.font(Font.PLAIN, 10));
       closeButton.addActionListener((ActionEvent arg0) -> dispose());
 
       closeButton.setText("Close");
-      super.getContentPane().add(closeButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, closeButton, 0,
-            SpringLayout.SOUTH, scrollPane);
-      springLayout.putConstraint(SpringLayout.NORTH, closeButton, UiScale.scale(-23),
-            SpringLayout.SOUTH, scrollPane);
-      springLayout.putConstraint(SpringLayout.EAST, scrollPane, UiScale.scale(-5),
-            SpringLayout.WEST, closeButton);
-      springLayout.putConstraint(SpringLayout.WEST, scrollPane, UiScale.scale(10),
-            SpringLayout.WEST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, closeButton, UiScale.scale(-5),
-            SpringLayout.EAST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, closeButton, 0,
-            SpringLayout.WEST, removeButton);
+      super.getContentPane().add(closeButton, "cell 1 4");
    }
 
    /**
