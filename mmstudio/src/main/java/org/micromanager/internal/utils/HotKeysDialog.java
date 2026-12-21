@@ -36,17 +36,16 @@ import java.util.Map;
 import javax.swing.AbstractCellEditor;
 import javax.swing.DefaultCellEditor;
 import javax.swing.DefaultComboBoxModel;
-import javax.swing.GroupLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.LayoutStyle;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellEditor;
+import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.utils.FileDialogs.FileType;
 
 /**
@@ -353,9 +352,6 @@ public final class HotKeysDialog extends JDialog {
       setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
       setModalExclusionType(java.awt.Dialog.ModalExclusionType.APPLICATION_EXCLUDE);
 
-      jScrollPane1_.setMinimumSize(UiScale.dim(23, 15));
-      jScrollPane1_.setPreferredSize(new java.awt.Dimension(32767, 32767));
-
       hotKeyTable_.setFont(UiScale.font(0, 10));
       hotKeyTable_.setModel(sctModel_);
       jScrollPane1_.setViewportView(hotKeyTable_);
@@ -372,35 +368,10 @@ public final class HotKeysDialog extends JDialog {
       removeButton_.setPreferredSize(UiScale.dim(75, 20));
       removeButton_.addActionListener(this::removeButton_ActionPerformed);
 
-      javax.swing.GroupLayout layout = new GroupLayout(getContentPane());
-      getContentPane().setLayout(layout);
-      layout.setHorizontalGroup(
-            layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                  .addGroup(layout.createSequentialGroup()
-                        .addComponent(addButton_, GroupLayout.PREFERRED_SIZE,
-                              GroupLayout.DEFAULT_SIZE,
-                              GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(removeButton_, GroupLayout.PREFERRED_SIZE,
-                              GroupLayout.DEFAULT_SIZE,
-                              GroupLayout.PREFERRED_SIZE)
-                        .addGap(0, 225, Short.MAX_VALUE))
-                  .addComponent(jScrollPane1_, GroupLayout.DEFAULT_SIZE, 377, Short.MAX_VALUE)
-      );
-      layout.setVerticalGroup(
-            layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                  .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
-                              .addComponent(addButton_, GroupLayout.PREFERRED_SIZE, 20,
-                                    GroupLayout.PREFERRED_SIZE)
-                              .addComponent(removeButton_, GroupLayout.PREFERRED_SIZE, 20,
-                                    GroupLayout.PREFERRED_SIZE))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jScrollPane1_, GroupLayout.DEFAULT_SIZE,
-                              GroupLayout.DEFAULT_SIZE,
-                              Short.MAX_VALUE)
-                        .addGap(0, 0, Short.MAX_VALUE))
-      );
+      getContentPane().setLayout(new MigLayout("fill, insets 4, gap 4"));
+      getContentPane().add(addButton_, "split 2");
+      getContentPane().add(removeButton_, "wrap");
+      getContentPane().add(jScrollPane1_, "grow, push");
 
       pack();
    }
