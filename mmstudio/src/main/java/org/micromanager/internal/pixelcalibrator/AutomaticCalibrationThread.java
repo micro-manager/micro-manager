@@ -55,26 +55,27 @@ import org.micromanager.internal.utils.imageanalysis.ImageUtils;
  * @author arthur
  */
 public class AutomaticCalibrationThread extends CalibrationThread {
-   private final Studio studio_;
-   private final CMMCore core_;
-   private final PixelCalibratorDialog dialog_;
-   private final RectangleOverlay overlay_;
+   protected final Studio studio_;
+   protected final CMMCore core_;
+   protected final PixelCalibratorDialog dialog_;
+   protected final RectangleOverlay overlay_;
 
-   private DisplayWindow liveWin_;
-   private ImageProcessor referenceImage_;
+   protected DisplayWindow liveWin_;
+   protected ImageProcessor referenceImage_;
+   protected ImageProcessor baseImage_;
    private GrayF32 windowImage_; // normalized window used for apodization
    private final boolean useWindow_ = false;
 
-   private Point2D.Double xy0_;
+   protected Point2D.Double xy0_;
 
-   private double x;
-   private double y;
-   private int w;
-   private int h;
-   private int sideSmall;
-   private static int index_;
+   protected double x;
+   protected double y;
+   protected int w;
+   protected int h;
+   protected int sideSmall;
+   protected static int index_;
 
-   private class PointPair {
+   protected class PointPair {
       private final Point2D.Double p1_;
       private final Point2D.Double p2_;
 
@@ -92,7 +93,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       }
    }
 
-   private class CalibrationFailedException extends Exception {
+   protected class CalibrationFailedException extends Exception {
 
       private static final long serialVersionUID = 4749723616733251885L;
 
@@ -119,7 +120,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       overlay_ = new RectangleOverlay();
    }
 
-   private void cleanup() {
+   protected void cleanup() {
       if (overlay_ != null) {
          overlay_.setVisible(false);
       }
@@ -166,13 +167,26 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       return d2;
    }
 
-   private Point2D.Double measureDisplacement(double x1, double y1, Point2D.Double d,
-                                              boolean display, boolean sim)
+   protected Point2D.Double measureDisplacement(double x1, double y1, Point2D.Double d,
+                                                boolean display, boolean sim)
          throws InterruptedException, CalibrationFailedException {
       if (AutomaticCalibrationThread.interrupted()) {
          throw new InterruptedException();
       }
       ImageProcessor snap = snapImageAt(x1, y1, sim);
+      return measureDisplacement(snap, d, display);
+   }
+
+   /**
+    * Measures the displacement of the reference image in an already acquired image.
+    *
+    * @param snap    Image in which to find the reference image.
+    * @param d       Predicted displacement (in pixels).
+    * @param display Whether or not to display the cross-correlation.
+    * @return Measured displacement (in pixels).
+    */
+   protected Point2D.Double measureDisplacement(ImageProcessor snap, Point2D.Double d,
+                                                boolean display) {
       Rectangle guessRect = new Rectangle(
             (int) ((w - sideSmall) / 2 - d.x), (int) ((h - sideSmall) / 2 - d.y),
             sideSmall, sideSmall);
@@ -192,6 +206,50 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       Point2D.Double dChange = measureDisplacement(referenceImage_,
             foundImage, display);
       return new Point2D.Double(d.x + dChange.x, d.y + dChange.y);
+   }
+
+   /**
+    * Pearson correlation coefficient between the reference image and the part of
+    * the given image where measureDisplacement located it (i.e. the region at
+    * the image center minus d).  Used as a measure of how well the reference was found
+    * (for instance, to determine at which Z position an object is in focus).
+    *
+    * @param snap Image in which the reference image was found.
+    * @param d    Displacement as returned by measureDisplacement.
+    * @return Correlation coefficient (-1 to 1).
+    */
+   protected double correlationAt(ImageProcessor snap, Point2D.Double d) {
+      ImageProcessor found = getSubImage(snap,
+            (int) Math.round((w - sideSmall) / 2.0 - d.x),
+            (int) Math.round((h - sideSmall) / 2.0 - d.y),
+            sideSmall, sideSmall);
+      final int n = sideSmall * sideSmall;
+      double sumA = 0.0;
+      double sumB = 0.0;
+      for (int j = 0; j < sideSmall; j++) {
+         for (int i = 0; i < sideSmall; i++) {
+            sumA += referenceImage_.getPixelValue(i, j);
+            sumB += found.getPixelValue(i, j);
+         }
+      }
+      final double meanA = sumA / n;
+      final double meanB = sumB / n;
+      double cov = 0.0;
+      double varA = 0.0;
+      double varB = 0.0;
+      for (int j = 0; j < sideSmall; j++) {
+         for (int i = 0; i < sideSmall; i++) {
+            final double a = referenceImage_.getPixelValue(i, j) - meanA;
+            final double b = found.getPixelValue(i, j) - meanB;
+            cov += a * b;
+            varA += a * a;
+            varB += b * b;
+         }
+      }
+      if (varA == 0.0 || varB == 0.0) {
+         return 0.0;
+      }
+      return cov / Math.sqrt(varA * varB);
    }
 
    /**
@@ -216,7 +274,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       return getSubImage(slideProc, x, y, width, height);
    }
 
-   private ImageProcessor snapImageAt(double x, double y, boolean simulate)
+   protected ImageProcessor snapImageAt(double x, double y, boolean simulate)
          throws CalibrationFailedException {
       if (simulate) {
          return simulateAcquire(theSlide, (int) (x + (3 * Math.random() - 1.5)),
@@ -231,18 +289,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
             core_.waitForDevice(core_.getXYStageDevice());
             // even though the stage should no longer move, let the system calm down...
             core_.sleep(100);
-            core_.snapImage();
-            TaggedImage image = core_.getTaggedImage();
-            studio_.live().displayImage(studio_.data().convertTaggedImage(image));
-            if (studio_.live().getDisplay() != null) {
-               if (liveWin_ != studio_.live().getDisplay()) {
-                  liveWin_ = studio_.live().getDisplay();
-                  liveWin_.setCustomTitle("Calibrating...");
-                  overlay_.setVisible(true);
-                  liveWin_.addOverlay(overlay_);
-               }
-            }
-            return ImageUtils.makeMonochromeProcessor(image);
+            return snapAndDisplay();
          } catch (CalibrationFailedException e) {
             throw e;
          } catch (Exception ex) {
@@ -254,7 +301,41 @@ public class AutomaticCalibrationThread extends CalibrationThread {
    }
 
 
-   private PointPair runSearch(final double dxi, final double dyi, final boolean simulate)
+   /**
+    * Snaps an image at the current position, displays it, and returns it.
+    *
+    * @return Snapped image as a (monochrome) ImageProcessor.
+    * @throws Exception when snapping fails.
+    */
+   protected ImageProcessor snapAndDisplay() throws Exception {
+      core_.snapImage();
+      TaggedImage image = core_.getTaggedImage();
+      studio_.live().displayImage(studio_.data().convertTaggedImage(image));
+      if (studio_.live().getDisplay() != null) {
+         if (liveWin_ != studio_.live().getDisplay()) {
+            liveWin_ = studio_.live().getDisplay();
+            liveWin_.setCustomTitle("Calibrating...");
+            overlay_.setVisible(true);
+            liveWin_.addOverlay(overlay_);
+         }
+      }
+      return ImageUtils.makeMonochromeProcessor(image);
+   }
+
+   protected PointPair runSearch(final double dxi, final double dyi, final boolean simulate)
+         throws InterruptedException, CalibrationFailedException {
+      return runSearch(dxi, dyi, simulate, 25);
+   }
+
+   /**
+    * Moves the XY stage in doubling steps in the given direction, tracking the
+    * displacement of the reference image, until the image would move out of view
+    * or maxIterations is reached.
+    *
+    * @return Pair of pixel displacement and (absolute) stage position
+    */
+   protected PointPair runSearch(final double dxi, final double dyi, final boolean simulate,
+                                 final int maxIterations)
          throws InterruptedException, CalibrationFailedException {
 
       double dx = dxi;
@@ -264,7 +345,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       // Now continue to double displacements and match acquired half-size 
       // images with expected half-size images
 
-      for (int i = 0; i < 25; i++) {
+      for (int i = 0; i < maxIterations; i++) {
 
          core_.logMessage(dx + "," + dy + "," + d);
          if ((2.0f * d.x + sideSmall / 2.0f) >= w / 2.
@@ -327,12 +408,16 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       return BoofCVImageConverter.convert(resultAsBoofCV, false);
    }
 
-   private int smallestPowerOf2LessThanOrEqualTo(int x) {
+   protected int smallestPowerOf2LessThanOrEqualTo(int x) {
       return 1 << ((int) Math.floor(Math.log(x) / Math.log(2)));
    }
 
 
-   private AffineTransform getFirstApprox(final boolean simulate)
+   /**
+    * Records the current stage position as the starting point, snaps an image,
+    * and cuts out the central reference image.
+    */
+   protected void setupReference(final boolean simulate)
          throws InterruptedException, CalibrationFailedException {
       if (simulate && theSlide == null) {
          theSlide = IJ.getImage().getProcessor();
@@ -354,24 +439,37 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       }
 
       // First find the smallest detectable displacement.
-      ImageProcessor baseImage = snapImageAt(x, y, simulate);
+      baseImage_ = snapImageAt(x, y, simulate);
 
-      w = baseImage.getWidth();
-      h = baseImage.getHeight();
+      w = baseImage_.getWidth();
+      h = baseImage_.getHeight();
       int wSmall = smallestPowerOf2LessThanOrEqualTo(w / 4);
       int hSmall = smallestPowerOf2LessThanOrEqualTo(h / 4);
       sideSmall = Math.min(wSmall, hSmall);
-      referenceImage_ = getSubImage(baseImage, (-sideSmall / 2 + w / 2),
-            (-sideSmall / 2 + h / 2), sideSmall, sideSmall);
-      referenceImage_ = subtractMinimum(referenceImage_);
-
       if (useWindow_) {
          float[] windowPixels = AnalysisWindows2D.hanWindow1DA(sideSmall);
          windowImage_ = new GrayF32();
          windowImage_.setData(windowPixels);
          windowImage_.reshape(sideSmall, sideSmall);
+      }
+      recutReference();
+   }
+
+   /**
+    * (Re-)creates the reference image from the central part of the base image.
+    */
+   protected void recutReference() {
+      referenceImage_ = getSubImage(baseImage_, (-sideSmall / 2 + w / 2),
+            (-sideSmall / 2 + h / 2), sideSmall, sideSmall);
+      referenceImage_ = subtractMinimum(referenceImage_);
+      if (useWindow_) {
          referenceImage_ = multiply(referenceImage_, windowImage_);
       }
+   }
+
+   private AffineTransform getFirstApprox(final boolean simulate)
+         throws InterruptedException, CalibrationFailedException {
+      setupReference(simulate);
 
 
       Map<Point2D.Double, Point2D.Double> pointPairs = new HashMap<>();
@@ -382,12 +480,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
 
       // Re-acquire the reference image, since we may not be exactly where 
       // we started from after having called runSearch().
-      referenceImage_ = getSubImage(baseImage, (-sideSmall / 2 + w / 2),
-            (-sideSmall / 2 + h / 2), sideSmall, sideSmall);
-      referenceImage_ = subtractMinimum(referenceImage_);
-      if (useWindow_) {
-         referenceImage_ = multiply(referenceImage_, windowImage_);
-      }
+      recutReference();
 
       pp = runSearch(0, 0.1, simulate);
       pointPairs.put(pp.getFirst(), pp.getSecond());
@@ -448,7 +541,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       return runCalibration(false);
    }
 
-   private AffineTransform runCalibration(boolean simulation)
+   protected AffineTransform runCalibration(boolean simulation)
          throws InterruptedException, CalibrationFailedException {
       try {
          xy0_ = core_.getXYStagePosition();
@@ -482,6 +575,7 @@ public class AutomaticCalibrationThread extends CalibrationThread {
          progress_ = 0;
       }
       result_ = null;
+      report_ = null;
 
       try {
          result_ = runCalibration();
@@ -513,12 +607,12 @@ public class AutomaticCalibrationThread extends CalibrationThread {
       SwingUtilities.invokeLater(dialog_::calibrationDone);
    }
 
-   private synchronized void incrementProgress() {
+   protected synchronized void incrementProgress() {
       progress_++;
       dialog_.update();
    }
 
-   synchronized void setProgress(int value) {
+   protected synchronized void setProgress(int value) {
       progress_ = value;
    }
 }
