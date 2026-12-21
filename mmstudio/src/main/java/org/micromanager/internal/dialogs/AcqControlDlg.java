@@ -419,7 +419,6 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
          }
       };
 
-      channelTable.setFont(UiScale.font(Font.PLAIN, 10));
       channelTable.setAutoCreateColumnsFromModel(false);
       channelTable.setModel(model_);
 
@@ -445,7 +444,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
             column.setPreferredWidth(columnWidth_[colIndex]);
             // HACK: the "Configuration" tab should be wider than the others.
             if (colIndex == 1) {
-               column.setMinWidth((int) (ACQ_DEFAULT_COLUMN_WIDTH * 1.25));
+               column.setMinWidth(UiScale.scale((int) (ACQ_DEFAULT_COLUMN_WIDTH * 1.25)));
             }
          }
          channelTable.addColumn(column);

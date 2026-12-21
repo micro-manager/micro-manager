@@ -202,6 +202,8 @@ public final class ChannelCellEditor extends AbstractCellEditor implements Table
       }
 
       colIndex = table.convertColumnIndexToModel(colIndex);
+      text_.setFont(table.getFont());
+      channelSelect_.setFont(table.getFont());
 
       // Configure the component with the specified value
       editCol_ = colIndex;

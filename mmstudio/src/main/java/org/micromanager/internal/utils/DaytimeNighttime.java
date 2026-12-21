@@ -24,6 +24,7 @@
 package org.micromanager.internal.utils;
 
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Window;
 import java.util.HashMap;
@@ -388,6 +389,28 @@ public final class DaytimeNighttime implements ApplicationSkin {
     * custom table that picks up its background based on the current mode.
     */
    public static class Table extends JTable {
+      // Row height last chosen by fitRowHeightToFont(); 0 if none yet.
+      private int autoRowHeight_;
+
+      @Override
+      public void setFont(Font font) {
+         super.setFont(font);
+         fitRowHeightToFont();
+      }
+
+      // JTable keeps a fixed pixel row height regardless of its font.
+      private void fitRowHeightToFont() {
+         Font font = getFont();
+         if (font == null || (autoRowHeight_ != 0 && getRowHeight() != autoRowHeight_)) {
+            // No font yet, or a caller chose its own row height.
+            return;
+         }
+         int lafRowHeight = UIManager.getInt("Table.rowHeight");
+         autoRowHeight_ = Math.max(UiScale.scale(lafRowHeight > 0 ? lafRowHeight : 16),
+               getFontMetrics(font).getHeight());
+         setRowHeight(autoRowHeight_);
+      }
+
       public Table() {
          super();
          validateColors();
