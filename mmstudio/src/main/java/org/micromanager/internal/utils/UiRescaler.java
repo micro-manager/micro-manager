@@ -242,14 +242,6 @@ public final class UiRescaler {
                frameHeight + follow(minimum.height - frameHeight, ratio, sizesBefore[1].height,
                      sizesBefore[0].height, sizesAfter[1].height, sizesAfter[0].height)));
       }
-      ReportingUtils.logMessage(String.format(
-            "UI scale x%.2f: window \"%s\" %dx%d -> %dx%d; contents preferred %dx%d -> %dx%d,"
-            + " minimum %dx%d -> %dx%d", ratio, window.getName(),
-            window.getWidth(), window.getHeight(), width, height,
-            sizesBefore[0].width, sizesBefore[0].height,
-            sizesAfter[0].width, sizesAfter[0].height,
-            sizesBefore[1].width, sizesBefore[1].height,
-            sizesAfter[1].width, sizesAfter[1].height));
       setSize(window, width, height);
    }
 

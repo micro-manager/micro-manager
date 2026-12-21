@@ -181,11 +181,8 @@ public final class QuickAccessFrame extends JFrame {
          for (int i = 0; i < dividers.length(); ++i) {
             dividers_.add(dividerFromJSON(dividers.getJSONObject(i)));
          }
-         int xPos = config.getInt("xPos");
-         int yPos = config.getInt("yPos");
-         int width = config.getInt("windowWidth");
-         int height = config.getInt("windowHeight");
-         setBounds(xPos, yPos, width, height);
+         // The size follows from the grid; the stored one is in pixels of another scale.
+         setLocation(config.getInt("xPos"), config.getInt("yPos"));
 
          boolean wasOpen = config.getBoolean("wasOpen");
          String openMode = config.getString("openMode");
