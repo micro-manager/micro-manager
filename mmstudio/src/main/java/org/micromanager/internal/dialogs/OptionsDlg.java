@@ -230,7 +230,7 @@ public final class OptionsDlg extends JDialog {
       }
       comboFontSize.setSelectedItem(currentFontPercentage + "%");
       comboFontSize.setToolTipText("Size of text in Micro-Manager windows. "
-            + "Restart Micro-Manager for a change to take full effect.");
+            + "Close and reopen a window if it does not adjust completely.");
       comboFontSize.addActionListener((ActionEvent e) -> {
          String selected = (String) comboFontSize.getSelectedItem();
          float factor = Integer.parseInt(selected.replace("%", "")) / 100.0f;
@@ -238,10 +238,6 @@ public final class OptionsDlg extends JDialog {
             return;
          }
          mmStudio_.app().skin().setFontScale(factor);
-         ReportingUtils.showMessage(
-               "Windows that are already open will not fully adjust.\n"
-               + "Restart Micro-Manager for the new font size to take full effect.",
-               OptionsDlg.this);
       });
 
       startupScriptFile_ = new JTextField(ScriptPanel.getStartupScript(mmStudio_));

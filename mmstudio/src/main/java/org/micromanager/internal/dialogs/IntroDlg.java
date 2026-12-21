@@ -61,7 +61,11 @@ import org.micromanager.profile.internal.UserProfileAdmin;
  * Opens up at startup and allows selection of the configuration file.
  */
 public final class IntroDlg extends JDialog {
-   private static final Font DEFAULT_FONT = UiScale.font(Font.PLAIN, 10);
+
+   // Not cached: follows changes of the UI scale.
+   private static Font defaultFont() {
+      return UiScale.font(Font.PLAIN, 10);
+   }
 
    private boolean okFlag_ = true;
 
@@ -112,7 +116,7 @@ public final class IntroDlg extends JDialog {
          }
       }
 
-      super.setFont(DEFAULT_FONT);
+      super.setFont(defaultFont());
       super.setTitle("Micro-Manager Startup");
       super.setName("Intro");
       super.setResizable(false);
@@ -140,7 +144,7 @@ public final class IntroDlg extends JDialog {
       contentsPanel.add(microscopeManagerLabel, new CC().gapLeft("5").wrap());
 
       final JLabel versionLabel = new JLabel();
-      versionLabel.setFont(DEFAULT_FONT);
+      versionLabel.setFont(defaultFont());
       versionLabel.setText("MMStudio Version " + versionStr);
       contentsPanel.add(versionLabel, new CC().gapLeft("5").wrap());
 
@@ -152,12 +156,12 @@ public final class IntroDlg extends JDialog {
          skipProfileSelection_ = startupSettings.shouldSkipProfileSelectionAtStartup();
          if (!skipProfileSelection_) {
             JLabel userProfileLabel = new JLabel("User Profile:");
-            userProfileLabel.setFont(DEFAULT_FONT);
+            userProfileLabel.setFont(defaultFont());
             contentsPanel.add(userProfileLabel, new CC().gapTop("5").gapLeft("5").wrap());
             contentsPanel.add(profileController_.getUI(), new CC().growX().gapRight("5").wrap());
          }
          final JLabel loadConfigurationLabel = new JLabel();
-         loadConfigurationLabel.setFont(DEFAULT_FONT);
+         loadConfigurationLabel.setFont(defaultFont());
          loadConfigurationLabel.setText("Hardware Configuration File:");
          contentsPanel.add(loadConfigurationLabel, new CC().gapLeft("5").wrap());
 
@@ -187,13 +191,13 @@ public final class IntroDlg extends JDialog {
       welcomeTextArea.setText(DISCLAIMER_TEXT + "\n\n" + SUPPORT_TEXT + "\n\n" + CITATION_TEXT);
 
       welcomeTextArea.setLineWrap(true);
-      welcomeTextArea.setFont(DEFAULT_FONT);
+      welcomeTextArea.setFont(defaultFont());
       welcomeTextArea.setFocusable(false);
       welcomeTextArea.setEditable(false);
       contentsPanel.add(welcomeTextArea, new CC().gapLeft("5").growX().gapRight("5").wrap());
 
       final JButton okButton = new JButton();
-      okButton.setFont(DEFAULT_FONT);
+      okButton.setFont(defaultFont());
       okButton.addActionListener(e -> {
          okFlag_ = true;
          setVisible(false);
@@ -203,7 +207,7 @@ public final class IntroDlg extends JDialog {
       okButton.requestFocusInWindow();
 
       final JButton cancelButton = new JButton();
-      cancelButton.setFont(DEFAULT_FONT);
+      cancelButton.setFont(defaultFont());
       cancelButton.addActionListener(e -> {
          okFlag_ = false;
          setVisible(false);

@@ -88,7 +88,12 @@ public class MultiMDAFrame extends JFrame {
    private final CheckBoxPanel framesPanel_;
    private final CheckBoxPanel autoFocusPanel_;
    private final CheckBoxPanel presetPanel_;
-   private static final Font DEFAULT_FONT = UiScale.font(Font.PLAIN, 10);
+
+   // Not cached: follows changes of the UI scale.
+   private static Font defaultFont() {
+      return UiScale.font(Font.PLAIN, 10);
+   }
+
    private JSpinner numFrames_;
    private JFormattedTextField interval_;
    private JComboBox<String> timeUnitCombo_;
@@ -102,12 +107,12 @@ public class MultiMDAFrame extends JFrame {
 
       public JLabelC() {
          super();
-         this.setFont(DEFAULT_FONT);
+         this.setFont(defaultFont());
       }
 
       public JLabelC(String text) {
          super(text);
-         this.setFont(DEFAULT_FONT);
+         this.setFont(defaultFont());
       }
    }
 
@@ -151,7 +156,7 @@ public class MultiMDAFrame extends JFrame {
 
       super.add(new JLabelC("Number of different settings"), "split 2, gap 10");
       nrSpinner_ = new JSpinner();
-      nrSpinner_.setFont(DEFAULT_FONT);
+      nrSpinner_.setFont(defaultFont());
       nrSpinner_.setValue(0);
       nrSpinner_.addChangeListener(e -> {
          int val = adjustNrSettings((int) nrSpinner_.getValue());
@@ -352,7 +357,7 @@ public class MultiMDAFrame extends JFrame {
          acqPanel_.add(acqLabels_.get(i));
 
          JButton selectAcqFile = new JButton("...");
-         selectAcqFile.setFont(DEFAULT_FONT);
+         selectAcqFile.setFont(defaultFont());
          selectAcqFile.addActionListener(e -> {
             File f = FileDialogs.openFile(this,
                   "Load acquisition settings", FileDialogs.ACQ_SETTINGS_FILE);
@@ -376,8 +381,8 @@ public class MultiMDAFrame extends JFrame {
          acqPanel_.add(selectAcqFile);
 
          final JComboBox<String> presetCombo = new JComboBox<>();
-         presetCombo.setFont(DEFAULT_FONT);
-         presetCombo.getEditor().getEditorComponent().setFont(DEFAULT_FONT);
+         presetCombo.setFont(defaultFont());
+         presetCombo.getEditor().getEditorComponent().setFont(defaultFont());
          presetCombo.addItem("");
          final String presetGroup = studio_.profile().getSettings(
                this.getClass()).getString(PRESET_GROUP, "");
@@ -413,7 +418,7 @@ public class MultiMDAFrame extends JFrame {
          acqPanel_.add(positionListLabel, "gapx 20");
 
          JButton selectPosFile = new JButton("...");
-         selectPosFile.setFont(DEFAULT_FONT);
+         selectPosFile.setFont(defaultFont());
          selectPosFile.addActionListener(e -> {
             File f = FileDialogs.openFile(this,
                   "Load position list", POSITION_LIST_FILE);
@@ -469,7 +474,7 @@ public class MultiMDAFrame extends JFrame {
       numFrames_ = new JSpinner(sModel);
       JTextField field = ((JSpinner.DefaultEditor) numFrames_.getEditor()).getTextField();
       field.setColumns(5);
-      ((JSpinner.DefaultEditor) numFrames_.getEditor()).getTextField().setFont(DEFAULT_FONT);
+      ((JSpinner.DefaultEditor) numFrames_.getEditor()).getTextField().setFont(defaultFont());
       numFrames_.setEnabled(framesPanel.isEnabled());
       defaultTimesPanel.add(numFrames_, "wrap");
 
@@ -483,14 +488,14 @@ public class MultiMDAFrame extends JFrame {
 
       interval_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
       interval_.setColumns(5);
-      interval_.setFont(DEFAULT_FONT);
+      interval_.setFont(defaultFont());
       interval_.setValue(1.0);
       interval_.setEnabled(framesPanel.isEnabled());
       defaultTimesPanel.add(interval_);
 
       timeUnitCombo_ = new JComboBox<>();
       timeUnitCombo_.setModel(new DefaultComboBoxModel<>(new String[] {"ms", "s", "min"}));
-      timeUnitCombo_.setFont(DEFAULT_FONT);
+      timeUnitCombo_.setFont(defaultFont());
       // We shove this thing to the left a bit so that it takes up the same
       // vertical space as the spinner for the number of timepoints.
       timeUnitCombo_.setEnabled(framesPanel.isEnabled());
@@ -505,7 +510,7 @@ public class MultiMDAFrame extends JFrame {
             "[grow, fill]", "[grow, fill]"));
 
       JButton afButton = new JButton("Options...");
-      afButton.setFont(DEFAULT_FONT);
+      afButton.setFont(defaultFont());
       afButton.setToolTipText("Set autofocus options");
       afButton.setIcon(IconLoader.getIcon(
             "/org/micromanager/icons/wrench_orange.png"));
@@ -520,7 +525,7 @@ public class MultiMDAFrame extends JFrame {
 
       afSkipInterval_ = new JSpinner(new SpinnerNumberModel(0, 0, null, 1));
       JSpinner.DefaultEditor editor = (JSpinner.DefaultEditor) afSkipInterval_.getEditor();
-      editor.setFont(DEFAULT_FONT);
+      editor.setFont(defaultFont());
       editor.getTextField().setColumns(3);
       afSkipInterval_.setValue(0);
       afPanel.add(afSkipInterval_);
@@ -542,8 +547,8 @@ public class MultiMDAFrame extends JFrame {
       presetPanel.add(presetLabel, "split, spanx, alignx center");
 
       JComboBox<String> configGroupCombo = new JComboBox<>();
-      configGroupCombo.setFont(DEFAULT_FONT);
-      configGroupCombo.getEditor().getEditorComponent().setFont(DEFAULT_FONT);
+      configGroupCombo.setFont(defaultFont());
+      configGroupCombo.getEditor().getEditorComponent().setFont(defaultFont());
       configGroupCombo.addItem("");
       studio_.core().getAvailableConfigGroups().forEach(configGroupCombo::addItem);
       configGroupCombo.setEnabled(presetPanel.isEnabled());

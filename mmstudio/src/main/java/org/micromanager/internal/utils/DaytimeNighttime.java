@@ -193,7 +193,7 @@ public final class DaytimeNighttime implements ApplicationSkin {
       // is also the place to bring the font scale in line with the profile.
       float fontScale = getFontScale();
       if (fontScale != UiScale.getFactor()) {
-         UiScale.apply(fontScale);
+         applyFontScale(fontScale);
       }
       setMode(mode, true);
       storeSkin(mode);
@@ -311,12 +311,17 @@ public final class DaytimeNighttime implements ApplicationSkin {
    public void setFontScale(float factor) {
       factor = UiScale.clamp(factor);
       studio_.profile().getSettings(DaytimeNighttime.class).putFloat(FONT_SCALE, factor);
+      applyFontScale(factor);
+   }
+
+   // Applies the scale to windows opened from now on and to those that exist.
+   private static void applyFontScale(float factor) {
+      final float before = UiScale.fontSize(1.0f);
       UiScale.apply(factor);
-      // Best effort for windows that are already open: components using
-      // look-and-feel default fonts pick up the new size.
+      final float ratio = UiScale.fontSize(1.0f) / before;
       SwingUtilities.invokeLater(() -> {
          for (Window w : Window.getWindows()) {
-            SwingUtilities.updateComponentTreeUI(w);
+            UiRescaler.rescale(w, ratio);
          }
       });
    }

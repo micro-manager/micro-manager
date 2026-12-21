@@ -38,7 +38,12 @@ import org.micromanager.internal.utils.UiScale;
  */
 public abstract class PagePanel extends JPanel {
    private static final long serialVersionUID = -4598248516499305300L;
-   private static final Font HELP_FONT = UiScale.font(Font.PLAIN, 14);
+
+   // Not cached: follows changes of the UI scale.
+   private static Font helpFont() {
+      return UiScale.font(Font.PLAIN, 14);
+   }
+
    protected MicroscopeModel model_;
    protected CMMCore core_;
    protected Studio studio_;
@@ -89,7 +94,7 @@ public abstract class PagePanel extends JPanel {
       help.setWrapStyleWord(true);
       help.setLineWrap(true);
       help.setEditable(false);
-      help.setFont(HELP_FONT);
+      help.setFont(helpFont());
       return help;
    }
 
