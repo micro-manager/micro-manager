@@ -7,6 +7,8 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.util.HashMap;
+import java.util.Map;
 import javax.swing.AbstractButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -51,19 +53,53 @@ public final class UiRescaler {
     * @param ratio new scale divided by the scale the window was built with
     */
    public static void rescale(Window window, float ratio) {
+      rescale(window, ratio, null);
+   }
+
+   /**
+    * Rescales a window and everything in it. Must be called on the EDT, after
+    * the new scale was applied.
+    *
+    * <p>If the sizes of the window's contents under the old scale are given,
+    * the window grows or shrinks as much as its contents do, so that it keeps
+    * its size relative to them. Otherwise its size is multiplied by the ratio.
+    *
+    * @param window window to adjust
+    * @param ratio new scale divided by the scale the window was built with
+    * @param sizesBefore the window's entry in {@link #contentSizes()} under
+    *                    the old scale; may be null
+    */
+   public static void rescale(Window window, float ratio, Dimension[] sizesBefore) {
       if (Math.abs(ratio - 1.0f) < 0.001f) {
          return;
       }
       try {
          rescaleTree(window, ratio);
          SwingUtilities.updateComponentTreeUI(window);
-         resize(window, ratio);
+         resize(window, ratio, sizesBefore);
          window.validate();
          window.repaint();
       } catch (RuntimeException e) {
          // One odd window should not keep the others from adjusting.
          ReportingUtils.logError(e, "Failed to rescale window " + window.getName());
       }
+   }
+
+   /**
+    * Returns the sizes that the contents of all windows ask for. To be
+    * called on the EDT before the new scale is applied, for use by
+    * {@link #rescale(Window, float, Dimension[])}.
+    */
+   public static Map<Window, Dimension[]> contentSizes() {
+      Map<Window, Dimension[]> sizes = new HashMap<>();
+      for (Window window : Window.getWindows()) {
+         try {
+            sizes.put(window, measure(window));
+         } catch (RuntimeException e) {
+            ReportingUtils.logError(e, "Failed to measure window " + window.getName());
+         }
+      }
+      return sizes;
    }
 
    private static void rescaleTree(Component c, float ratio) {
@@ -152,24 +188,93 @@ public final class UiRescaler {
       }
    }
 
-   private static void resize(Window window, float ratio) {
+   // Preferred and minimum size of the contents. A window smaller than its
+   // preferred size is governed by the minimum, which may scale differently.
+   private static Dimension[] measure(Window window) {
+      Component contents = window instanceof RootPaneContainer
+            ? ((RootPaneContainer) window).getRootPane() : window;
+      return new Dimension[] {contents.getPreferredSize(), contents.getMinimumSize()};
+   }
+
+   private static void resize(Window window, float ratio, Dimension[] sizesBefore) {
       if (containsCanvas(window)) {
          // Image windows size themselves around their image.
          return;
-      }
-      if (window.isMinimumSizeSet()) {
-         window.setMinimumSize(scale(window.getMinimumSize(), ratio));
       }
       if (window instanceof RootPaneContainer && Boolean.TRUE.equals(((RootPaneContainer) window)
             .getRootPane().getClientProperty(PACK_ON_RESCALE))) {
          final int centerX = window.getX() + window.getWidth() / 2;
          final int centerY = window.getY() + window.getHeight() / 2;
          invalidateTree(window);
+         if (window.isMinimumSizeSet()) {
+            window.setMinimumSize(scale(window.getMinimumSize(), ratio));
+         }
          window.pack();
          window.setLocation(centerX - window.getWidth() / 2, centerY - window.getHeight() / 2);
          return;
       }
-      window.setSize(scale(window.getWidth(), ratio), scale(window.getHeight(), ratio));
+      if (sizesBefore == null) {
+         if (window.isMinimumSizeSet()) {
+            window.setMinimumSize(scale(window.getMinimumSize(), ratio));
+         }
+         window.setSize(scale(window.getWidth(), ratio), scale(window.getHeight(), ratio));
+         return;
+      }
+      invalidateTree(window);
+      final Dimension[] sizesAfter = measure(window);
+      final Component contents = window instanceof RootPaneContainer
+            ? ((RootPaneContainer) window).getRootPane() : window;
+      // Title bar and borders do not scale.
+      final int frameWidth = window.getWidth() - contents.getWidth();
+      final int frameHeight = window.getHeight() - contents.getHeight();
+      final int width = frameWidth + follow(contents.getWidth(), ratio, sizesBefore[1].width,
+            sizesBefore[0].width, sizesAfter[1].width, sizesAfter[0].width);
+      final int height = frameHeight + follow(contents.getHeight(), ratio, sizesBefore[1].height,
+            sizesBefore[0].height, sizesAfter[1].height, sizesAfter[0].height);
+      // A minimum left larger than the new size would override it.
+      if (window.isMinimumSizeSet()) {
+         Dimension minimum = window.getMinimumSize();
+         window.setMinimumSize(new Dimension(
+               frameWidth + follow(minimum.width - frameWidth, ratio, sizesBefore[1].width,
+                     sizesBefore[0].width, sizesAfter[1].width, sizesAfter[0].width),
+               frameHeight + follow(minimum.height - frameHeight, ratio, sizesBefore[1].height,
+                     sizesBefore[0].height, sizesAfter[1].height, sizesAfter[0].height)));
+      }
+      ReportingUtils.logMessage(String.format(
+            "UI scale x%.2f: window \"%s\" %dx%d -> %dx%d; contents preferred %dx%d -> %dx%d,"
+            + " minimum %dx%d -> %dx%d", ratio, window.getName(),
+            window.getWidth(), window.getHeight(), width, height,
+            sizesBefore[0].width, sizesBefore[0].height,
+            sizesAfter[0].width, sizesAfter[0].height,
+            sizesBefore[1].width, sizesBefore[1].height,
+            sizesAfter[1].width, sizesAfter[1].height));
+      window.setSize(width, height);
+   }
+
+   /**
+    * Returns the length that relates to the new minimum and preferred length
+    * of the contents the way the given length relates to the old ones: the
+    * same proportion of them outside that range, the same position within
+    * it. That makes a change of scale and its reverse cancel out.
+    */
+   private static int follow(int length, float ratio, int minBefore, int prefBefore,
+         int minAfter, int prefAfter) {
+      if (length <= 0 || minBefore <= 0 || prefBefore <= 0 || minAfter <= 0 || prefAfter <= 0
+            || minBefore > prefBefore || minAfter > prefAfter) {
+         return scale(length, ratio);
+      }
+      final float result;
+      if (length >= prefBefore) {
+         result = (float) length * prefAfter / prefBefore;
+      } else if (length <= minBefore) {
+         result = (float) length * minAfter / minBefore;
+      } else {
+         result = minAfter + (float) (length - minBefore) * (prefAfter - minAfter)
+               / (prefBefore - minBefore);
+      }
+      // Never further than the scale itself changed, nor the other way.
+      return Math.round(Math.max(length * Math.min(1.0f, ratio),
+            Math.min(length * Math.max(1.0f, ratio), result)));
    }
 
    private static void invalidateTree(Container container) {

@@ -24,10 +24,12 @@
 package org.micromanager.internal.utils;
 
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Window;
 import java.util.HashMap;
+import java.util.Map;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -317,11 +319,14 @@ public final class DaytimeNighttime implements ApplicationSkin {
    // Applies the scale to windows opened from now on and to those that exist.
    private static void applyFontScale(float factor) {
       final float before = UiScale.fontSize(1.0f);
+      // Windows are measured under the old scale, which only the EDT may do.
+      final Map<Window, Dimension[]> sizesBefore = SwingUtilities.isEventDispatchThread()
+            ? UiRescaler.contentSizes() : new HashMap<>();
       UiScale.apply(factor);
       final float ratio = UiScale.fontSize(1.0f) / before;
       SwingUtilities.invokeLater(() -> {
          for (Window w : Window.getWindows()) {
-            UiRescaler.rescale(w, ratio);
+            UiRescaler.rescale(w, ratio, sizesBefore.get(w));
          }
       });
    }
