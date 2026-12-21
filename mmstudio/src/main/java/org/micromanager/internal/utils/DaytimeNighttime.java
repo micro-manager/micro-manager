@@ -47,6 +47,8 @@ public final class DaytimeNighttime implements ApplicationSkin {
    // Key into the user's profile for the current display mode.
    private static final String BACKGROUND_MODE =
          "current window style (as per ApplicationSkin.SkinMode)";
+   // Key into the user's profile for the UI font scale factor.
+   private static final String FONT_SCALE = "UI font scale factor";
    // List of keys to UIManager.put() method for setting the background color
    // look and feel. Selected from this page:
    // http://alvinalexander.com/java/java-uimanager-color-keys-list
@@ -186,6 +188,12 @@ public final class DaytimeNighttime implements ApplicationSkin {
 
    @Override
    public void setSkin(SkinMode mode) {
+      // This method is called whenever a user profile becomes active, so it
+      // is also the place to bring the font scale in line with the profile.
+      float fontScale = getFontScale();
+      if (fontScale != UiScale.getFactor()) {
+         UiScale.apply(fontScale);
+      }
       setMode(mode, true);
       storeSkin(mode);
    }
@@ -296,6 +304,26 @@ public final class DaytimeNighttime implements ApplicationSkin {
    public SkinMode getSkin() {
       return SkinMode.fromString(studio_.profile().getSettings(DaytimeNighttime.class).getString(
             BACKGROUND_MODE, SkinMode.NIGHT.getDesc()));
+   }
+
+   @Override
+   public void setFontScale(float factor) {
+      factor = UiScale.clamp(factor);
+      studio_.profile().getSettings(DaytimeNighttime.class).putFloat(FONT_SCALE, factor);
+      UiScale.apply(factor);
+      // Best effort for windows that are already open: components using
+      // look-and-feel default fonts pick up the new size.
+      SwingUtilities.invokeLater(() -> {
+         for (Window w : Window.getWindows()) {
+            SwingUtilities.updateComponentTreeUI(w);
+         }
+      });
+   }
+
+   @Override
+   public float getFontScale() {
+      return UiScale.clamp(studio_.profile().getSettings(DaytimeNighttime.class)
+            .getFloat(FONT_SCALE, 1.0f));
    }
 
    /**

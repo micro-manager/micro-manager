@@ -53,6 +53,7 @@ import org.micromanager.internal.dialogs.introdialogparts.ConfigSelectionUIContr
 import org.micromanager.internal.dialogs.introdialogparts.FastInitializationUIController;
 import org.micromanager.internal.dialogs.introdialogparts.ProfileSelectionUIController;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.profile.internal.UserProfileAdmin;
 
 /**
@@ -60,7 +61,7 @@ import org.micromanager.profile.internal.UserProfileAdmin;
  * Opens up at startup and allows selection of the configuration file.
  */
 public final class IntroDlg extends JDialog {
-   private static final Font DEFAULT_FONT = new Font("Arial", Font.PLAIN, 10);
+   private static final Font DEFAULT_FONT = UiScale.font(Font.PLAIN, 10);
 
    private boolean okFlag_ = true;
 
@@ -134,7 +135,7 @@ public final class IntroDlg extends JDialog {
       contentsPanel.add(introImage, new CC().width("pref:pref:pref").pushX().wrap());
 
       final JLabel microscopeManagerLabel = new JLabel();
-      microscopeManagerLabel.setFont(new Font("", Font.BOLD, 12));
+      microscopeManagerLabel.setFont(UiScale.font(Font.BOLD, 12));
       microscopeManagerLabel.setText("Micro-Manager Startup Configuration");
       contentsPanel.add(microscopeManagerLabel, new CC().gapLeft("5").wrap());
 

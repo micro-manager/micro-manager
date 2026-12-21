@@ -190,7 +190,7 @@ public final class ShutterControl extends WidgetPlugin implements SciJavaPlugin 
             toggle.setSelected(studio.shutter().getAutoShutter());
          }
       };
-      toggle.setFont(GUIUtils.buttonFont);
+      toggle.setFont(GUIUtils.buttonFont());
       toggle.setSelected(studio.shutter().getAutoShutter());
       toggle.addActionListener(new ActionListener() {
          @Override
@@ -246,7 +246,7 @@ public final class ShutterControl extends WidgetPlugin implements SciJavaPlugin 
       } catch (Exception e) {
          studio.logs().logError(e, "Unable to get shutter state");
       }
-      button.setFont(GUIUtils.buttonFont);
+      button.setFont(GUIUtils.buttonFont());
       button.addActionListener(new ActionListener() {
          @Override
          public void actionPerformed(ActionEvent e) {

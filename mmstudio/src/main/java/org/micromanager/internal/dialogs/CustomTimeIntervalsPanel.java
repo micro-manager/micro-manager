@@ -34,6 +34,7 @@ import org.micromanager.acquisition.internal.AcquisitionEngine;
 import org.micromanager.internal.utils.DaytimeNighttime;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.TooltipTextMaker;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Creates the custom time point interval.  Original design by Henry Pinkard.
@@ -80,7 +81,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
             + "the \"Create Logarithmic Intervals\" and \"Create Constant Intervals\" buttons. "
             + "</html>"
       );
-      info.setFont(new Font("Arial", Font.PLAIN, 10));
+      info.setFont(UiScale.font(Font.PLAIN, 10));
       infoPanel_.add(info);
    }
 
@@ -106,14 +107,14 @@ public final class CustomTimeIntervalsPanel extends JPanel {
 
       //remove all
       JButton removeAllButton = new JButton("Remove All");
-      removeAllButton.setFont(new Font("Arial", Font.PLAIN, 10));
+      removeAllButton.setFont(UiScale.font(Font.PLAIN, 10));
       buttonsPanel_.add(removeAllButton);
       removeAllButton.addActionListener(arg0 -> intervalTableModel_.removeAll());
       removeAllButton.setMaximumSize(new Dimension(165, 25));
 
       //remove
       JButton removeButton = new JButton("Remove");
-      removeButton.setFont(new Font("Arial", Font.PLAIN, 10));
+      removeButton.setFont(UiScale.font(Font.PLAIN, 10));
       buttonsPanel_.add(removeButton);
       removeButton.addActionListener(arg0 -> {
          int[] selectedRows = timeIntervalTable_.getSelectedRows();
@@ -134,7 +135,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
 
       //add
       JButton addButton = new JButton("Add one frame");
-      addButton.setFont(new Font("Arial", Font.PLAIN, 10));
+      addButton.setFont(UiScale.font(Font.PLAIN, 10));
       buttonsPanel_.add(addButton);
       addButton.addActionListener(arg0 -> {
          int selectedRow = timeIntervalTable_.getSelectedRow();
@@ -152,7 +153,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
 
       //linear
       JButton createLinearTimePointsButton = new JButton("Create Constant Intervals");
-      createLinearTimePointsButton.setFont(new Font("Arial", Font.PLAIN, 10));
+      createLinearTimePointsButton.setFont(UiScale.font(Font.PLAIN, 10));
       buttonsPanel_.add(createLinearTimePointsButton);
       createLinearTimePointsButton.addActionListener(e -> {
          if (linearTimeDialog_ == null) {
@@ -165,7 +166,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
 
       //log
       JButton createLogTimePointsButton = new JButton("Create Logarithmic Intervals");
-      createLogTimePointsButton.setFont(new Font("Arial", Font.PLAIN, 10));
+      createLogTimePointsButton.setFont(UiScale.font(Font.PLAIN, 10));
       buttonsPanel_.add(createLogTimePointsButton);
       createLogTimePointsButton.addActionListener(e -> {
          if (logTimeDialog_ == null) {
@@ -416,26 +417,26 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          tCheck_.addActionListener(boxesListener);
 
          aValue_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
-         aValue_.setFont(new Font("Arial", Font.PLAIN, 14));
+         aValue_.setFont(UiScale.font(Font.PLAIN, 14));
          aValue_.setValue(1.0);
          aValue_.setPreferredSize(new Dimension(80, 22));
          aCombo_ = new JComboBox<>();
          aCombo_.setModel(new DefaultComboBoxModel<>(new String[] {"ms", "s", "min"}));
-         aCombo_.setFont(new Font("Arial", Font.PLAIN, 14));
+         aCombo_.setFont(UiScale.font(Font.PLAIN, 14));
          row1.add(aValue_);
          row1.add(aCombo_);
          rValue_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
-         rValue_.setFont(new Font("Arial", Font.PLAIN, 14));
+         rValue_.setFont(UiScale.font(Font.PLAIN, 14));
          rValue_.setValue(2.0);
          rValue_.setPreferredSize(new Dimension(80, 22));
          row2.add(rValue_);
          tValue_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
-         tValue_.setFont(new Font("Arial", Font.PLAIN, 14));
+         tValue_.setFont(UiScale.font(Font.PLAIN, 14));
          tValue_.setValue(1000.0);
          tValue_.setPreferredSize(new Dimension(80, 22));
          tCombo_ = new JComboBox<>();
          tCombo_.setModel(new DefaultComboBoxModel<>(new String[] {"ms", "s", "min"}));
-         tCombo_.setFont(new Font("Arial", Font.PLAIN, 14));
+         tCombo_.setFont(UiScale.font(Font.PLAIN, 14));
          row3.add(tValue_);
          row3.add(tCombo_);
 
@@ -443,7 +444,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          nValue_ = new JSpinner(sModel);
          nValue_.setPreferredSize(new Dimension(80, 22));
          ((JSpinner.DefaultEditor) nValue_.getEditor()).getTextField().setFont(
-               new Font("Arial", Font.PLAIN, 14));
+               UiScale.font(Font.PLAIN, 14));
          row1.add(nValue_);
          row4.add(nValue_);
 
@@ -557,7 +558,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          creationTypeCombo_.setModel(new DefaultComboBoxModel<>(new String[] {
                "Replace current time point list", "Add to start of current list",
                "Add to end of current list", "Insert at currently selected position"}));
-         creationTypeCombo_.setFont(new Font("Arial", Font.PLAIN, 14));
+         creationTypeCombo_.setFont(UiScale.font(Font.PLAIN, 14));
          creationTypeRow.add(creationTypeCombo_);
 
          //Buttons Row
@@ -565,7 +566,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          this.add(buttonsRow);
 
          JButton cancelButton = new JButton("Cancel");
-         cancelButton.setFont(new Font("Arial", Font.PLAIN, 14));
+         cancelButton.setFont(UiScale.font(Font.PLAIN, 14));
          buttonsRow.add(cancelButton);
          cancelButton.addActionListener(arg0 -> closeLogDialog());
 
@@ -573,7 +574,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          buttonsRow.add(spacer);
 
          JButton createButton = new JButton("Create");
-         createButton.setFont(new Font("Arial", Font.PLAIN, 14));
+         createButton.setFont(UiScale.font(Font.PLAIN, 14));
          buttonsRow.add(createButton);
          createButton.addActionListener(arg0 -> createButtonAction());
 
@@ -611,7 +612,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          this.add(row1);
 
          final JLabel numberLabel = new JLabel();
-         numberLabel.setFont(new Font("Arial", Font.PLAIN, 14));
+         numberLabel.setFont(UiScale.font(Font.PLAIN, 14));
          numberLabel.setText("Number of time points to create");
          row1.add(numberLabel);
 
@@ -619,7 +620,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          numFrames_ = new JSpinner(sModel);
          numFrames_.setPreferredSize(new Dimension(80, 22));
          ((JSpinner.DefaultEditor) numFrames_.getEditor()).getTextField().setFont(
-               new Font("Arial", Font.PLAIN, 14));
+               UiScale.font(Font.PLAIN, 14));
          row1.add(numFrames_);
 
          //Row 2
@@ -627,7 +628,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          this.add(row2);
 
          final JLabel intervalLabel = new JLabel();
-         intervalLabel.setFont(new Font("Arial", Font.PLAIN, 14));
+         intervalLabel.setFont(UiScale.font(Font.PLAIN, 14));
          intervalLabel.setText("Time interval between points");
          intervalLabel.setToolTipText(
                "Interval between successive time points.  Setting an interval"
@@ -636,14 +637,14 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          row2.add(intervalLabel);
 
          interval_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
-         interval_.setFont(new Font("Arial", Font.PLAIN, 14));
+         interval_.setFont(UiScale.font(Font.PLAIN, 14));
          interval_.setValue(1.0);
          interval_.setPreferredSize(new Dimension(80, 22));
          row2.add(interval_);
 
          timeUnitCombo_ = new JComboBox<>();
          timeUnitCombo_.setModel(new DefaultComboBoxModel<>(new String[] {"ms", "s", "min"}));
-         timeUnitCombo_.setFont(new Font("Arial", Font.PLAIN, 14));
+         timeUnitCombo_.setFont(UiScale.font(Font.PLAIN, 14));
          row2.add(timeUnitCombo_);
 
          //Row 3
@@ -653,7 +654,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          creationTypeCombo_.setModel(new DefaultComboBoxModel<>(new String[] {
                "Replace current time point list", "Add to start of current list",
                "Add to end of current list", "Insert at currently selected position"}));
-         creationTypeCombo_.setFont(new Font("Arial", Font.PLAIN, 14));
+         creationTypeCombo_.setFont(UiScale.font(Font.PLAIN, 14));
          row3.add(creationTypeCombo_);
 
          //Row 4
@@ -661,7 +662,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          this.add(row4);
 
          JButton cancelButton = new JButton("Cancel");
-         cancelButton.setFont(new Font("Arial", Font.PLAIN, 14));
+         cancelButton.setFont(UiScale.font(Font.PLAIN, 14));
          row4.add(cancelButton);
          cancelButton.addActionListener(arg0 -> closeLinearDialog());
 
@@ -669,7 +670,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          row4.add(spacer);
 
          JButton createButton = new JButton("Create");
-         createButton.setFont(new Font("Arial", Font.PLAIN, 14));
+         createButton.setFont(UiScale.font(Font.PLAIN, 14));
          row4.add(createButton);
          createButton.addActionListener(arg0 -> {
             int numFrames = (Integer) numFrames_.getValue();

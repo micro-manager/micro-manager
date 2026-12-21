@@ -45,6 +45,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import org.apache.commons.lang3.event.EventListenerSupport;
 import org.micromanager.display.internal.RgbScaling;
+import org.micromanager.internal.utils.UiScale;
 
 
 /**
@@ -176,8 +177,8 @@ public final class HistogramView extends JPanel {
    private static final int GAMMA_HANDLE_RADIUS = 5;
    private static final int COLOR_BAR_HEIGHT = 4;
    private static final int RGB_COLOR_BAR_ROW_HEIGHT = 2;
-   private static final float INTENSITY_FONT_SIZE = 11.0f;
-   private static final float OVERLAY_FONT_SIZE = 12.0f;
+   private static final float INTENSITY_FONT_POINTS = 11.0f;
+   private static final float OVERLAY_FONT_POINTS = 12.0f;
    private static final int OVERLAY_FONT_STYLE = Font.BOLD;
    private static final Color OVERLAY_COLOR = Color.GRAY;
    // Axis end labels are tinted when they can be double-clicked to edit the range.
@@ -616,7 +617,7 @@ public final class HistogramView extends JPanel {
          }
 
          FontMetrics metrics = getFontMetrics(
-               getFont().deriveFont(INTENSITY_FONT_SIZE));
+               getFont().deriveFont(UiScale.fontSize(INTENSITY_FONT_POINTS)));
          int width = metrics.stringWidth(text);
          if (top) {
             x += drawOnLeftOfHandle ? -width - 1 : LUT_HANDLE_SIZE;
@@ -789,7 +790,7 @@ public final class HistogramView extends JPanel {
       Point graphBottomRight = new Point(rect.x + rect.width, rect.y + rect.height);
 
       Graphics2D g2d = (Graphics2D) g.create();
-      g2d.setFont(g.getFont().deriveFont(INTENSITY_FONT_SIZE));
+      g2d.setFont(g.getFont().deriveFont(UiScale.fontSize(INTENSITY_FONT_POINTS)));
       // Measure with the derived font actually used to draw, so that the
       // position and the hit rectangle match what is on screen.
       FontMetrics metrics = g2d.getFontMetrics();
@@ -824,7 +825,7 @@ public final class HistogramView extends JPanel {
       Rectangle rect = getGraphRect();
 
       Graphics2D g2d = (Graphics2D) g.create();
-      g2d.setFont(g.getFont().deriveFont(INTENSITY_FONT_SIZE));
+      g2d.setFont(g.getFont().deriveFont(UiScale.fontSize(INTENSITY_FONT_POINTS)));
       // Measure with the derived font actually used to draw, so that the
       // overlap checks and the hit rectangle match what is on screen.
       FontMetrics metrics = g2d.getFontMetrics();
@@ -1102,7 +1103,7 @@ public final class HistogramView extends JPanel {
       }
 
       Graphics2D g2d = (Graphics2D) g.create();
-      g2d.setFont(g.getFont().deriveFont(INTENSITY_FONT_SIZE));
+      g2d.setFont(g.getFont().deriveFont(UiScale.fontSize(INTENSITY_FONT_POINTS)));
       FontMetrics metrics = g.getFontMetrics();
       int width = metrics.stringWidth(text);
       int vOffset = top ? -1 : metrics.getAscent() - 1;
@@ -1146,7 +1147,8 @@ public final class HistogramView extends JPanel {
 
       Graphics2D g2d = (Graphics2D) g.create();
       g2d.setColor(OVERLAY_COLOR);
-      g2d.setFont(g.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
+      g2d.setFont(g.getFont().deriveFont(OVERLAY_FONT_STYLE,
+            UiScale.fontSize(OVERLAY_FONT_POINTS)));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphTopRight.x - metrics.stringWidth(text) - 3,
             graphTopRight.y + getColorBarHeight() + metrics.getAscent());
@@ -1162,7 +1164,8 @@ public final class HistogramView extends JPanel {
 
       Graphics2D g2d = (Graphics2D) g.create();
       g2d.setColor(OVERLAY_COLOR);
-      g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
+      g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_STYLE,
+            UiScale.fontSize(OVERLAY_FONT_POINTS)));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphBottomRight.x - metrics.stringWidth(text) - 3,
             graphBottomRight.y - metrics.getMaxDescent());
@@ -1178,7 +1181,8 @@ public final class HistogramView extends JPanel {
 
       Graphics2D g2d = (Graphics2D) g.create();
       g2d.setColor(OVERLAY_COLOR);
-      g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
+      g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_STYLE,
+            UiScale.fontSize(OVERLAY_FONT_POINTS)));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphRight.x - metrics.stringWidth(text) - 3,
             graphRight.y + metrics.getAscent() / 2);
@@ -1194,7 +1198,8 @@ public final class HistogramView extends JPanel {
 
       Graphics2D g2d = (Graphics2D) g.create();
       g2d.setColor(OVERLAY_COLOR);
-      g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_SIZE).deriveFont(OVERLAY_FONT_STYLE));
+      g2d.setFont(g2d.getFont().deriveFont(OVERLAY_FONT_STYLE,
+            UiScale.fontSize(OVERLAY_FONT_POINTS)));
       FontMetrics metrics = g2d.getFontMetrics();
       g2d.drawString(text, graphTop.x - metrics.stringWidth(text) / 2,
             graphTop.y + getColorBarHeight() + metrics.getAscent());

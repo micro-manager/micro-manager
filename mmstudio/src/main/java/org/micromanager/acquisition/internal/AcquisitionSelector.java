@@ -58,7 +58,7 @@ public final class AcquisitionSelector {
             pluginMan.getAcquisitionDialogPlugins();
       final JButton button = new JButton();
       button.setMargin(new Insets(0, 0, 0, 0));
-      button.setFont(GUIUtils.buttonFont);
+      button.setFont(GUIUtils.buttonFont());
       if (plugins.size() == 1) {
          // Button to activate the single plugin.
          final AcquisitionDialogPlugin plugin = plugins.values().iterator().next();

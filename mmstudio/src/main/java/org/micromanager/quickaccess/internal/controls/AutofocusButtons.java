@@ -100,7 +100,7 @@ public final class AutofocusButtons extends WidgetPlugin implements SciJavaPlugi
             ((MMStudio) studio_).autofocusNow();
          }
       });
-      runButton.setFont(GUIUtils.buttonFont);
+      runButton.setFont(GUIUtils.buttonFont());
       runButton.setMargin(new Insets(0, 0, 0, 0));
       result.add(runButton);
 
@@ -120,7 +120,7 @@ public final class AutofocusButtons extends WidgetPlugin implements SciJavaPlugi
             studio_.app().showAutofocusDialog();
          }
       });
-      dialogButton.setFont(GUIUtils.buttonFont);
+      dialogButton.setFont(GUIUtils.buttonFont());
       dialogButton.setMargin(new Insets(0, 0, 0, 0));
       result.add(dialogButton);
 

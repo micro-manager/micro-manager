@@ -100,7 +100,7 @@ public final class LargeMessageDlg extends JDialog {
             .putConstraint(SpringLayout.WEST, scrollPane_, 5, SpringLayout.WEST, getContentPane());
 
       final JTextArea textPane = new JTextArea();
-      textPane.setFont(new Font("Arial", Font.PLAIN, 12));
+      textPane.setFont(UiScale.font(Font.PLAIN, 12));
       textPane.setWrapStyleWord(true);
       textPane.setLineWrap(true);
       textPane.setEditable(false);

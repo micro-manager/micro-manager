@@ -117,6 +117,7 @@ import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.PopupButton;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.ThreadFactoryFactory;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.internal.utils.performance.PerformanceMonitor;
 import org.micromanager.internal.utils.performance.TimeIntervalRunningQuantile;
@@ -506,7 +507,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       final JPanel buttonPanel = new JPanel(new MigLayout("insets 0, gap 1 1"));
 
       fullScreenButton_ = new JButton();
-      fullScreenButton_.setFont(GUIUtils.buttonFont);
+      fullScreenButton_.setFont(GUIUtils.buttonFont());
       fullScreenButton_.addActionListener((ActionEvent e) -> {
          setFullScreenMode(!isFullScreenMode());
       });
@@ -555,18 +556,18 @@ public final class DisplayUIController implements Closeable, WindowListener,
       }
 
       pixelInfoLabel_ = new JLabel(" ");
-      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(10.0f));
+      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       pixelInfoLabel_.setMinimumSize(new Dimension(0, 10));
       panel.add(pixelInfoLabel_, new CC().split(3));
       imageInfoLabel_ = new JLabel("Image Info here");
-      imageInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(10.0f));
+      imageInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       panel.add(imageInfoLabel_, new CC().growX());
 
       SpinnerModel fpsModel = new FpsSpinnerNumberModel(10.0, 1.0, 1000.0);
       playbackFpsSpinner_ = new JSpinner(fpsModel);
       playbackFpsSpinner_.addChangeListener(this::handlePlaybackFpsSpinner);
       playbackFpsButton_ = PopupButton.create("", playbackFpsSpinner_);
-      playbackFpsButton_.setFont(playbackFpsButton_.getFont().deriveFont(10.0f));
+      playbackFpsButton_.setFont(playbackFpsButton_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       int width = 24 + playbackFpsButton_.getFontMetrics(
             playbackFpsButton_.getFont()).stringWidth("Playback: 9999.0 fps");
       Dimension fpsButtonSize = new Dimension(width,
@@ -604,14 +605,14 @@ public final class DisplayUIController implements Closeable, WindowListener,
       final JPanel tmp2Panel = new JPanel();
       newImageIndicator_ = new JLabel("NEW IMAGE");
       newImageIndicator_.setFont(newImageIndicator_.getFont()
-            .deriveFont(10.0f).deriveFont(Font.BOLD));
+            .deriveFont(UiScale.fontSize(10.0f)).deriveFont(Font.BOLD));
       newImageIndicator_.setVisible(false);
       tmp2Panel.add(newImageIndicator_, new CC().hideMode(2));
       fpsLabel_ = new JLabel(" ");
-      fpsLabel_.setFont(fpsLabel_.getFont().deriveFont(10.0f));
+      fpsLabel_.setFont(fpsLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       tmp2Panel.add(fpsLabel_, new CC());
       cameraFpsLabel_ = new JLabel(" ");
-      cameraFpsLabel_.setFont(fpsLabel_.getFont().deriveFont(10.0f));
+      cameraFpsLabel_.setFont(fpsLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       tmp2Panel.add(cameraFpsLabel_, new CC());
       panel.add(tmp2Panel, new CC().growX());
 
@@ -642,7 +643,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       }
       if (animateButton == null) {
          animateButton = new JToggleButton(axis.substring(0, 1));
-         animateButton.setFont(animateButton.getFont().deriveFont(10.0f));
+         animateButton.setFont(animateButton.getFont().deriveFont(UiScale.fontSize(10.0f)));
          int fontWidth = animateButton.getFontMetrics(animateButton.getFont())
                .stringWidth("z");
          int offset = 28;
@@ -687,10 +688,10 @@ public final class DisplayUIController implements Closeable, WindowListener,
          axisSpinner.addChangeListener((ChangeEvent e) -> {
             handleAxisSpinner(axis, axisSpinner, e);
          });
-         axisSpinner.setFont(axisSpinner.getFont().deriveFont(10.0f));
+         axisSpinner.setFont(axisSpinner.getFont().deriveFont(UiScale.fontSize(10.0f)));
          // setting a minimum size on the spinner does not seem to have any effects
          positionButton = PopupButton.create("", axisSpinner);
-         positionButton.setFont(positionButton.getFont().deriveFont(10.0f));
+         positionButton.setFont(positionButton.getFont().deriveFont(UiScale.fontSize(10.0f)));
          int offset = 0;
          if (JavaUtils.isWindows()) {
             offset = 10;

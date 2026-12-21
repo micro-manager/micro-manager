@@ -48,6 +48,7 @@ import org.micromanager.internal.positionlist.utils.TileGrid;
 import org.micromanager.internal.positionlist.utils.ZGenerator;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -106,8 +107,8 @@ public final class TileCreatorDlg extends JDialog {
             TileCreatorDlg.class);
 
       super.setTitle("Tile Creator");
-      final Font plainFont10 = new Font("", Font.PLAIN, 10);
-      final Font plainFont8 = new Font("", Font.PLAIN, 8);
+      final Font plainFont10 = UiScale.font(Font.PLAIN, 10);
+      final Font plainFont8 = UiScale.font(Font.PLAIN, 8);
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));

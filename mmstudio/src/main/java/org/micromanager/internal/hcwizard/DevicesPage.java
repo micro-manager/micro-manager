@@ -61,6 +61,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.utils.DaytimeNighttime;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Wizard page to add or remove devices.
@@ -251,7 +252,7 @@ public final class DevicesPage extends PagePanel implements
             "Select devices from the \"Available Devices\" list to include in this configuration."),
             "spanx, growx, wrap");
       JLabel lblNewLabel = new JLabel("Installed Devices:");
-      lblNewLabel.setFont(new Font("Arial", Font.BOLD, 11));
+      lblNewLabel.setFont(UiScale.font(Font.BOLD, 11));
       add(lblNewLabel, "wrap");
 
       JScrollPane installedScrollPane = new JScrollPane();
@@ -286,7 +287,7 @@ public final class DevicesPage extends PagePanel implements
       add(removeButton, "width 115!, wrap");
 
       JLabel availDevices = new JLabel("Available Devices:");
-      availDevices.setFont(new Font("Arial", Font.BOLD, 11));
+      availDevices.setFont(UiScale.font(Font.BOLD, 11));
       add(availDevices, "split, spanx");
 
       byLibCombo_ = new JComboBox<>(new String[] {

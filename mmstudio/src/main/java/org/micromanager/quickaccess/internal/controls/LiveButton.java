@@ -104,7 +104,7 @@ public final class LiveButton extends WidgetPlugin implements SciJavaPlugin {
             studio_.live().setLiveModeOn(!studio_.live().isLiveModeOn());
          }
       });
-      result.setFont(GUIUtils.buttonFont);
+      result.setFont(GUIUtils.buttonFont());
       result.setMargin(new Insets(0, 0, 0, 0));
       // This wrapper a) handles changing the button's state when
       // LiveModeEvents happen, and b) unsubscribes itself from events when

@@ -51,6 +51,7 @@ import org.micromanager.internal.utils.PropertyValueCellRenderer;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.ShowFlags;
 import org.micromanager.internal.utils.ShowFlagsPanel;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -143,7 +144,7 @@ public final class PropertyEditor extends JFrame {
             new ImageIcon(getClass().getResource(
                   "/org/micromanager/icons/arrow_refresh.png")));
 
-      Font defaultFont = new Font("Arial", Font.PLAIN, 10);
+      Font defaultFont = UiScale.font(Font.PLAIN, 10);
 
       add(new ShowFlagsPanel(data_, flags_, core_,
                   core_.getSystemStateCache()),

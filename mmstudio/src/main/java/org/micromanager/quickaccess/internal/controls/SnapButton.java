@@ -95,7 +95,7 @@ public final class SnapButton extends WidgetPlugin implements SciJavaPlugin {
             return super.getPreferredSize();
          }
       };
-      result.setFont(GUIUtils.buttonFont);
+      result.setFont(GUIUtils.buttonFont());
       result.setMargin(new Insets(0, 0, 0, 0));
       result.addActionListener(new ActionListener() {
          @Override

@@ -31,13 +31,14 @@ import javax.swing.JTextArea;
 import mmcorej.CMMCore;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Wizard panel used as the abstract base class for all pages.
  */
 public abstract class PagePanel extends JPanel {
    private static final long serialVersionUID = -4598248516499305300L;
-   private static final Font HELP_FONT = new Font("Arial", Font.PLAIN, 14);
+   private static final Font HELP_FONT = UiScale.font(Font.PLAIN, 14);
    protected MicroscopeModel model_;
    protected CMMCore core_;
    protected Studio studio_;

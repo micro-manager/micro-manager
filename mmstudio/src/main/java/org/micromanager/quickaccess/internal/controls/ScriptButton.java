@@ -99,7 +99,7 @@ public final class ScriptButton extends WidgetPlugin implements SciJavaPlugin {
             return QuickAccessPlugin.getPaddedCellSize();
          }
       };
-      result.setFont(GUIUtils.buttonFont);
+      result.setFont(GUIUtils.buttonFont());
       result.setMargin(new Insets(0, 0, 0, 0));
       result.addActionListener(new ActionListener() {
          @Override

@@ -58,7 +58,7 @@ public final class StatePresetCellRenderer implements TableCellRenderer {
       } else {
          JLabel label = new JLabel();
          label.setOpaque(true);
-         label.setFont(new Font("Arial", Font.PLAIN, 10));
+         label.setFont(UiScale.font(Font.PLAIN, 10));
          label.setText(stateItem_.config);
          label.setToolTipText(stateItem_.descr);
          label.setHorizontalAlignment(JLabel.LEFT);

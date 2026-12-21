@@ -33,6 +33,7 @@ import javax.swing.JLabel;
 import javax.swing.JTextField;
 import javax.swing.SpringLayout;
 import javax.swing.border.LineBorder;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -106,7 +107,7 @@ public final class GraphFrame extends JFrame {
    public GraphFrame(final Runnable refreshAction) {
       super("graph frame");
 
-      setFont(new Font("Arial", Font.PLAIN, 10));
+      setFont(UiScale.font(Font.PLAIN, 10));
 
       setTitle("Graph");
       SpringLayout springLayout = new SpringLayout();
@@ -130,7 +131,7 @@ public final class GraphFrame extends JFrame {
             SpringLayout.WEST, panel_, 120, SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel = new JLabel();
-      xMinLabel.setFont(new Font("Arial", Font.PLAIN, 10));
+      xMinLabel.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel.setText("X Min");
       getContentPane().add(xMinLabel);
       springLayout.putConstraint(
@@ -152,7 +153,7 @@ public final class GraphFrame extends JFrame {
             SpringLayout.WEST, fldXMin, 50, SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel_1 = new JLabel();
-      xMinLabel_1.setFont(new Font("Arial", Font.PLAIN, 10));
+      xMinLabel_1.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel_1.setText("X Max");
       getContentPane().add(xMinLabel_1);
       springLayout.putConstraint(
@@ -176,7 +177,7 @@ public final class GraphFrame extends JFrame {
             SpringLayout.WEST, fldXMax, 50, SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel_2 = new JLabel();
-      xMinLabel_2.setFont(new Font("Arial", Font.PLAIN, 10));
+      xMinLabel_2.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel_2.setText("Y Min");
       getContentPane().add(xMinLabel_2);
       springLayout.putConstraint(
@@ -211,7 +212,7 @@ public final class GraphFrame extends JFrame {
             SpringLayout.WEST, fldYMax, 50, SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel_1_2 = new JLabel();
-      xMinLabel_1_2.setFont(new Font("Arial", Font.PLAIN, 10));
+      xMinLabel_1_2.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel_1_2.setText("Y Max");
       getContentPane().add(xMinLabel_1_2);
       springLayout.putConstraint(
@@ -224,7 +225,7 @@ public final class GraphFrame extends JFrame {
             SpringLayout.WEST, xMinLabel_1_2, 9, SpringLayout.WEST, getContentPane());
 
       final JButton btnAutoscale = new JButton();
-      btnAutoscale.setFont(new Font("Arial", Font.PLAIN, 10));
+      btnAutoscale.setFont(UiScale.font(Font.PLAIN, 10));
       btnAutoscale.addActionListener(e -> setAutoScale());
       btnAutoscale.setText("Autoscale");
       getContentPane().add(btnAutoscale);
@@ -236,7 +237,7 @@ public final class GraphFrame extends JFrame {
             SpringLayout.WEST, btnAutoscale, 25, SpringLayout.WEST, getContentPane());
 
       final JButton btnRefresh = new JButton();
-      btnRefresh.setFont(new Font("Arial", Font.PLAIN, 10));
+      btnRefresh.setFont(UiScale.font(Font.PLAIN, 10));
       btnRefresh.addActionListener(e -> refreshAction.run());
       btnRefresh.setText("Refresh");
       getContentPane().add(btnRefresh);

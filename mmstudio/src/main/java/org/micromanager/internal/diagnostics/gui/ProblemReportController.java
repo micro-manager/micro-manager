@@ -30,6 +30,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.diagnostics.ProblemReport;
 import org.micromanager.internal.diagnostics.ProblemReportFormatter;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 
@@ -369,7 +370,7 @@ public final class ProblemReportController {
    private void openReportWindow(String report) {
       JTextArea textArea = new JTextArea(report);
       textArea.setEditable(false);
-      textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+      textArea.setFont(UiScale.font(Font.MONOSPACED, Font.PLAIN, 12));
       textArea.setCaretPosition(0);
 
       JDialog dialog = new JDialog(frame_, "Problem Report", false);

@@ -68,6 +68,7 @@ import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.FileDialogs.FileType;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -127,7 +128,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
       super.setBounds(100, 100, 362, 595);
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
-      arialSmallFont_ = new Font("Arial", Font.PLAIN, 10);
+      arialSmallFont_ = UiScale.font(Font.PLAIN, 10);
 
       final JScrollPane scrollPane = new JScrollPane();
       add(scrollPane, "split, spany, growy, growx, bottom 1:push");

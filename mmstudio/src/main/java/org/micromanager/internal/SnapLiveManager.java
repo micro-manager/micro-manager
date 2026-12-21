@@ -704,7 +704,7 @@ public final class SnapLiveManager extends DataViewerListener
       toAlbumButton.setToolTipText("Add the current image to the Album collection");
       toAlbumButton.setPreferredSize(buttonSize);
       toAlbumButton.setMinimumSize(buttonSize);
-      toAlbumButton.setFont(GUIUtils.buttonFont);
+      toAlbumButton.setFont(GUIUtils.buttonFont());
       toAlbumButton.setMargin(zeroInsets);
       toAlbumButton.addActionListener((ActionEvent event) -> {      
          // Send all images at current channel to the album.

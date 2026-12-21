@@ -65,6 +65,7 @@ import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.navigation.UiMovesStageManager;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.TextUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -631,7 +632,7 @@ public final class StageControlFrame extends JFrame {
          result.add(new JLabel("\u00b5m")); //micro-m, i.e. micron
 
          JButton presetButton = new JButton(labels[i]);
-         presetButton.setFont(new Font("Arial", Font.PLAIN, 10));
+         presetButton.setFont(UiScale.font(Font.PLAIN, 10));
          presetButton.addActionListener((ActionEvent e) -> {
             double pixelSize = core_.getPixelSizeUm();
             double xViewSize = core_.getImageWidth() * pixelSize;

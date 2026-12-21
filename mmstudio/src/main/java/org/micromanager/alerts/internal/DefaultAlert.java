@@ -34,6 +34,7 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.alerts.UpdatableAlert;
+import org.micromanager.internal.utils.UiScale;
 
 public class DefaultAlert extends JPanel implements UpdatableAlert {
 
@@ -69,7 +70,7 @@ public class DefaultAlert extends JPanel implements UpdatableAlert {
             new MigLayout("flowx, fillx, insets 0, gap 2"));
       if (title != null && !title.contentEquals("")) {
          JLabel titleLabel = new JLabel(title);
-         titleLabel.setFont(new Font("Arial", Font.BOLD, 12));
+         titleLabel.setFont(UiScale.font(Font.BOLD, 12));
          header.add(titleLabel);
       }
 

@@ -64,7 +64,7 @@ public final class SliderPanel extends JPanel {
       setPreferredSize(new Dimension(304, 18));
 
       textField_ = new JTextField();
-      textField_.setFont(new Font("", Font.PLAIN, 10));
+      textField_.setFont(UiScale.font(Font.PLAIN, 10));
       textField_.addActionListener(new ActionListener() {
          @Override
          public void actionPerformed(final ActionEvent arg0) {

@@ -39,6 +39,7 @@ import java.awt.geom.Point2D;
 import java.text.DecimalFormat;
 import javax.swing.JPanel;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * XY graph view.
@@ -287,8 +288,7 @@ public final class GraphPanel extends JPanel {
 
       if (textVisible_) {
          // create font
-         int textSize = 10;
-         Font fnt = new Font("Arial", Font.PLAIN, textSize);
+         Font fnt = UiScale.font(Font.PLAIN, 10);
          Font oldFont = g.getFont();
          g.setFont(fnt);
          DecimalFormat fmt = new DecimalFormat("#0.00");

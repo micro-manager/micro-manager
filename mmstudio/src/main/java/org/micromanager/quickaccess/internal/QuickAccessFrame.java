@@ -691,7 +691,7 @@ public final class QuickAccessFrame extends JFrame {
                   true, null, size);
             iconPanel.add(dragger, "alignx center");
             JLabel name = new JLabel(plugins.get(key).getName());
-            name.setFont(GUIUtils.buttonFont);
+            name.setFont(GUIUtils.buttonFont());
             iconPanel.add(name, "alignx center");
             buttonsPanel.add(iconPanel,
                   String.format("alignx center, w %d!, h %d!",

@@ -102,7 +102,7 @@ public final class MDAButtons extends WidgetPlugin implements SciJavaPlugin {
             studio_.uiManager().openAcqControlDialog();
          }
       });
-      dialogButton.setFont(GUIUtils.buttonFont);
+      dialogButton.setFont(GUIUtils.buttonFont());
       dialogButton.setMargin(new Insets(0, 0, 0, 0));
       result.add(dialogButton);
 
@@ -163,7 +163,7 @@ public final class MDAButtons extends WidgetPlugin implements SciJavaPlugin {
             }
          }
       });
-      runButton.setFont(GUIUtils.buttonFont);
+      runButton.setFont(GUIUtils.buttonFont());
       runButton.setMargin(new Insets(0, 0, 0, 0));
       result.add(runButton);
 

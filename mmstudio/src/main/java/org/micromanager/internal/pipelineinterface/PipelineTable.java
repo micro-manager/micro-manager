@@ -29,6 +29,7 @@ import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.internal.utils.UiScale;
 
 public final class PipelineTable extends JTable {
 
@@ -38,7 +39,7 @@ public final class PipelineTable extends JTable {
    private static JButton makeConfigureButton() {
       JButton result = new JButton("Configure...");
       result.setMargin(new Insets(0, 0, 0, 0));
-      result.setFont(new Font("Arial", Font.PLAIN, 10));
+      result.setFont(UiScale.font(Font.PLAIN, 10));
       return result;
    }
 

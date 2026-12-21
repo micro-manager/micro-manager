@@ -47,6 +47,7 @@ import org.micromanager.internal.dialogs.GroupEditor;
 import org.micromanager.internal.dialogs.PresetEditor;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Buttons under the ConfigPad that let the user add, remove, or edit
@@ -145,7 +146,7 @@ public final class ConfigPadButtonPanel extends JPanel {
    }
 
    public void format(JComponent theComp) {
-      theComp.setFont(new Font("Arial", Font.PLAIN, 10));
+      theComp.setFont(UiScale.font(Font.PLAIN, 10));
       add(theComp);
    }
 
@@ -157,7 +158,7 @@ public final class ConfigPadButtonPanel extends JPanel {
     */
    public JLabel createLabel(String labelText) {
       JLabel theLabel = new JLabel(labelText);
-      theLabel.setFont(new Font("Arial", Font.BOLD, 10));
+      theLabel.setFont(UiScale.font(Font.BOLD, 10));
       theLabel.setHorizontalAlignment(SwingConstants.RIGHT);
       add(theLabel);
       return theLabel;

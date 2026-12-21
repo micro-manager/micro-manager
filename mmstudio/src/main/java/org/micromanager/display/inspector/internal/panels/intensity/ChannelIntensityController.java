@@ -32,6 +32,7 @@ import org.micromanager.display.internal.event.DisplayMouseEvent;
 import org.micromanager.display.internal.imagestats.ComponentStats;
 import org.micromanager.display.internal.imagestats.ImageStats;
 import org.micromanager.internal.utils.MustCallOnEDT;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Controls brightness / contrast / gamma in the display of a single channel.
@@ -151,7 +152,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       // MAX 99999  AVG    12345
       // MIN  1111  STD 1.23e+00
 
-      private final Font valueFont_ = getFont().deriveFont(9.0f);
+      private final Font valueFont_ = getFont().deriveFont(UiScale.fontSize(9.0f));
       private final Font keyFont_ = valueFont_.deriveFont(Font.BOLD);
       private final FontMetrics valueFontMetrics_ = getFontMetrics(valueFont_);
       private final int keyX1 = 0;
@@ -413,7 +414,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       histoPanel_.add(intensityLinkButton, new CC());
 
       Font labelFont = channelNameLabel_.getFont()
-            .deriveFont(11.0f).deriveFont(Font.BOLD);
+            .deriveFont(UiScale.fontSize(11.0f)).deriveFont(Font.BOLD);
       channelNameLabel_.setFont(labelFont);
       channelNameLabel_.setText(viewer.getDataProvider().getSummaryMetadata()
             .getSafeChannelName(channelIndex));
@@ -429,7 +430,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       channelColorSwatch_.addActionListener((ActionEvent e) ->
             handleColor(channelColorSwatch_.getColor()));
 
-      Font buttonFont = fullscaleButton.getFont().deriveFont(9.0f);
+      Font buttonFont = fullscaleButton.getFont().deriveFont(UiScale.fontSize(9.0f));
       fullscaleButton.setMargin(new Insets(0, 0, 0, 0));
       fullscaleButton.setFont(buttonFont);
       fullscaleButton.setPreferredSize(new Dimension(72, 23));
@@ -470,13 +471,14 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       floatRangeResetButton_.setFocusable(false);
       floatRangeResetButton_.setMargin(new Insets(0, 0, 0, 0));
       floatRangeResetButton_.setFont(
-            floatRangeResetButton_.getFont().deriveFont(10.0f));
+            floatRangeResetButton_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       floatRangeResetButton_.setVisible(false);
       floatRangeResetButton_.addActionListener((ActionEvent e) -> resetFloatHistoRange());
 
       histoRangeComboBox_.setMaximumSize(new Dimension(128, 20));
       histoRangeComboBox_.setFocusable(false);
-      histoRangeComboBox_.setFont(histoRangeComboBox_.getFont().deriveFont(10.0f));
+      histoRangeComboBox_.setFont(
+            histoRangeComboBox_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       histoRangeComboBox_.setMaximumRowCount(16);
       histoRangeComboBox_.setSelectedItem("Camera Depth");
       histoRangeComboBox_.addActionListener((ActionEvent e) -> {

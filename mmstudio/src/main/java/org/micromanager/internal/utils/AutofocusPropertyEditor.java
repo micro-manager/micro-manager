@@ -133,7 +133,7 @@ public final class AutofocusPropertyEditor extends JDialog {
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       JScrollPane scrollPane = new JScrollPane();
-      scrollPane.setFont(new Font("Arial", Font.PLAIN, 10));
+      scrollPane.setFont(UiScale.font(Font.PLAIN, 10));
       scrollPane.setBorder(new BevelBorder(BevelBorder.LOWERED));
       getContentPane().add(scrollPane);
       springLayout
@@ -171,7 +171,7 @@ public final class AutofocusPropertyEditor extends JDialog {
       if (resource != null) {
          refreshButton.setIcon(new ImageIcon(resource));
       }
-      refreshButton.setFont(new Font("Arial", Font.PLAIN, 10));
+      refreshButton.setFont(UiScale.font(Font.PLAIN, 10));
       getContentPane().add(refreshButton);
       refreshButton.addActionListener(e -> refresh());
       refreshButton.setText("Refresh! ");
@@ -185,7 +185,7 @@ public final class AutofocusPropertyEditor extends JDialog {
             SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(SpringLayout.EAST, showReadonlyCheckBox_, 183,
             SpringLayout.WEST, getContentPane());
-      showReadonlyCheckBox_.setFont(new Font("Arial", Font.PLAIN, 10));
+      showReadonlyCheckBox_.setFont(UiScale.font(Font.PLAIN, 10));
       showReadonlyCheckBox_.addActionListener(e -> {
          // show/hide read-only properties
          data_.setShowReadOnly(showReadonlyCheckBox_.isSelected());

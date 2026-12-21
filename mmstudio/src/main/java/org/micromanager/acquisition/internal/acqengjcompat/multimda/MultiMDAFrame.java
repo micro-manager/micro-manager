@@ -52,6 +52,7 @@ import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -87,7 +88,7 @@ public class MultiMDAFrame extends JFrame {
    private final CheckBoxPanel framesPanel_;
    private final CheckBoxPanel autoFocusPanel_;
    private final CheckBoxPanel presetPanel_;
-   private static final Font DEFAULT_FONT = new Font("Arial", Font.PLAIN, 10);
+   private static final Font DEFAULT_FONT = UiScale.font(Font.PLAIN, 10);
    private JSpinner numFrames_;
    private JFormattedTextField interval_;
    private JComboBox<String> timeUnitCombo_;
@@ -124,7 +125,7 @@ public class MultiMDAFrame extends JFrame {
       acqPanel_.setLayout(new MigLayout("fill, insets 4, gap 8, flowx"));
 
       JLabel title = new JLabel("Use different MDA settings at different positions");
-      title.setFont(new Font("Arial", Font.BOLD, 16));
+      title.setFont(UiScale.font(Font.BOLD, 16));
       super.add(title, "span, split 3, push, alignx center");
       JButton helpButton = new JButton();
       helpButton.setText("Help");

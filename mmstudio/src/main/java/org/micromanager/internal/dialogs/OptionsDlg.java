@@ -218,6 +218,32 @@ public final class OptionsDlg extends JDialog {
          mmStudio_.app().skin().setSkin(SkinMode.fromString(background));
       });
 
+      // Offer the usual steps, plus the current value if it is not one of them.
+      final java.util.TreeSet<Integer> fontPercentages = new java.util.TreeSet<>(
+            java.util.Arrays.asList(80, 90, 100, 110, 125, 150, 175, 200));
+      final int currentFontPercentage =
+            Math.round(mmStudio_.app().skin().getFontScale() * 100.0f);
+      fontPercentages.add(currentFontPercentage);
+      final JComboBox<String> comboFontSize = new JComboBox<>();
+      for (int percentage : fontPercentages) {
+         comboFontSize.addItem(percentage + "%");
+      }
+      comboFontSize.setSelectedItem(currentFontPercentage + "%");
+      comboFontSize.setToolTipText("Size of text in Micro-Manager windows. "
+            + "Restart Micro-Manager for a change to take full effect.");
+      comboFontSize.addActionListener((ActionEvent e) -> {
+         String selected = (String) comboFontSize.getSelectedItem();
+         float factor = Integer.parseInt(selected.replace("%", "")) / 100.0f;
+         if (factor == mmStudio_.app().skin().getFontScale()) {
+            return;
+         }
+         mmStudio_.app().skin().setFontScale(factor);
+         ReportingUtils.showMessage(
+               "Windows that are already open will not fully adjust.\n"
+               + "Restart Micro-Manager for the new font size to take full effect.",
+               OptionsDlg.this);
+      });
+
       startupScriptFile_ = new JTextField(ScriptPanel.getStartupScript(mmStudio_));
 
       final JCheckBox closeOnExitCheckBox = new JCheckBox();
@@ -315,6 +341,8 @@ public final class OptionsDlg extends JDialog {
 
       super.add(new JLabel("Display Background:"), "split 2, gapright push");
       super.add(comboDisplayBackground_, "wrap");
+      super.add(new JLabel("Font Size:"), "split 2, gapright push");
+      super.add(comboFontSize, "wrap");
       super.add(showBackgroundWindow, "wrap");
 
       super.add(new JSeparator(), "wrap");

@@ -125,6 +125,7 @@ import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.PropertySelectionDialog;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.TooltipTextMaker;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -140,7 +141,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
        TableModelListener {
 
    private static final long serialVersionUID = 1L;
-   private static final Font DEFAULT_FONT = new Font("Arial", Font.PLAIN, 10);
+   private static final Font DEFAULT_FONT = UiScale.font(Font.PLAIN, 10);
    private static final String RELATIVE_Z = "Relative Z";
    private static final String ABSOLUTE_Z = "Absolute Z";
    private static final String SHOULD_SYNC_EXPOSURE =
@@ -418,7 +419,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
          }
       };
 
-      channelTable.setFont(new Font("Dialog", Font.PLAIN, 10));
+      channelTable.setFont(UiScale.font(Font.PLAIN, 10));
       channelTable.setAutoCreateColumnsFromModel(false);
       channelTable.setModel(model_);
 
@@ -466,7 +467,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
    }
 
    private void setupPanel(ComponentTitledPanel thePanel) {
-      thePanel.setTitleFont(new Font("Dialog", Font.BOLD, 12));
+      thePanel.setTitleFont(UiScale.font(Font.BOLD, 12));
       thePanel.setLayout(null);
    }
 
@@ -537,7 +538,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       defaultTimesPanel_.add(advancedButton, "skip, span 2, align left");
 
       JLabel overrideLabel = new JLabel("Custom time intervals enabled");
-      overrideLabel.setFont(new Font("Arial", Font.BOLD, 12));
+      overrideLabel.setFont(UiScale.font(Font.BOLD, 12));
       overrideLabel.setForeground(Color.red);
 
       JButton disableCustomIntervalsButton = new JButton("Disable custom intervals");
@@ -561,7 +562,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       listButton.setToolTipText("Open XY list dialog");
       listButton.setIcon(IconLoader.getIcon(
             "/org/micromanager/icons/application_view_list.png"));
-      listButton.setFont(new Font("Dialog", Font.PLAIN, 10));
+      listButton.setFont(UiScale.font(Font.PLAIN, 10));
       listButton.addActionListener((ActionEvent e) -> mmStudio_.app().showPositionList());
 
       // Not sure why 'span' is needed to prevent second column from appearing
@@ -640,7 +641,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
 
       goToStartButton_ = new JButton("Goto");
       goToStartButton_.setMargin(new Insets(-5, -5, -5, -5));
-      goToStartButton_.setFont(new Font("", Font.PLAIN, 10));
+      goToStartButton_.setFont(UiScale.font(Font.PLAIN, 10));
       goToStartButton_.setToolTipText("Go to start Z position");
       goToStartButton_.addActionListener((final ActionEvent e) -> goToStartPosition());
       slicesPanel_.add(goToStartButton_, buttonSize + ", wrap");
@@ -659,14 +660,14 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
 
       setEndButton_ = new JButton("Set");
       setEndButton_.setMargin(new Insets(-5, -5, -5, -5));
-      setEndButton_.setFont(new Font("Dialog", Font.PLAIN, 10));
+      setEndButton_.setFont(UiScale.font(Font.PLAIN, 10));
       setEndButton_.setToolTipText("Set value as microscope's current Z position");
       setEndButton_.addActionListener((final ActionEvent e) -> setEndPosition());
       slicesPanel_.add(setEndButton_, buttonSize); // + ", pushx 100");
 
       goToEndButton_ = new JButton("Goto");
       goToEndButton_.setMargin(new Insets(-5, -5, -5, -5));
-      goToEndButton_.setFont(new Font("", Font.PLAIN, 10));
+      goToEndButton_.setFont(UiScale.font(Font.PLAIN, 10));
       goToEndButton_.setToolTipText("Go to end Z position");
       goToEndButton_.addActionListener((final ActionEvent e) -> goToEndPosition());
       slicesPanel_.add(goToEndButton_, buttonSize + ",gapright 4, wrap");
@@ -685,7 +686,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
 
       setZStepButton_ = new JButton("Use:");
       setZStepButton_.setMargin(new Insets(-5, -5, -5, -5));
-      setZStepButton_.setFont(new Font("", Font.PLAIN, 10));
+      setZStepButton_.setFont(UiScale.font(Font.PLAIN, 10));
       setZStepButton_.setToolTipText("Use proposed Z Step");
       setZStepButton_.addActionListener((final ActionEvent e) -> useProposedZStep());
       slicesPanel_.add(setZStepButton_, buttonSize);
@@ -716,11 +717,11 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       acquisitionOrderPanel_.setLayout(
             new MigLayout(PANEL_CONSTRAINT + ", flowy"));
       acqOrderBox_ = new JComboBox<>();
-      acqOrderBox_.setFont(new Font("", Font.PLAIN, 10));
+      acqOrderBox_.setFont(UiScale.font(Font.PLAIN, 10));
       acquisitionOrderPanel_.add(acqOrderBox_, "alignx center");
       acquisitionOrderText_ = new JTextArea(3, 25);
       acquisitionOrderText_.setEditable(false);
-      acquisitionOrderText_.setFont(new Font("", Font.PLAIN, 9));
+      acquisitionOrderText_.setFont(UiScale.font(Font.PLAIN, 9));
       acquisitionOrderPanel_.add(acquisitionOrderText_, "alignx center");
 
       acqOrderModes_ = new AcqOrderMode[4];
@@ -744,12 +745,12 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       afButton.setIcon(IconLoader.getIcon(
             "/org/micromanager/icons/wrench_orange.png"));
       afButton.setMargin(new Insets(2, 5, 2, 5));
-      afButton.setFont(new Font("Dialog", Font.PLAIN, 10));
+      afButton.setFont(UiScale.font(Font.PLAIN, 10));
       afButton.addActionListener((ActionEvent arg0) -> mmStudio_.app().showAutofocusDialog());
       afPanel_.add(afButton, "alignx center, wrap");
 
       final JLabel afSkipFrame1 = new JLabel("Skip frame(s):");
-      afSkipFrame1.setFont(new Font("Dialog", Font.PLAIN, 10));
+      afSkipFrame1.setFont(UiScale.font(Font.PLAIN, 10));
       afSkipFrame1.setToolTipText("How many frames to skip between running autofocus. "
             + "Autofocus is always run at new stage positions");
 
@@ -775,7 +776,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       JPanel summaryPanel = createLabelPanel("Summary");
       summaryPanel.setLayout(new MigLayout(PANEL_CONSTRAINT + ", filly, insets 4 8 4 8"));
       summaryTextArea_ = new JTextArea(8, 25);
-      summaryTextArea_.setFont(new Font("Arial", Font.PLAIN, 11));
+      summaryTextArea_.setFont(UiScale.font(Font.PLAIN, 11));
       summaryTextArea_.setEditable(false);
       summaryTextArea_.setOpaque(false);
       summaryPanel.add(summaryTextArea_, "grow");
@@ -792,7 +793,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       channelsPanel.add(channelsLabel, "split, alignx label");
 
       channelGroupCombo_ = new JComboBox<>();
-      channelGroupCombo_.setFont(new Font("", Font.PLAIN, 10));
+      channelGroupCombo_.setFont(UiScale.font(Font.PLAIN, 10));
       updateGroupsCombo();
       channelGroupCombo_.addActionListener((ActionEvent arg0) -> {
          String newGroup = (String) channelGroupCombo_.getSelectedItem();
@@ -895,7 +896,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       final JPanel result = new JPanel(new MigLayout("flowy, insets 0, gapx 0, gapy 2"));
       final JButton acquireButton = new JButton("Acquire!");
       acquireButton.setMargin(new Insets(-9, -9, -9, -9));
-      acquireButton.setFont(new Font("Arial", Font.BOLD, 12));
+      acquireButton.setFont(UiScale.font(Font.BOLD, 12));
       acquireButton.addActionListener((ActionEvent e) -> {
          AbstractCellEditor ae = (AbstractCellEditor) channelTable_.getCellEditor();
          if (ae != null) {
@@ -914,7 +915,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
             getAcquisitionEngine().abortRequest();
          }
       });
-      stopButton.setFont(new Font("Arial", Font.BOLD, 12));
+      stopButton.setFont(UiScale.font(Font.BOLD, 12));
       result.add(stopButton, BUTTON_SIZE);
       return result;
    }
@@ -1146,7 +1147,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       JButton browseRootButton = new JButton("...");
       browseRootButton.setToolTipText("Browse");
       browseRootButton.setMargin(new Insets(2, 5, 2, 5));
-      browseRootButton.setFont(new Font("Dialog", Font.PLAIN, 10));
+      browseRootButton.setFont(UiScale.font(Font.PLAIN, 10));
       browseRootButton.addActionListener((final ActionEvent e) -> setRootDirectory());
       savePanel_.add(browseRootButton, "wrap");
 
@@ -1245,7 +1246,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
             "[grow, fill]", "[]"));
 
       commentTextArea.setRows(4);
-      commentTextArea.setFont(new Font("", Font.PLAIN, 10));
+      commentTextArea.setFont(UiScale.font(Font.PLAIN, 10));
       commentTextArea.setToolTipText("Comment for the acquisition to be run");
       commentTextArea.setWrapStyleWord(true);
       commentTextArea.setLineWrap(true);

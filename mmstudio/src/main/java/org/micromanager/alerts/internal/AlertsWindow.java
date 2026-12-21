@@ -42,6 +42,7 @@ import javax.swing.SwingUtilities;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.Studio;
 import org.micromanager.events.internal.InternalShutdownCommencingEvent;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 
@@ -76,7 +77,7 @@ public final class AlertsWindow extends JFrame {
 
       super.setLayout(new MigLayout("fill, insets 2, gap 0"));
 
-      Font defaultFont = new Font("Arial", Font.PLAIN, 10);
+      Font defaultFont = UiScale.font(Font.PLAIN, 10);
 
       shouldShowOnMessage_ = studio_.profile().getSettings(AlertsWindow.class)
             .getBoolean(SHOULD_SHOW_WINDOW, true);

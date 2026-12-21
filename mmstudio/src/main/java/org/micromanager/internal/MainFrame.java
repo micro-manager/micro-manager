@@ -88,6 +88,7 @@ import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.MMKeyDispatcher;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.quickaccess.internal.QuickAccessFactory;
 import org.micromanager.quickaccess.internal.controls.ShutterControl;
@@ -127,7 +128,7 @@ public final class MainFrame extends JFrame {
 
    private ConfigGroupPad configPad_;
 
-   private final Font defaultFont_ = new Font("Arial", Font.PLAIN, 10);
+   private final Font defaultFont_ = UiScale.font(Font.PLAIN, 10);
 
    private final CMMCore core_;
    private final MMStudio mmStudio_;
@@ -225,7 +226,7 @@ public final class MainFrame extends JFrame {
 
    private static JLabel createLabel(String text, boolean big) {
       final JLabel label = new JLabel();
-      label.setFont(new Font("Arial",
+      label.setFont(UiScale.font(
             big ? Font.BOLD : Font.PLAIN,
             big ? 11 : 10));
       label.setText(text);

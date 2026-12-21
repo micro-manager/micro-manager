@@ -64,7 +64,7 @@ public final class HotKeysDialog extends JDialog {
    private final ArrayList<HotKeyAction> actions_ = new ArrayList<>();
    private final ArrayList<HotKeyAction> possibleActions_ = new ArrayList<>();
    private String[] possibleActionsAsString_;
-   private final Font ourFont_ = new Font("Lucida Grande", java.awt.Font.PLAIN, 10);
+   private final Font ourFont_ = UiScale.font(java.awt.Font.PLAIN, 10);
    private JButton addButton_;
    private JTable hotKeyTable_;
    private JScrollPane jScrollPane1_;
@@ -357,17 +357,17 @@ public final class HotKeysDialog extends JDialog {
       jScrollPane1_.setMinimumSize(new java.awt.Dimension(23, 15));
       jScrollPane1_.setPreferredSize(new java.awt.Dimension(32767, 32767));
 
-      hotKeyTable_.setFont(new java.awt.Font("Lucida Grande", 0, 10));
+      hotKeyTable_.setFont(UiScale.font(0, 10));
       hotKeyTable_.setModel(sctModel_);
       jScrollPane1_.setViewportView(hotKeyTable_);
 
-      addButton_.setFont(new java.awt.Font("Lucida Grande", 0, 10));
+      addButton_.setFont(UiScale.font(0, 10));
       addButton_.setText("Add");
       addButton_.setMinimumSize(new java.awt.Dimension(75, 20));
       addButton_.setPreferredSize(new java.awt.Dimension(75, 20));
       addButton_.addActionListener(this::addButton_ActionPerformed);
 
-      removeButton_.setFont(new java.awt.Font("Lucida Grande", 0, 10)); // NOI18N
+      removeButton_.setFont(UiScale.font(0, 10)); // NOI18N
       removeButton_.setText("Remove");
       removeButton_.setMinimumSize(new Dimension(75, 20));
       removeButton_.setPreferredSize(new Dimension(75, 20));

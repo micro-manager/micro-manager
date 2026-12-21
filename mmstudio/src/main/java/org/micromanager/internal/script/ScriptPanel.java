@@ -90,6 +90,7 @@ import org.micromanager.internal.utils.HotKeysDialog;
 import org.micromanager.internal.utils.MMScriptException;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.TooltipTextMaker;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -466,7 +467,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       bottomRightPanel.setBackground(Color.white);
 
       final JButton addButton = new JButton();
-      addButton.setFont(new Font("", Font.PLAIN, 10));
+      addButton.setFont(UiScale.font(Font.PLAIN, 10));
       addButton.addActionListener((ActionEvent arg0) -> addScript());
       addButton.setText("Add");
       addButton.setToolTipText("Add shortcut to beanshell script in file system");
@@ -477,7 +478,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       final JButton removeButton = new JButton();
       removeButton.setMargin(new Insets(0, 0, 0, 0));
-      removeButton.setFont(new Font("", Font.PLAIN, 10));
+      removeButton.setFont(UiScale.font(Font.PLAIN, 10));
       removeButton.addActionListener((ActionEvent arg0) -> removeScript());
       removeButton.setText("Remove");
       removeButton.setToolTipText("Remove currently selected shortcut");
@@ -489,7 +490,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       final JButton hotkeyButton = new JButton();
       hotkeyButton.setMargin(new Insets(0, 0, 0, 0));
-      hotkeyButton.setFont(new Font("", Font.PLAIN, 10));
+      hotkeyButton.setFont(UiScale.font(Font.PLAIN, 10));
       hotkeyButton.addActionListener((ActionEvent arg0) -> {
          HotKeysDialog hk = new HotKeysDialog();
       });
@@ -545,7 +546,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       // Immediate Pane (executes single lines of script)
       immediatePane_ = new JTextField();
-      immediatePane_.setFont(new Font("Courier New", Font.PLAIN, 12));
+      immediatePane_.setFont(UiScale.font(Font.MONOSPACED, Font.PLAIN, 12));
       immediatePane_.setBackground(Color.WHITE);
 
       // 'Consume' the enter key if it was pressed in this pane
@@ -567,7 +568,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       // Message (output) pane
       messagePane_ = new JTextPane();
-      messagePane_.setFont(new Font("Courier New", Font.PLAIN, 12));
+      messagePane_.setFont(UiScale.font(Font.MONOSPACED, Font.PLAIN, 12));
       messagePane_.setBackground(Color.WHITE);
       final JScrollPane messageScrollPane = new JScrollPane(messagePane_);
       messageScrollPane.setMinimumSize(new Dimension(100, 30));
@@ -588,7 +589,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       // ----- Pane with script buttons -------//
 
       scriptTable_ = new DaytimeNighttime.Table();
-      scriptTable_.setFont(new Font("", Font.PLAIN, 12));
+      scriptTable_.setFont(UiScale.font(Font.PLAIN, 12));
       model_ = new ScriptTableModel();
       scriptTable_.setModel(model_);
       scriptTable_.setCellSelectionEnabled(true);
@@ -608,7 +609,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       runButton_ = new JButton();
       topRightPanel.add(runButton_);
-      runButton_.setFont(new Font("", Font.PLAIN, 10));
+      runButton_.setFont(UiScale.font(Font.PLAIN, 10));
       runButton_.addActionListener((ActionEvent arg0) -> runPane());
       runButton_.setText("Run");
       runButton_.setPreferredSize(buttonSize);
@@ -619,7 +620,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       stopButton_ = new JButton();
       topRightPanel.add(stopButton_);
-      stopButton_.setFont(new Font("", Font.PLAIN, 10));
+      stopButton_.setFont(UiScale.font(Font.PLAIN, 10));
       stopButton_.addActionListener((ActionEvent arg0) ->
             stopScript("Interrupt".equals(stopButton_.getText())));
       stopButton_.setText("Interrupt");
@@ -632,7 +633,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       final JButton newButton = new JButton();
       topRightPanel.add(newButton);
-      newButton.setFont(new Font("", Font.PLAIN, 10));
+      newButton.setFont(UiScale.font(Font.PLAIN, 10));
       newButton.addActionListener((ActionEvent arg0) -> newPane());
       newButton.setText("New");
       newButton.setPreferredSize(buttonSize);
@@ -643,7 +644,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       final JButton openButton = new JButton();
       topRightPanel.add(openButton);
-      openButton.setFont(new Font("", Font.PLAIN, 10));
+      openButton.setFont(UiScale.font(Font.PLAIN, 10));
       openButton.addActionListener((ActionEvent arg0) -> openScriptInPane());
       openButton.setText("Open");
       openButton.setPreferredSize(buttonSize);
@@ -654,7 +655,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       final JButton saveButton = new JButton();
       topRightPanel.add(saveButton);
-      saveButton.setFont(new Font("", Font.PLAIN, 10));
+      saveButton.setFont(UiScale.font(Font.PLAIN, 10));
       saveButton.addActionListener((ActionEvent arg0) -> saveScript(-1));
       saveButton.setText("Save");
       saveButton.setPreferredSize(buttonSize);
@@ -666,7 +667,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       final JButton saveAsButton = new JButton();
       saveAsButton.setMargin(new Insets(0, 0, 0, 0));
       topRightPanel.add(saveAsButton);
-      saveAsButton.setFont(new Font("", Font.PLAIN, 10));
+      saveAsButton.setFont(UiScale.font(Font.PLAIN, 10));
       saveAsButton.addActionListener((ActionEvent arg0) -> saveScriptAs());
       saveAsButton.setText("Save As");
       saveAsButton.setPreferredSize(buttonSize);
@@ -679,7 +680,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       final JButton helpButton = new JButton();
       helpButton.setMargin(new Insets(0, 0, 0, 0));
       topRightPanel.add(helpButton);
-      helpButton.setFont(new Font("", Font.PLAIN, 10));
+      helpButton.setFont(UiScale.font(Font.PLAIN, 10));
       helpButton.addActionListener((ActionEvent e) -> {
          try {
             ij.plugin.BrowserLauncher
@@ -697,7 +698,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       JLabel fLabel = new JLabel("Find:");
       topRightPanel.add(fLabel);
-      fLabel.setFont(new Font("", Font.PLAIN, 10));
+      fLabel.setFont(UiScale.font(Font.PLAIN, 10));
       spTopRight.putConstraint(SpringLayout.SOUTH, fLabel, -gap,
             SpringLayout.SOUTH, topRightPanel);
       spTopRight.putConstraint(SpringLayout.WEST, fLabel, gap,
@@ -709,7 +710,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       // Find text field
       final JTextField findTextField = new JTextField(20);
       topRightPanel.add(findTextField);
-      findTextField.setFont(new Font("", Font.PLAIN, 10));
+      findTextField.setFont(UiScale.font(Font.PLAIN, 10));
       spTopRight.putConstraint(SpringLayout.SOUTH, findTextField, 0,
             SpringLayout.SOUTH, topRightPanel);
       spTopRight.putConstraint(SpringLayout.WEST, findTextField, gap,
@@ -720,7 +721,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       // find next Button
       final JButton findButton = new JButton();
       topRightPanel.add(findButton);
-      findButton.setFont(new Font("", Font.PLAIN, 10));
+      findButton.setFont(UiScale.font(Font.PLAIN, 10));
       findButton.addActionListener((ActionEvent arg0) ->
             find(context, findTextField.getText(), false));
       findButton.setText("Find Next");
@@ -733,7 +734,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       // find previous Button
       final JButton findRevButton = new JButton();
       topRightPanel.add(findRevButton);
-      findRevButton.setFont(new Font("", Font.PLAIN, 10));
+      findRevButton.setFont(UiScale.font(Font.PLAIN, 10));
       findRevButton.addActionListener((ActionEvent arg0) ->
             find(context, findTextField.getText(), true));
       findRevButton.setText("Find Previous");

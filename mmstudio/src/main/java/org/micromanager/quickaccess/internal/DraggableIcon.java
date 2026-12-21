@@ -272,7 +272,7 @@ public final class DraggableIcon extends JLabel {
          final JLabel label;
          if (name != null) {
             label = new JLabel(name, icon, SwingConstants.LEADING);
-            label.setFont(GUIUtils.buttonFont);
+            label.setFont(GUIUtils.buttonFont());
          } else {
             label = new JLabel(icon);
          }

@@ -46,6 +46,7 @@ import org.micromanager.internal.utils.Calibration;
 import org.micromanager.internal.utils.CalibrationList;
 import org.micromanager.internal.utils.DaytimeNighttime;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -202,7 +203,7 @@ public final class CalibrationListDlg extends JDialog {
          }
       };
 
-      calTable_.setFont(new Font("", Font.PLAIN, 10));
+      calTable_.setFont(UiScale.font(Font.PLAIN, 10));
       CalTableModel model = new CalTableModel();
       model.setData(calibrationList_);
       calTable_.setModel(model);
@@ -214,7 +215,7 @@ public final class CalibrationListDlg extends JDialog {
       scrollPane.setViewportView(calTable_);
 
       final JButton newButton = new JButton();
-      newButton.setFont(new Font("", Font.PLAIN, 10));
+      newButton.setFont(UiScale.font(Font.PLAIN, 10));
       newButton.addActionListener((ActionEvent arg0) -> addNewCalibration());
       newButton.setText("New");
       super.getContentPane().add(newButton);
@@ -226,7 +227,7 @@ public final class CalibrationListDlg extends JDialog {
             SpringLayout.EAST, super.getContentPane());
 
       final JButton editButton = new JButton();
-      editButton.setFont(new Font("", Font.PLAIN, 10));
+      editButton.setFont(UiScale.font(Font.PLAIN, 10));
       editButton.addActionListener((ActionEvent arg0) -> editCalibration());
       editButton.setText("Edit");
       super.getContentPane().add(editButton);
@@ -242,7 +243,7 @@ public final class CalibrationListDlg extends JDialog {
             SpringLayout.WEST, editButton);
 
       final JButton removeButton = new JButton();
-      removeButton.setFont(new Font("", Font.PLAIN, 10));
+      removeButton.setFont(UiScale.font(Font.PLAIN, 10));
       removeButton.addActionListener((ActionEvent arg0) -> removeCalibration());
 
       removeButton.setText("Remove");
@@ -259,7 +260,7 @@ public final class CalibrationListDlg extends JDialog {
             SpringLayout.WEST, removeButton);
 
       final JButton removeAllButton = new JButton();
-      removeAllButton.setFont(new Font("", Font.PLAIN, 10));
+      removeAllButton.setFont(UiScale.font(Font.PLAIN, 10));
       removeAllButton.addActionListener((ActionEvent arg0) -> removeAllCalibrations());
       removeAllButton.setText("Remove All");
       super.getContentPane().add(removeAllButton);
@@ -272,7 +273,7 @@ public final class CalibrationListDlg extends JDialog {
       springLayout.putConstraint(SpringLayout.WEST, removeAllButton, 0,
             SpringLayout.WEST, removeButton);
       final JButton closeButton = new JButton();
-      closeButton.setFont(new Font("", Font.PLAIN, 10));
+      closeButton.setFont(UiScale.font(Font.PLAIN, 10));
       closeButton.addActionListener((ActionEvent arg0) -> dispose());
 
       closeButton.setText("Close");

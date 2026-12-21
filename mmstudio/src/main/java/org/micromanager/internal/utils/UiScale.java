@@ -4,8 +4,11 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.JPanel;
+import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
 import net.miginfocom.layout.PlatformDefaults;
@@ -21,10 +24,14 @@ import net.miginfocom.swing.SwingComponentWrapper;
  * {@link #font(int, float)} and {@link #scale(int)} so that it follows the
  * factor too.
  *
- * <p>PROTOTYPE: the factor is currently read from the system property
- * {@value #PROPERTY} (e.g. {@code -Dmm.ui.fontscale=1.25}). It has to be
- * applied once, after the look-and-feel is set and before any window is
- * created.
+ * <p>The factor is stored in the user profile (see
+ * {@link org.micromanager.ApplicationSkin#setFontScale(float)}). For testing,
+ * the system property {@value #PROPERTY} (e.g.
+ * {@code -Dmm.ui.fontscale=1.25}) overrides the stored value.
+ *
+ * <p>Applying the factor affects windows created afterwards. Fonts should
+ * therefore be requested when a component is built, not cached in static
+ * fields.
  */
 public final class UiScale {
    public static final String PROPERTY = "mm.ui.fontscale";
@@ -32,41 +39,67 @@ public final class UiScale {
    public static final float MAX_FACTOR = 3.0f;
 
    private static float factor_ = 1.0f;
+   private static final Set<Object> overriddenKeys_ = new HashSet<>();
+   // Screen pixels per logical pixel; negative when not yet determined.
+   private static float pixelFactor_ = -1.0f;
 
    private UiScale() {
    }
 
    /**
-    * Returns the current font scale factor (1.0 = look-and-feel default).
+    * Returns the font scale factor in effect (1.0 = look-and-feel default).
     */
    public static float getFactor() {
       return factor_;
    }
 
    /**
-    * Reads the factor from the system property and applies it. Call after
-    * setting the look-and-feel and before creating any windows.
+    * Returns the given factor limited to the supported range.
+    */
+   public static float clamp(float factor) {
+      if (Float.isNaN(factor)) {
+         return 1.0f;
+      }
+      return Math.max(MIN_FACTOR, Math.min(MAX_FACTOR, factor));
+   }
+
+   /**
+    * Applies the factor given by the system property, if any. Used at
+    * startup, before the user profile is available.
     */
    public static void applyFromSystemProperty() {
-      String value = System.getProperty(PROPERTY);
-      if (value == null) {
-         return;
-      }
-      try {
-         apply(Float.parseFloat(value));
-      } catch (NumberFormatException e) {
-         ReportingUtils.logError("Ignoring invalid value for " + PROPERTY + ": " + value);
+      if (System.getProperty(PROPERTY) != null) {
+         apply(1.0f);
       }
    }
 
    /**
     * Scales the look-and-feel default fonts and MigLayout's logical pixels
-    * by the given factor, relative to their current values. Intended to be
-    * called once per look-and-feel installation.
+    * by the given factor, relative to the look-and-feel's own values. May be
+    * called repeatedly; the factor does not accumulate. If the system
+    * property {@value #PROPERTY} is set, it takes precedence.
     */
    public static void apply(float factor) {
-      factor = Math.max(MIN_FACTOR, Math.min(MAX_FACTOR, factor));
+      String override = System.getProperty(PROPERTY);
+      if (override != null) {
+         try {
+            factor = Float.parseFloat(override);
+         } catch (NumberFormatException e) {
+            ReportingUtils.logError("Ignoring invalid value for " + PROPERTY + ": " + override);
+         }
+      }
+      factor = clamp(factor);
+
+      // Undo any earlier scaling, so that we always start from the
+      // look-and-feel's own fonts and MigLayout's own DPI scaling.
+      for (Object key : overriddenKeys_) {
+         UIManager.put(key, null);
+      }
+      overriddenKeys_.clear();
+      PlatformDefaults.setHorizontalScaleFactor(null);
+      PlatformDefaults.setVerticalScaleFactor(null);
       factor_ = factor;
+      pixelFactor_ = -1.0f;
       if (factor == 1.0f) {
          return;
       }
@@ -76,9 +109,10 @@ public final class UiScale {
 
       // Collect first, then replace: some look-and-feels derive fonts from
       // one another, and replacing while iterating could scale those twice.
+      UIDefaults lafDefaults = UIManager.getLookAndFeelDefaults();
       Map<Object, Font> fonts = new HashMap<>();
-      for (Object key : new ArrayList<>(UIManager.getLookAndFeelDefaults().keySet())) {
-         Object value = UIManager.get(key);
+      for (Object key : new ArrayList<>(lafDefaults.keySet())) {
+         Object value = lafDefaults.get(key);
          if (value instanceof Font) {
             fonts.put(key, (Font) value);
          }
@@ -86,6 +120,7 @@ public final class UiScale {
       for (Map.Entry<Object, Font> e : fonts.entrySet()) {
          Font f = e.getValue();
          UIManager.put(e.getKey(), new FontUIResource(f.deriveFont(f.getSize2D() * factor)));
+         overriddenKeys_.add(e.getKey());
       }
 
       // MigLayout treats unit-less sizes ("w 110!") as logical pixels. Some
@@ -105,29 +140,52 @@ public final class UiScale {
    }
 
    /**
-    * Returns a font of the look-and-feel's default family at the given
-    * unscaled point size, scaled by the current factor.
+    * Returns the font size to use for text designed as {@code basePointSize}
+    * points on a standard-resolution screen at the default scale. The result
+    * is in the same logical pixels MigLayout uses for unit-less sizes, so it
+    * follows the user's scale factor as well as any HiDPI scaling that the
+    * look-and-feel applies through its fonts.
+    */
+   public static float fontSize(float basePointSize) {
+      if (pixelFactor_ <= 0.0f) {
+         pixelFactor_ = migPixelFactor(false);
+      }
+      return basePointSize * pixelFactor_;
+   }
+
+   /**
+    * Returns a font of the look-and-feel's default family, sized as
+    * described for {@link #fontSize(float)}.
     */
    public static Font font(int style, float basePointSize) {
-      Font base = UIManager.getFont("Label.font");
-      if (base == null) {
-         base = new Font(Font.DIALOG, Font.PLAIN, 12);
-      }
-      return base.deriveFont(style, basePointSize * factor_);
+      return defaultFont().deriveFont(style, fontSize(basePointSize));
    }
 
    /**
-    * Scales a pixel length by the current factor.
+    * Returns a font of the given family (e.g. {@code Font.MONOSPACED}), sized
+    * as described for {@link #fontSize(float)}.
+    */
+   public static Font font(String family, int style, float basePointSize) {
+      return new Font(family, style, 1).deriveFont(fontSize(basePointSize));
+   }
+
+   /**
+    * Scales a pixel length the same way font sizes are scaled.
     */
    public static int scale(int pixels) {
-      return Math.round(pixels * factor_);
+      return Math.round(fontSize(pixels));
    }
 
    /**
-    * Scales a pixel size by the current factor.
+    * Scales a pixel size the same way font sizes are scaled.
     */
    public static Dimension scale(Dimension size) {
       return new Dimension(scale(size.width), scale(size.height));
+   }
+
+   private static Font defaultFont() {
+      Font base = UIManager.getFont("Label.font");
+      return base != null ? base : new Font(Font.DIALOG, Font.PLAIN, 12);
    }
 
    private static float migPixelFactor(boolean horizontal) {
