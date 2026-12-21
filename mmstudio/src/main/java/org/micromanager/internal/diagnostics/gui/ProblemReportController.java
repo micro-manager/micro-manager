@@ -391,7 +391,7 @@ public final class ProblemReportController {
       }
       dialog.getContentPane().add(new JScrollPane(textArea), BorderLayout.CENTER);
       dialog.getContentPane().add(buttonPanel, BorderLayout.SOUTH);
-      dialog.setSize(800, 600);
+      dialog.setSize(UiScale.scale(800), UiScale.scale(600));
       dialog.setLocationRelativeTo(frame_);
       WindowPositioning.setUpBoundsMemory(dialog, ProblemReportController.class, "ReportWindow");
       dialog.setVisible(true);

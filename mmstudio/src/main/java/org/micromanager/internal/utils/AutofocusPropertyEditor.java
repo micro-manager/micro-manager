@@ -107,7 +107,7 @@ public final class AutofocusPropertyEditor extends JDialog {
 
       SpringLayout springLayout = new SpringLayout();
       getContentPane().setLayout(springLayout);
-      setSize(551, 514);
+      setSize(UiScale.scale(551), UiScale.scale(514));
       final UserProfile profile = MMStudio.getInstance().profile();
       addWindowListener(new WindowAdapter() {
          @Override
@@ -129,7 +129,7 @@ public final class AutofocusPropertyEditor extends JDialog {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 400, 300);
+      super.setBounds(100, 100, UiScale.scale(400), UiScale.scale(300));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       JScrollPane scrollPane = new JScrollPane();
@@ -137,16 +137,16 @@ public final class AutofocusPropertyEditor extends JDialog {
       scrollPane.setBorder(new BevelBorder(BevelBorder.LOWERED));
       getContentPane().add(scrollPane);
       springLayout
-            .putConstraint(SpringLayout.SOUTH, scrollPane, -5,
+            .putConstraint(SpringLayout.SOUTH, scrollPane, UiScale.scale(-5),
                   SpringLayout.SOUTH, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.NORTH, scrollPane, 70,
+            .putConstraint(SpringLayout.NORTH, scrollPane, UiScale.scale(70),
                   SpringLayout.NORTH, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.EAST, scrollPane, -5,
+            .putConstraint(SpringLayout.EAST, scrollPane, UiScale.scale(-5),
                   SpringLayout.EAST, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.WEST, scrollPane, 5,
+            .putConstraint(SpringLayout.WEST, scrollPane, UiScale.scale(5),
                   SpringLayout.WEST, getContentPane());
 
       scrollPane.setViewportView(table);
@@ -156,16 +156,16 @@ public final class AutofocusPropertyEditor extends JDialog {
 
       final JButton refreshButton = new JButton();
       springLayout
-            .putConstraint(SpringLayout.NORTH, refreshButton, 10,
+            .putConstraint(SpringLayout.NORTH, refreshButton, UiScale.scale(10),
                   SpringLayout.NORTH, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.WEST, refreshButton, 10,
+            .putConstraint(SpringLayout.WEST, refreshButton, UiScale.scale(10),
                   SpringLayout.WEST, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.SOUTH, refreshButton, 33,
+            .putConstraint(SpringLayout.SOUTH, refreshButton, UiScale.scale(33),
                   SpringLayout.NORTH, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.EAST, refreshButton, 110,
+            .putConstraint(SpringLayout.EAST, refreshButton, UiScale.scale(110),
                   SpringLayout.WEST, getContentPane());
       URL resource = getClass().getResource("/org/micromanager/icons/arrow_refresh.png");
       if (resource != null) {
@@ -177,13 +177,13 @@ public final class AutofocusPropertyEditor extends JDialog {
       refreshButton.setText("Refresh! ");
 
       showReadonlyCheckBox_ = new JCheckBox();
-      springLayout.putConstraint(SpringLayout.NORTH, showReadonlyCheckBox_, 41,
+      springLayout.putConstraint(SpringLayout.NORTH, showReadonlyCheckBox_, UiScale.scale(41),
             SpringLayout.NORTH, getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, showReadonlyCheckBox_, 10,
+      springLayout.putConstraint(SpringLayout.WEST, showReadonlyCheckBox_, UiScale.scale(10),
             SpringLayout.WEST, getContentPane());
-      springLayout.putConstraint(SpringLayout.SOUTH, showReadonlyCheckBox_, 64,
+      springLayout.putConstraint(SpringLayout.SOUTH, showReadonlyCheckBox_, UiScale.scale(64),
             SpringLayout.NORTH, getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, showReadonlyCheckBox_, 183,
+      springLayout.putConstraint(SpringLayout.EAST, showReadonlyCheckBox_, UiScale.scale(183),
             SpringLayout.WEST, getContentPane());
       showReadonlyCheckBox_.setFont(UiScale.font(Font.PLAIN, 10));
       showReadonlyCheckBox_.addActionListener(e -> {
@@ -208,7 +208,7 @@ public final class AutofocusPropertyEditor extends JDialog {
             .putConstraint(SpringLayout.SOUTH, btnClose, 0,
                   SpringLayout.SOUTH, refreshButton);
       springLayout
-            .putConstraint(SpringLayout.EAST, btnClose, -10,
+            .putConstraint(SpringLayout.EAST, btnClose, UiScale.scale(-10),
                   SpringLayout.EAST, getContentPane());
       getContentPane().add(btnClose);
 
@@ -224,12 +224,13 @@ public final class AutofocusPropertyEditor extends JDialog {
          methodCombo_.addActionListener(
                arg0 -> changeAFMethod((String) methodCombo_.getSelectedItem()));
          springLayout
-               .putConstraint(SpringLayout.WEST, methodCombo_, 80, SpringLayout.EAST,
+               .putConstraint(SpringLayout.WEST, methodCombo_, UiScale.scale(80), SpringLayout.EAST,
                      refreshButton);
          springLayout
                .putConstraint(SpringLayout.SOUTH, methodCombo_, 0, SpringLayout.SOUTH,
                      refreshButton);
-         springLayout.putConstraint(SpringLayout.EAST, methodCombo_, -6, SpringLayout.WEST,
+         springLayout.putConstraint(SpringLayout.EAST, methodCombo_, UiScale.scale(-6),
+               SpringLayout.WEST,
                btnClose);
          getContentPane().add(methodCombo_);
       }

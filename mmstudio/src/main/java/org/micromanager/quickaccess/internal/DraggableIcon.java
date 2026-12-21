@@ -52,6 +52,7 @@ import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.ScreenImage;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 
@@ -277,7 +278,7 @@ public final class DraggableIcon extends JLabel {
             label = new JLabel(icon);
          }
          // Mostly for the benefit of the "empty" icon.
-         label.setMinimumSize(new Dimension(20, 20));
+         label.setMinimumSize(UiScale.dim(20, 20));
          label.setBorder(BorderFactory.createLoweredBevelBorder());
          // Respond to being clicked on.
          label.addMouseListener(new MouseAdapter() {

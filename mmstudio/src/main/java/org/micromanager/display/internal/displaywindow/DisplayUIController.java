@@ -297,7 +297,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
          frame.setIconImage(Toolkit.getDefaultToolkit().getImage(
                getClass().getResource("/org/micromanager/icons/microscope.gif")));
          frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-         frame.setBounds(320, 320, 480, 320);
+         frame.setBounds(320, 320, UiScale.scale(480), UiScale.scale(320));
 
          // TODO Determine initial window bounds using a CascadingWindowPositioner:
          // - (Setting canvas zoom has been handled by DisplayController (ImageJLink))
@@ -624,7 +624,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       // automatic calculation of minimum size of bottom panel
       // can be misleading because no minimum size for the scrollbars is included.
       // So, help out a bit by setting a reasonable minimum
-      panel.setMinimumSize(new Dimension(400, 55));
+      panel.setMinimumSize(UiScale.dim(400, 55));
 
       return panel;
    }

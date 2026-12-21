@@ -44,6 +44,7 @@ import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.display.internal.RememberedDisplaySettings;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 import org.scijava.plugin.Plugin;
@@ -219,7 +220,7 @@ public final class PresetButton extends WidgetPlugin implements SciJavaPlugin {
       contents.add(new JLabel("Background color: "));
       pickerLabel.setOpaque(true);
       pickerLabel.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
-      pickerLabel.setMinimumSize(new Dimension(20, 20));
+      pickerLabel.setMinimumSize(UiScale.dim(20, 20));
       pickerLabel.addMouseListener(new MouseAdapter() {
          @Override
          public void mouseClicked(MouseEvent e) {

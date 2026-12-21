@@ -268,8 +268,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       private Color color_ = Color.WHITE;
 
       ColorSwatch() {
-         super.setPreferredSize(new Dimension(16, 16));
-         super.setMinimumSize(new Dimension(16, 16));
+         super.setPreferredSize(UiScale.dim(16, 16));
+         super.setMinimumSize(UiScale.dim(16, 16));
          super.setOpaque(true); // Needed for background to be drawn
          super.setBorder(BorderFactory.createLineBorder(color_, 8));
          super.setBackground(color_);
@@ -420,8 +420,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             .getSafeChannelName(channelIndex));
 
       channelVisibleButton_.setMargin(new Insets(0, 0, 0, 0));
-      channelVisibleButton_.setPreferredSize(new Dimension(23, 23));
-      channelVisibleButton_.setMaximumSize(new Dimension(23, 23));
+      channelVisibleButton_.setPreferredSize(UiScale.dim(23, 23));
+      channelVisibleButton_.setMaximumSize(UiScale.dim(23, 23));
       channelVisibleButton_.setIcon(
             IconLoader.getIcon("/org/micromanager/icons/eye-out.png"));
       channelVisibleButton_.setSelectedIcon(
@@ -433,16 +433,16 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       Font buttonFont = fullscaleButton.getFont().deriveFont(UiScale.fontSize(9.0f));
       fullscaleButton.setMargin(new Insets(0, 0, 0, 0));
       fullscaleButton.setFont(buttonFont);
-      fullscaleButton.setPreferredSize(new Dimension(72, 23));
-      fullscaleButton.setMaximumSize(new Dimension(72, 23));
+      fullscaleButton.setPreferredSize(UiScale.dim(72, 23));
+      fullscaleButton.setMaximumSize(UiScale.dim(72, 23));
       fullscaleButton.addActionListener((ActionEvent e) -> handleFullscale());
       autostretchOnceButton.setMargin(new Insets(0, 0, 0, 0));
       autostretchOnceButton.setFont(buttonFont);
-      autostretchOnceButton.setPreferredSize(new Dimension(72, 23));
-      autostretchOnceButton.setMaximumSize(new Dimension(72, 23));
+      autostretchOnceButton.setPreferredSize(UiScale.dim(72, 23));
+      autostretchOnceButton.setMaximumSize(UiScale.dim(72, 23));
       autostretchOnceButton.addActionListener((ActionEvent e) -> handleAutoscale());
 
-      histoRangeDownButton_.setMaximumSize(new Dimension(20, 20));
+      histoRangeDownButton_.setMaximumSize(UiScale.dim(20, 20));
       histoRangeDownButton_.setIcon(IconLoader.getIcon(
             "/org/micromanager/icons/triangle_left.png"));
       histoRangeDownButton_.addActionListener((ActionEvent e) -> {
@@ -451,7 +451,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             histoRangeComboBox_.setSelectedIndex(index - 1);
          }
       });
-      histoRangeUpButton_.setMaximumSize(new Dimension(20, 20));
+      histoRangeUpButton_.setMaximumSize(UiScale.dim(20, 20));
       histoRangeUpButton_.setIcon(IconLoader.getIcon(
             "/org/micromanager/icons/triangle_right.png"));
       histoRangeUpButton_.addActionListener((ActionEvent e) -> {
@@ -465,9 +465,9 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       floatRangeResetButton_.setToolTipText("<html>Rebuild the histogram range from the "
             + "image being displayed.<br>Use after editing an axis end, which pins the "
             + "range, or after<br>an unusual image has widened it.</html>");
-      floatRangeResetButton_.setMaximumSize(new Dimension(90, 20));
-      floatRangeResetButton_.setMinimumSize(new Dimension(90, 20));
-      floatRangeResetButton_.setPreferredSize(new Dimension(90, 20));
+      floatRangeResetButton_.setMaximumSize(UiScale.dim(90, 20));
+      floatRangeResetButton_.setMinimumSize(UiScale.dim(90, 20));
+      floatRangeResetButton_.setPreferredSize(UiScale.dim(90, 20));
       floatRangeResetButton_.setFocusable(false);
       floatRangeResetButton_.setMargin(new Insets(0, 0, 0, 0));
       floatRangeResetButton_.setFont(
@@ -475,7 +475,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       floatRangeResetButton_.setVisible(false);
       floatRangeResetButton_.addActionListener((ActionEvent e) -> resetFloatHistoRange());
 
-      histoRangeComboBox_.setMaximumSize(new Dimension(128, 20));
+      histoRangeComboBox_.setMaximumSize(UiScale.dim(128, 20));
       histoRangeComboBox_.setFocusable(false);
       histoRangeComboBox_.setFont(
             histoRangeComboBox_.getFont().deriveFont(UiScale.fontSize(10.0f)));
@@ -487,8 +487,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       });
 
       // TODO This will actually be a popup button!
-      intensityLinkButton.setMaximumSize(new Dimension(30, 20));
-      intensityLinkButton.setMinimumSize(new Dimension(30, 20));
+      intensityLinkButton.setMaximumSize(UiScale.dim(30, 20));
+      intensityLinkButton.setMinimumSize(UiScale.dim(30, 20));
       intensityLinkButton.setIcon(IconLoader.getIcon(
             "/org/micromanager/icons/linkflat.png"));
       intensityLinkButton.setSelectedIcon(IconLoader.getIcon(
@@ -2180,7 +2180,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             g.fillRect(0, 0, getWidth(), getHeight());
          }
       };
-      colorSwatch.setPreferredSize(new java.awt.Dimension(48, 24));
+      colorSwatch.setPreferredSize(UiScale.dim(48, 24));
       colorSwatch.setBorder(BorderFactory.createLineBorder(java.awt.Color.GRAY));
       colorSwatch.setOpaque(true);
 

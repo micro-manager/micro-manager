@@ -122,10 +122,10 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
       setTitle("Stage Position List");
       setLayout(new MigLayout("flowy, filly, insets 8", "[grow][]",
             "[top]"));
-      setMinimumSize(new Dimension(275, 365));
+      setMinimumSize(UiScale.dim(275, 365));
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 362, 595);
+      super.setBounds(100, 100, UiScale.scale(362), UiScale.scale(595));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       arialSmallFont_ = UiScale.font(Font.PLAIN, 10);
@@ -186,7 +186,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
 
 
       // Create buttons on the right side of the window    
-      Dimension buttonSize = new Dimension(88, 21);
+      Dimension buttonSize = UiScale.dim(88, 21);
 
       // mark / replace button:
       markButton_ = posListButton(buttonSize, arialSmallFont_);

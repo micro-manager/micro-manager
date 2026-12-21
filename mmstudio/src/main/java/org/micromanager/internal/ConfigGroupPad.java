@@ -42,6 +42,7 @@ import org.micromanager.internal.utils.StateGroupCellRenderer;
 import org.micromanager.internal.utils.StateItem;
 import org.micromanager.internal.utils.StatePresetCellEditor;
 import org.micromanager.internal.utils.StatePresetCellRenderer;
+import org.micromanager.internal.utils.UiScale;
 
 
 /**
@@ -80,9 +81,9 @@ public final class ConfigGroupPad extends JScrollPane {
       table_.setModel(data_);
 
 
-      table_.addColumn(new TableColumn(0, 200,
+      table_.addColumn(new TableColumn(0, UiScale.scale(200),
             new StateGroupCellRenderer(studio_), null));
-      table_.addColumn(new TableColumn(1, 200,
+      table_.addColumn(new TableColumn(1, UiScale.scale(200),
             new StatePresetCellRenderer(studio_), new StatePresetCellEditor()));
 
       int colWidth = studio_.profile().getSettings(this.getClass())

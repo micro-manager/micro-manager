@@ -449,7 +449,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 550, 495);
+      super.setBounds(100, 100, UiScale.scale(550), UiScale.scale(495));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       final JPanel leftPanel = new JPanel();
@@ -520,9 +520,9 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       scriptArea_.getDocument().putProperty(PlainDocument.tabSizeAttribute, 3);
       scriptArea_.setBackground(Color.WHITE);
       scriptArea_.getDocument().addDocumentListener(new MyDocumentListener());
-      scriptArea_.setMinimumSize(new Dimension(300, 300));
-      scriptArea_.setMaximumSize(new Dimension(800, 800));
-      scriptArea_.setPreferredSize(new Dimension(800, 300));
+      scriptArea_.setMinimumSize(UiScale.dim(300, 300));
+      scriptArea_.setMaximumSize(UiScale.dim(800, 800));
+      scriptArea_.setPreferredSize(UiScale.dim(800, 300));
       scriptPaneSaved_ = true;
       scriptArea_.setFocusTraversalKeysEnabled(false);
 
@@ -563,7 +563,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
             }
          }
       });
-      immediatePane_.setMinimumSize(new Dimension(100, 15));
+      immediatePane_.setMinimumSize(UiScale.dim(100, 15));
       immediatePane_.setMaximumSize(new Dimension(2000, 15));
 
       // Message (output) pane
@@ -571,7 +571,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       messagePane_.setFont(UiScale.font(Font.MONOSPACED, Font.PLAIN, 12));
       messagePane_.setBackground(Color.WHITE);
       final JScrollPane messageScrollPane = new JScrollPane(messagePane_);
-      messageScrollPane.setMinimumSize(new Dimension(100, 30));
+      messageScrollPane.setMinimumSize(UiScale.dim(100, 30));
       messageScrollPane.setMaximumSize(new Dimension(2000, 2000));
 
       // Set up styles for the messagePane
@@ -746,7 +746,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
 
 
       // Set up basic structure
-      leftPanel.setMinimumSize(new Dimension(180, 130));
+      leftPanel.setMinimumSize(UiScale.dim(180, 130));
       rightSplitPane_ = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
             topRightPanel, bottomRightPanel);
       rightSplitPane_.setOneTouchExpandable(true);
@@ -756,7 +756,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       splitPane_.setOneTouchExpandable(true);
       int dividerLocation = settings_.getInteger(DIVIDER_LOCATION, 200);
       splitPane_.setDividerLocation(dividerLocation);
-      splitPane_.setMinimumSize(new Dimension(180, 130));
+      splitPane_.setMinimumSize(UiScale.dim(180, 130));
       rightSplitPane_.setResizeWeight(1.0);
       splitPane_.setResizeWeight(0.0);
 

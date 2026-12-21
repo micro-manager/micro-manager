@@ -307,7 +307,6 @@ public final class DevicesPage extends PagePanel implements
 
       JButton helpButton = new JButton("Help");
       helpButton.addActionListener(e -> displayDocumentation());
-      helpButton.setBounds(451, 319, 99, 23);
       add(helpButton, "width 115!");
    }
 

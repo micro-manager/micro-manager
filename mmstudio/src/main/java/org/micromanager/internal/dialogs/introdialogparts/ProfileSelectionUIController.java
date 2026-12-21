@@ -28,7 +28,6 @@ import com.google.common.collect.ImmutableSortedMap;
 import com.google.common.collect.Ordering;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.HierarchyEvent;
@@ -53,6 +52,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.Application;
 import org.micromanager.internal.utils.PopupButton;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.profile.internal.UserProfileAdmin;
 
 /**
@@ -161,7 +161,7 @@ public final class ProfileSelectionUIController
       gearButton_ = PopupButton.create(
             IconLoader.getIcon("/org/micromanager/icons/gear.png"),
             gearMenu);
-      gearButton_.setPreferredSize(new Dimension(24, 22));
+      gearButton_.setPreferredSize(UiScale.dim(24, 22));
 
       panel_ = new JPanel(new MigLayout(
             new LC().fillX().insets("0").gridGap("0", "0")));

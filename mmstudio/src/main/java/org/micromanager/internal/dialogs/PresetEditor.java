@@ -21,7 +21,6 @@
 package org.micromanager.internal.dialogs;
 
 
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import mmcorej.Configuration;
 import mmcorej.StrVector;
@@ -30,6 +29,7 @@ import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.utils.PropertyItem;
 import org.micromanager.internal.utils.PropertyTableData;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -70,9 +70,9 @@ public final class PresetEditor extends ConfigDialog {
       initialize();
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 420, 300);
+      super.setBounds(100, 100, UiScale.scale(420), UiScale.scale(300));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
-      super.setMinimumSize(new Dimension(400, 250));
+      super.setMinimumSize(UiScale.dim(400, 250));
    }
 
    @Override

@@ -23,7 +23,6 @@ package org.micromanager.acquisition.internal;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
@@ -70,6 +69,7 @@ import org.micromanager.display.internal.displaywindow.DisplayController;
 import org.micromanager.internal.propertymap.NonPropertyMapJSONFormats;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * This class is used to execute most of the acquisition and image display
@@ -381,9 +381,9 @@ public final class MMAcquisition extends DataViewerListener {
          abortButton.setBackground(new Color(255, 255, 255));
          abortButton.setToolTipText("Halt data acquisition");
          abortButton.setFocusable(false);
-         abortButton.setMaximumSize(new Dimension(30, 28));
-         abortButton.setMinimumSize(new Dimension(30, 28));
-         abortButton.setPreferredSize(new Dimension(30, 28));
+         abortButton.setMaximumSize(UiScale.dim(30, 28));
+         abortButton.setMinimumSize(UiScale.dim(30, 28));
+         abortButton.setPreferredSize(UiScale.dim(30, 28));
          abortButton.addActionListener((ActionEvent e) -> {
             callbacks_.abortRequest();
          });
@@ -397,9 +397,9 @@ public final class MMAcquisition extends DataViewerListener {
          final JButton pauseButton = SubscribedButton.makeButton(studio_, pauseIcon);
          pauseButton.setToolTipText("Pause data acquisition");
          pauseButton.setFocusable(false);
-         pauseButton.setMaximumSize(new Dimension(30, 28));
-         pauseButton.setMinimumSize(new Dimension(30, 28));
-         pauseButton.setPreferredSize(new Dimension(30, 28));
+         pauseButton.setMaximumSize(UiScale.dim(30, 28));
+         pauseButton.setMinimumSize(UiScale.dim(30, 28));
+         pauseButton.setPreferredSize(UiScale.dim(30, 28));
          pauseButton.addActionListener((ActionEvent e) -> {
             callbacks_.setPause(!callbacks_.isPaused());
             // Switch the icon depending on if the acquisition is paused.

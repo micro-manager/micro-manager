@@ -1,7 +1,6 @@
 package org.micromanager.internal.dialogs.introdialogparts;
 
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Window;
 import java.awt.event.HierarchyEvent;
 import java.io.File;
@@ -19,6 +18,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.UserProfile;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.profile.internal.UserProfileAdmin;
 import org.micromanager.profile.internal.gui.HardwareConfigurationManager;
 
@@ -84,7 +84,7 @@ public class ConfigSelectionUIController {
       }
 
       browseButton_.setText("...");
-      browseButton_.setPreferredSize(new Dimension(24, 22));
+      browseButton_.setPreferredSize(UiScale.dim(24, 22));
 
       panel_ = new JPanel(new MigLayout(
             new LC().fillX().insets("0").gridGap("0", "0")));

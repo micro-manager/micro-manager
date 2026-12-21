@@ -290,16 +290,16 @@ public abstract class ConfigDialog extends JDialog {
       table_.setModel(data_);
 
       if (numColumns_ == 3) {
-         table_.addColumn(new TableColumn(0, 200,
+         table_.addColumn(new TableColumn(0, UiScale.scale(200),
                new PropertyNameCellRenderer(studio_), null));
-         table_.addColumn(new TableColumn(1, 75,
+         table_.addColumn(new TableColumn(1, UiScale.scale(75),
                new PropertyUsageCellRenderer(studio_), new PropertyUsageCellEditor()));
-         table_.addColumn(new TableColumn(2, 200,
+         table_.addColumn(new TableColumn(2, UiScale.scale(200),
                new PropertyValueCellRenderer(studio_), new PropertyValueCellEditor(true)));
       } else if (numColumns_ == 2) {
-         table_.addColumn(new TableColumn(0, 200,
+         table_.addColumn(new TableColumn(0, UiScale.scale(200),
                new PropertyNameCellRenderer(studio_), null));
-         table_.addColumn(new TableColumn(1, 200,
+         table_.addColumn(new TableColumn(1, UiScale.scale(200),
                new PropertyValueCellRenderer(studio_), new PropertyValueCellEditor(false)));
       }
    }

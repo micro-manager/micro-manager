@@ -49,6 +49,7 @@ import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.events.StartupCompleteEvent;
 import org.micromanager.events.internal.NewPluginEvent;
 import org.micromanager.internal.MMStudio;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 
@@ -90,7 +91,7 @@ public final class PipelineFrame extends JFrame
       JScrollPane pipelineScrollPane = new JScrollPane(pipelineTable_,
             JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
             JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-      pipelineScrollPane.setPreferredSize(new Dimension(370, 80));
+      pipelineScrollPane.setPreferredSize(UiScale.dim(370, 80));
       pipelineScrollPane.setMinimumSize(new Dimension(370,
             pipelineTable_.getRowHeight()));
       add(pipelineScrollPane, "growx, growy");

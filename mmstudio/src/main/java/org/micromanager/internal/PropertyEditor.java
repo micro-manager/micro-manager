@@ -22,7 +22,6 @@ package org.micromanager.internal;
 
 import com.google.common.eventbus.Subscribe;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -94,9 +93,9 @@ public final class PropertyEditor extends JFrame {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 550, 600);
+      super.setBounds(100, 100, UiScale.scale(550), UiScale.scale(600));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
-      setMinimumSize(new Dimension(420, 400));
+      setMinimumSize(UiScale.dim(420, 400));
    }
 
    private void createTable() {
@@ -110,9 +109,9 @@ public final class PropertyEditor extends JFrame {
       table_.setAutoCreateColumnsFromModel(false);
       table_.setModel(data_);
 
-      table_.addColumn(new TableColumn(0, 200,
+      table_.addColumn(new TableColumn(0, UiScale.scale(200),
             new PropertyNameCellRenderer(studio_), null));
-      table_.addColumn(new TableColumn(1, 200,
+      table_.addColumn(new TableColumn(1, UiScale.scale(200),
             new PropertyValueCellRenderer(studio_), new PropertyValueCellEditor(false)));
    }
 

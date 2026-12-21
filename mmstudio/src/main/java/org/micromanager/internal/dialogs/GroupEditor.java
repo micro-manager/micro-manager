@@ -20,7 +20,6 @@
 
 package org.micromanager.internal.dialogs;
 
-import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -39,6 +38,7 @@ import org.micromanager.internal.utils.PropertyItem;
 import org.micromanager.internal.utils.PropertyTableData;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.SortFunctionObjects;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -75,9 +75,9 @@ public final class GroupEditor extends ConfigDialog {
       initializeData();
       data_.setColumnNames("Property Name", "Use in Group?", "Current Property Value");
       initialize();
-      super.setBounds(100, 100, 550, 600);
+      super.setBounds(100, 100, UiScale.scale(550), UiScale.scale(600));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
-      super.setMinimumSize(new Dimension(520, 400));
+      super.setMinimumSize(UiScale.dim(520, 400));
    }
 
    @Override

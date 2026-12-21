@@ -184,7 +184,7 @@ public final class MainFrame extends JFrame {
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
       super.setMinimumSize(super.getSize());
-      super.setBounds(100, 100, 644, 220);
+      super.setBounds(100, 100, UiScale.scale(644), UiScale.scale(220));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
       mmStudio_.events().registerForEvents(this);
    }

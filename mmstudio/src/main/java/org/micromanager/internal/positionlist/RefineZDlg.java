@@ -26,7 +26,6 @@ import ij.process.ImageProcessor;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -73,6 +72,7 @@ import org.micromanager.internal.positionlist.utils.TileGrid;
 import org.micromanager.internal.positionlist.utils.ZGenerator;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 
 /**
@@ -214,7 +214,7 @@ public final class RefineZDlg extends JDialog {
       setLayout(new BorderLayout(5, 5));
 
       overview_ = new GridOverviewPanel();
-      overview_.setPreferredSize(new Dimension(420, 420));
+      overview_.setPreferredSize(UiScale.dim(420, 420));
       overview_.setBorder(BorderFactory.createLineBorder(Color.GRAY));
       add(overview_, BorderLayout.CENTER);
 

@@ -2,6 +2,7 @@ package org.micromanager.internal.utils;
 
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -181,6 +182,23 @@ public final class UiScale {
     */
    public static Dimension scale(Dimension size) {
       return new Dimension(scale(size.width), scale(size.height));
+   }
+
+   /**
+    * Returns a size of the given unscaled width and height, scaled the same
+    * way font sizes are scaled.
+    */
+   public static Dimension dim(int width, int height) {
+      return new Dimension(scale(width), scale(height));
+   }
+
+   /**
+    * Returns a rectangle with all four unscaled values scaled the same way
+    * font sizes are scaled. For positioning components in containers
+    * without a layout manager.
+    */
+   public static Rectangle bounds(int x, int y, int width, int height) {
+      return new Rectangle(scale(x), scale(y), scale(width), scale(height));
    }
 
    private static Font defaultFont() {

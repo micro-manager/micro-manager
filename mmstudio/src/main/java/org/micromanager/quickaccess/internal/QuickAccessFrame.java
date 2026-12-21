@@ -55,6 +55,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 
@@ -160,7 +161,7 @@ public final class QuickAccessFrame extends JFrame {
          // Empty config; create a default (i.e. empty) window.
          setTitle(((DefaultQuickAccessManager) studio_.quickAccess())
                .getUniqueTitle(this, DEFAULT_TITLE));
-         super.setBounds(100, 100, 100, 100);
+         super.setBounds(100, 100, UiScale.scale(100), UiScale.scale(100));
          super.pack();
          setVisible(true);
          return;

@@ -49,8 +49,8 @@ public final class GraphPanel extends JPanel {
    private GraphData data_;
    protected GraphData.Bounds bounds_;
 
-   private float xMargin_ = 50;
-   private float yMargin_ = 50;
+   private float xMargin_ = UiScale.scale(50);
+   private float yMargin_ = UiScale.scale(50);
    boolean textVisible_ = true;
    boolean gridVisible_ = true;
    private String xLabel_ = null;
@@ -292,11 +292,11 @@ public final class GraphPanel extends JPanel {
          Font oldFont = g.getFont();
          g.setFont(fnt);
          DecimalFormat fmt = new DecimalFormat("#0.00");
-         float textOffsetY = 20;
+         float textOffsetY = UiScale.scale(20);
          g.drawString(fmt.format(bounds_.xMin), box.x, box.y + box.height + textOffsetY);
          g.drawString(fmt.format(bounds_.xMax), box.x + box.width, box.y + box.height
                + textOffsetY);
-         float textOffsetX = 40;
+         float textOffsetX = UiScale.scale(40);
          g.drawString(fmt.format(bounds_.yMin), box.x - textOffsetX, box.y + box.height);
          g.drawString(fmt.format(bounds_.yMax), box.x - textOffsetX, box.y);
          g.setFont(oldFont);
@@ -344,7 +344,7 @@ public final class GraphPanel extends JPanel {
       if (xLabel_ != null) {
          int strWidth = g2d.getFontMetrics(g2d.getFont()).stringWidth(xLabel_);
          int x = box.x + box.width / 2 - strWidth / 2;
-         g2d.drawString(xLabel_, x, box.y + box.height + 15);
+         g2d.drawString(xLabel_, x, box.y + box.height + UiScale.scale(15));
       }
       if (yLabel_ != null) {
          // Draw this label rotated 90 degrees.

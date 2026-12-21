@@ -23,7 +23,6 @@
 package org.micromanager.internal.dialogs;
 
 import com.google.common.eventbus.Subscribe;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
@@ -160,8 +159,8 @@ public final class CalibrationListDlg extends JDialog {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setMinimumSize(new Dimension(263, 239));
-      super.setBounds(100, 100, 365, 495);
+      super.setMinimumSize(UiScale.dim(263, 239));
+      super.setBounds(100, 100, UiScale.scale(365), UiScale.scale(495));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       Rectangle r = super.getBounds();
@@ -169,9 +168,9 @@ public final class CalibrationListDlg extends JDialog {
 
       final JScrollPane scrollPane = new JScrollPane();
       super.getContentPane().add(scrollPane);
-      springLayout.putConstraint(SpringLayout.SOUTH, scrollPane, -16,
+      springLayout.putConstraint(SpringLayout.SOUTH, scrollPane, UiScale.scale(-16),
             SpringLayout.SOUTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, scrollPane, 15,
+      springLayout.putConstraint(SpringLayout.NORTH, scrollPane, UiScale.scale(15),
             SpringLayout.NORTH, super.getContentPane());
 
       calibrationList_ = new CalibrationList(core_);
@@ -219,11 +218,11 @@ public final class CalibrationListDlg extends JDialog {
       newButton.addActionListener((ActionEvent arg0) -> addNewCalibration());
       newButton.setText("New");
       super.getContentPane().add(newButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, newButton, 40,
+      springLayout.putConstraint(SpringLayout.SOUTH, newButton, UiScale.scale(40),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, newButton, 17,
+      springLayout.putConstraint(SpringLayout.NORTH, newButton, UiScale.scale(17),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, newButton, -9,
+      springLayout.putConstraint(SpringLayout.EAST, newButton, UiScale.scale(-9),
             SpringLayout.EAST, super.getContentPane());
 
       final JButton editButton = new JButton();
@@ -231,13 +230,13 @@ public final class CalibrationListDlg extends JDialog {
       editButton.addActionListener((ActionEvent arg0) -> editCalibration());
       editButton.setText("Edit");
       super.getContentPane().add(editButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, editButton, 65,
+      springLayout.putConstraint(SpringLayout.SOUTH, editButton, UiScale.scale(65),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, editButton, 42,
+      springLayout.putConstraint(SpringLayout.NORTH, editButton, UiScale.scale(42),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, editButton, -9,
+      springLayout.putConstraint(SpringLayout.EAST, editButton, UiScale.scale(-9),
             SpringLayout.EAST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, editButton, -109,
+      springLayout.putConstraint(SpringLayout.WEST, editButton, UiScale.scale(-109),
             SpringLayout.EAST, super.getContentPane());
       springLayout.putConstraint(SpringLayout.WEST, newButton, 0,
             SpringLayout.WEST, editButton);
@@ -248,13 +247,13 @@ public final class CalibrationListDlg extends JDialog {
 
       removeButton.setText("Remove");
       super.getContentPane().add(removeButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, removeButton, 88,
+      springLayout.putConstraint(SpringLayout.SOUTH, removeButton, UiScale.scale(88),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, removeButton, 65,
+      springLayout.putConstraint(SpringLayout.NORTH, removeButton, UiScale.scale(65),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, removeButton, -9,
+      springLayout.putConstraint(SpringLayout.EAST, removeButton, UiScale.scale(-9),
             SpringLayout.EAST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.WEST, removeButton, -109,
+      springLayout.putConstraint(SpringLayout.WEST, removeButton, UiScale.scale(-109),
             SpringLayout.EAST, super.getContentPane());
       springLayout.putConstraint(SpringLayout.WEST, newButton, 0,
             SpringLayout.WEST, removeButton);
@@ -264,11 +263,11 @@ public final class CalibrationListDlg extends JDialog {
       removeAllButton.addActionListener((ActionEvent arg0) -> removeAllCalibrations());
       removeAllButton.setText("Remove All");
       super.getContentPane().add(removeAllButton);
-      springLayout.putConstraint(SpringLayout.SOUTH, removeAllButton, 111,
+      springLayout.putConstraint(SpringLayout.SOUTH, removeAllButton, UiScale.scale(111),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, removeAllButton, 88,
+      springLayout.putConstraint(SpringLayout.NORTH, removeAllButton, UiScale.scale(88),
             SpringLayout.NORTH, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, removeAllButton, 100,
+      springLayout.putConstraint(SpringLayout.EAST, removeAllButton, UiScale.scale(100),
             SpringLayout.WEST, removeButton);
       springLayout.putConstraint(SpringLayout.WEST, removeAllButton, 0,
             SpringLayout.WEST, removeButton);
@@ -280,13 +279,13 @@ public final class CalibrationListDlg extends JDialog {
       super.getContentPane().add(closeButton);
       springLayout.putConstraint(SpringLayout.SOUTH, closeButton, 0,
             SpringLayout.SOUTH, scrollPane);
-      springLayout.putConstraint(SpringLayout.NORTH, closeButton, -23,
+      springLayout.putConstraint(SpringLayout.NORTH, closeButton, UiScale.scale(-23),
             SpringLayout.SOUTH, scrollPane);
-      springLayout.putConstraint(SpringLayout.EAST, scrollPane, -5,
+      springLayout.putConstraint(SpringLayout.EAST, scrollPane, UiScale.scale(-5),
             SpringLayout.WEST, closeButton);
-      springLayout.putConstraint(SpringLayout.WEST, scrollPane, 10,
+      springLayout.putConstraint(SpringLayout.WEST, scrollPane, UiScale.scale(10),
             SpringLayout.WEST, super.getContentPane());
-      springLayout.putConstraint(SpringLayout.EAST, closeButton, -5,
+      springLayout.putConstraint(SpringLayout.EAST, closeButton, UiScale.scale(-5),
             SpringLayout.EAST, super.getContentPane());
       springLayout.putConstraint(SpringLayout.WEST, closeButton, 0,
             SpringLayout.WEST, removeButton);

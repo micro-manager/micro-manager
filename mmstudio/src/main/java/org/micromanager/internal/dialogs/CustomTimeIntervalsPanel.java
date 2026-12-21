@@ -2,7 +2,6 @@ package org.micromanager.internal.dialogs;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Toolkit;
@@ -110,7 +109,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
       removeAllButton.setFont(UiScale.font(Font.PLAIN, 10));
       buttonsPanel_.add(removeAllButton);
       removeAllButton.addActionListener(arg0 -> intervalTableModel_.removeAll());
-      removeAllButton.setMaximumSize(new Dimension(165, 25));
+      removeAllButton.setMaximumSize(UiScale.dim(165, 25));
 
       //remove
       JButton removeButton = new JButton("Remove");
@@ -131,7 +130,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
       });
       removeButton.setToolTipText(TooltipTextMaker.addHTMLBreaksForTooltip(
             "Remove currently selected row(s)"));
-      removeButton.setMaximumSize(new Dimension(165, 25));
+      removeButton.setMaximumSize(UiScale.dim(165, 25));
 
       //add
       JButton addButton = new JButton("Add one frame");
@@ -149,7 +148,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
       addButton.setToolTipText(TooltipTextMaker.addHTMLBreaksForTooltip(
             "Add new time point (Inserts above currently selected row(s) or at bottom "
                   + "of list if no row selected)"));
-      addButton.setMaximumSize(new Dimension(165, 25));
+      addButton.setMaximumSize(UiScale.dim(165, 25));
 
       //linear
       JButton createLinearTimePointsButton = new JButton("Create Constant Intervals");
@@ -161,7 +160,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          }
          linearTimeDialog_.setVisible(true);
       });
-      createLinearTimePointsButton.setMaximumSize(new Dimension(165, 25));
+      createLinearTimePointsButton.setMaximumSize(UiScale.dim(165, 25));
       createLinearTimePointsButton.setToolTipText("Create series of equally spaced frames");
 
       //log
@@ -174,7 +173,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          }
          logTimeDialog_.setVisible(true);
       });
-      createLogTimePointsButton.setMaximumSize(new Dimension(165, 25));
+      createLogTimePointsButton.setMaximumSize(UiScale.dim(165, 25));
       createLogTimePointsButton.setToolTipText(
             "Create series of equally logarithmically spaced frames");
 
@@ -235,7 +234,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
             setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
          }
          this.setModal(true);
-         this.setSize(new Dimension(520, 300));
+         this.setSize(UiScale.dim(520, 300));
          this.setResizable(false);
          this.setTitle("Create logarithmically spaced time points");
          this.setLocationRelativeTo(parent_);
@@ -419,7 +418,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          aValue_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
          aValue_.setFont(UiScale.font(Font.PLAIN, 14));
          aValue_.setValue(1.0);
-         aValue_.setPreferredSize(new Dimension(80, 22));
+         aValue_.setPreferredSize(UiScale.dim(80, 22));
          aCombo_ = new JComboBox<>();
          aCombo_.setModel(new DefaultComboBoxModel<>(new String[] {"ms", "s", "min"}));
          aCombo_.setFont(UiScale.font(Font.PLAIN, 14));
@@ -428,12 +427,12 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          rValue_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
          rValue_.setFont(UiScale.font(Font.PLAIN, 14));
          rValue_.setValue(2.0);
-         rValue_.setPreferredSize(new Dimension(80, 22));
+         rValue_.setPreferredSize(UiScale.dim(80, 22));
          row2.add(rValue_);
          tValue_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
          tValue_.setFont(UiScale.font(Font.PLAIN, 14));
          tValue_.setValue(1000.0);
-         tValue_.setPreferredSize(new Dimension(80, 22));
+         tValue_.setPreferredSize(UiScale.dim(80, 22));
          tCombo_ = new JComboBox<>();
          tCombo_.setModel(new DefaultComboBoxModel<>(new String[] {"ms", "s", "min"}));
          tCombo_.setFont(UiScale.font(Font.PLAIN, 14));
@@ -442,7 +441,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
 
          SpinnerModel sModel = new SpinnerNumberModel(3, 3, null, 1);
          nValue_ = new JSpinner(sModel);
-         nValue_.setPreferredSize(new Dimension(80, 22));
+         nValue_.setPreferredSize(UiScale.dim(80, 22));
          ((JSpinner.DefaultEditor) nValue_.getEditor()).getTextField().setFont(
                UiScale.font(Font.PLAIN, 14));
          row1.add(nValue_);
@@ -595,7 +594,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
             setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
          }
          this.setModal(true);
-         this.setSize(new Dimension(350, 200));
+         this.setSize(UiScale.dim(350, 200));
          this.setResizable(false);
          initComponents();
          this.setTitle("Create equal interval time points");
@@ -618,7 +617,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
 
          SpinnerModel sModel = new SpinnerNumberModel(2, 2, null, 1);
          numFrames_ = new JSpinner(sModel);
-         numFrames_.setPreferredSize(new Dimension(80, 22));
+         numFrames_.setPreferredSize(UiScale.dim(80, 22));
          ((JSpinner.DefaultEditor) numFrames_.getEditor()).getTextField().setFont(
                UiScale.font(Font.PLAIN, 14));
          row1.add(numFrames_);
@@ -639,7 +638,7 @@ public final class CustomTimeIntervalsPanel extends JPanel {
          interval_ = new JFormattedTextField(NumberUtils.getDisplayFormat(3));
          interval_.setFont(UiScale.font(Font.PLAIN, 14));
          interval_.setValue(1.0);
-         interval_.setPreferredSize(new Dimension(80, 22));
+         interval_.setPreferredSize(UiScale.dim(80, 22));
          row2.add(interval_);
 
          timeUnitCombo_ = new JComboBox<>();

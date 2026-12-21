@@ -17,6 +17,7 @@ import javax.swing.table.AbstractTableModel;
 import mmcorej.CMMCore;
 import mmcorej.MMCoreJ;
 import org.micromanager.internal.utils.DaytimeNighttime;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 public final class PeripheralSetupDlg extends JDialog {
@@ -150,7 +151,7 @@ public final class PeripheralSetupDlg extends JDialog {
       setTitle("Peripheral Devices Setup");
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 479, 353);
+      super.setBounds(100, 100, UiScale.scale(479), UiScale.scale(353));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
       //setModalityType(ModalityType.APPLICATION_MODAL);
       setModal(true);
@@ -165,7 +166,7 @@ public final class PeripheralSetupDlg extends JDialog {
       contentPanel.setLayout(null);
 
       JScrollPane scrollPane = new JScrollPane();
-      scrollPane.setBounds(10, 36, 453, 236);
+      scrollPane.setBounds(UiScale.bounds(10, 36, 453, 236));
       contentPanel.add(scrollPane);
 
       deviceTable_ = new DaytimeNighttime.Table();
@@ -173,11 +174,11 @@ public final class PeripheralSetupDlg extends JDialog {
       scrollPane.setViewportView(deviceTable_);
 
       JLabel lblNewLabel = new JLabel("HUB (parent device):");
-      lblNewLabel.setBounds(10, 11, 111, 14);
+      lblNewLabel.setBounds(UiScale.bounds(10, 11, 111, 14));
       contentPanel.add(lblNewLabel);
 
       JLabel lblParentDev = new JLabel(hub);
-      lblParentDev.setBounds(131, 11, 332, 14);
+      lblParentDev.setBounds(UiScale.bounds(131, 11, 332, 14));
       contentPanel.add(lblParentDev);
 
          {

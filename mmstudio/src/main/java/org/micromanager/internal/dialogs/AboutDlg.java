@@ -67,7 +67,7 @@ public final class AboutDlg extends JDialog {
       if (iconUrl != null) {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
-      Dimension winSize = new Dimension(384, 392);
+      Dimension winSize = UiScale.dim(384, 392);
       setSize(winSize);
       setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
       setName("aboutDlg");
@@ -83,13 +83,13 @@ public final class AboutDlg extends JDialog {
       final JLabel micromanageLabel = new JLabel();
       micromanageLabel.setFont(UiScale.font(Font.BOLD, 16));
       micromanageLabel.setText("Micro-Manager " + MMVersion.VERSION_STRING);
-      micromanageLabel.setBounds(44, 11, 250, 23);
+      micromanageLabel.setBounds(UiScale.bounds(44, 11, 250, 23));
       getContentPane().add(micromanageLabel);
 
       final JLabel openSourceAutomatedLabel = new JLabel();
       openSourceAutomatedLabel.setFont(UiScale.font(Font.PLAIN, 10));
       openSourceAutomatedLabel.setText("The Open Source Microscopy Software");
-      openSourceAutomatedLabel.setBounds(44, 30, 329, 18);
+      openSourceAutomatedLabel.setBounds(UiScale.bounds(44, 30, 329, 18));
       getContentPane().add(openSourceAutomatedLabel);
 
       final JLabel citeUs = new JLabel();
@@ -97,7 +97,7 @@ public final class AboutDlg extends JDialog {
       citeUs.setBorder(new LineBorder(Color.black, 1, false));
       citeUs.setText(
             "<html>If you've found this software useful, please <a href=\"https://micro-manager.org/wiki/Citing_Micro-Manager\">cite Micro-Manager</a> in your publications.");
-      citeUs.setBounds(5, 277, 368, 40);
+      citeUs.setBounds(UiScale.bounds(5, 277, 368, 40));
       // When users click on the citation plea, we spawn a new thread to send
       // their browser to the MM wiki.
       citeUs.addMouseListener(new MouseAdapter() {
@@ -115,14 +115,14 @@ public final class AboutDlg extends JDialog {
       okButton.setFont(UiScale.font(Font.PLAIN, 10));
       okButton.addActionListener(e -> dispose());
       okButton.setText("OK");
-      okButton.setBounds(145, 322, 91, 28);
+      okButton.setBounds(UiScale.bounds(145, 322, 91, 28));
       getContentPane().add(okButton);
 
       versionInfo_ = new JTextArea();
       versionInfo_.setEditable(false);
       versionInfo_.setBorder(new BevelBorder(BevelBorder.LOWERED));
       versionInfo_.setFont(UiScale.font(Font.PLAIN, 10));
-      versionInfo_.setBounds(5, 49, 368, 66);
+      versionInfo_.setBounds(UiScale.bounds(5, 49, 368, 66));
       getContentPane().add(versionInfo_);
 
       JTextArea contactInfoTextArea = new JTextArea();
@@ -131,13 +131,13 @@ public final class AboutDlg extends JDialog {
       contactInfoTextArea.setFont(UiScale.font(Font.MONOSPACED, Font.PLAIN, 12));
       contactInfoTextArea.setText(
             " Website & Docs: https://micro-manager.org\n Support:        https://forum.image.sc\n                 (tag micro-manager)");
-      contactInfoTextArea.setBounds(5, 219, 368, 47);
+      contactInfoTextArea.setBounds(UiScale.bounds(5, 219, 368, 47));
       getContentPane().add(contactInfoTextArea);
 
       final JLabel label = new JLabel();
       label.setIcon(new ImageIcon(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      label.setBounds(6, 14, 32, 32);
+      label.setBounds(UiScale.bounds(6, 14, 32, 32));
       getContentPane().add(label);
 
       JTextArea welcomeTextArea = new JTextArea();
@@ -149,7 +149,7 @@ public final class AboutDlg extends JDialog {
       welcomeTextArea.setFont(UiScale.font(Font.PLAIN, 10));
       welcomeTextArea.setFocusable(false);
       welcomeTextArea.setEditable(false);
-      welcomeTextArea.setBounds(5, 126, 368, 87);
+      welcomeTextArea.setBounds(UiScale.bounds(5, 126, 368, 87));
       getContentPane().add(welcomeTextArea);
    }
 

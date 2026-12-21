@@ -114,7 +114,7 @@ public final class GraphFrame extends JFrame {
       getContentPane().setLayout(springLayout);
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 542, 298);
+      super.setBounds(100, 100, UiScale.scale(542), UiScale.scale(298));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
       setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 
@@ -122,107 +122,115 @@ public final class GraphFrame extends JFrame {
       panel_.setBorder(new LineBorder(Color.black, 1, false));
       getContentPane().add(panel_);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, panel_, -9, SpringLayout.SOUTH, getContentPane());
+            SpringLayout.SOUTH, panel_, UiScale.scale(-9), SpringLayout.SOUTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.EAST, panel_, -9, SpringLayout.EAST, getContentPane());
+            SpringLayout.EAST, panel_, UiScale.scale(-9), SpringLayout.EAST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, panel_, 10, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, panel_, UiScale.scale(10), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, panel_, 120, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, panel_, UiScale.scale(120), SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel = new JLabel();
       xMinLabel.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel.setText("X Min");
       getContentPane().add(xMinLabel);
       springLayout.putConstraint(
-            SpringLayout.EAST, xMinLabel, 44, SpringLayout.WEST, getContentPane());
+            SpringLayout.EAST, xMinLabel, UiScale.scale(44), SpringLayout.WEST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, xMinLabel, 9, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, xMinLabel, UiScale.scale(9), SpringLayout.WEST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, xMinLabel, 15, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, xMinLabel, UiScale.scale(15), SpringLayout.NORTH, getContentPane());
 
       fldXMin = new JTextField();
       getContentPane().add(fldXMin);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, fldXMin, 32, SpringLayout.NORTH, getContentPane());
+            SpringLayout.SOUTH, fldXMin, UiScale.scale(32), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.EAST, fldXMin, -5, SpringLayout.WEST, panel_);
+            SpringLayout.EAST, fldXMin, UiScale.scale(-5), SpringLayout.WEST, panel_);
       springLayout.putConstraint(
-            SpringLayout.NORTH, fldXMin, 15, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, fldXMin, UiScale.scale(15), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, fldXMin, 50, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, fldXMin, UiScale.scale(50), SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel_1 = new JLabel();
       xMinLabel_1.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel_1.setText("X Max");
       getContentPane().add(xMinLabel_1);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, xMinLabel_1, 50, SpringLayout.NORTH, getContentPane());
+            SpringLayout.SOUTH, xMinLabel_1, UiScale.scale(50),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, xMinLabel_1, 36, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, xMinLabel_1, UiScale.scale(36),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.EAST, xMinLabel_1, 49, SpringLayout.WEST, getContentPane());
+            SpringLayout.EAST, xMinLabel_1, UiScale.scale(49), SpringLayout.WEST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, xMinLabel_1, 9, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, xMinLabel_1, UiScale.scale(9), SpringLayout.WEST, getContentPane());
 
       fldXMax = new JTextField();
       getContentPane().add(fldXMax);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, fldXMax, 53, SpringLayout.NORTH, getContentPane());
+            SpringLayout.SOUTH, fldXMax, UiScale.scale(53), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, fldXMax, 36, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, fldXMax, UiScale.scale(36), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
             SpringLayout.EAST, fldXMax, 0, SpringLayout.EAST, fldXMin);
       springLayout.putConstraint(
-            SpringLayout.WEST, fldXMax, 50, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, fldXMax, UiScale.scale(50), SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel_2 = new JLabel();
       xMinLabel_2.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel_2.setText("Y Min");
       getContentPane().add(xMinLabel_2);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, xMinLabel_2, 79, SpringLayout.NORTH, getContentPane());
+            SpringLayout.SOUTH, xMinLabel_2, UiScale.scale(79),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, xMinLabel_2, 65, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, xMinLabel_2, UiScale.scale(65),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.EAST, xMinLabel_2, 49, SpringLayout.WEST, getContentPane());
+            SpringLayout.EAST, xMinLabel_2, UiScale.scale(49), SpringLayout.WEST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, xMinLabel_2, 9, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, xMinLabel_2, UiScale.scale(9), SpringLayout.WEST, getContentPane());
 
       fldYMin = new JTextField();
       getContentPane().add(fldYMin);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, fldYMin, 82, SpringLayout.NORTH, getContentPane());
+            SpringLayout.SOUTH, fldYMin, UiScale.scale(82), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, fldYMin, 65, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, fldYMin, UiScale.scale(65), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
             SpringLayout.EAST, fldYMin, 0, SpringLayout.EAST, fldXMax);
       springLayout.putConstraint(
-            SpringLayout.WEST, fldYMin, 50, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, fldYMin, UiScale.scale(50), SpringLayout.WEST, getContentPane());
 
       fldYMax = new JTextField();
       getContentPane().add(fldYMax);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, fldYMax, 103, SpringLayout.NORTH, getContentPane());
+            SpringLayout.SOUTH, fldYMax, UiScale.scale(103), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, fldYMax, 86, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, fldYMax, UiScale.scale(86), SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
             SpringLayout.EAST, fldYMax, 0, SpringLayout.EAST, fldYMin);
       springLayout.putConstraint(
-            SpringLayout.WEST, fldYMax, 50, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, fldYMax, UiScale.scale(50), SpringLayout.WEST, getContentPane());
 
       final JLabel xMinLabel_1_2 = new JLabel();
       xMinLabel_1_2.setFont(UiScale.font(Font.PLAIN, 10));
       xMinLabel_1_2.setText("Y Max");
       getContentPane().add(xMinLabel_1_2);
       springLayout.putConstraint(
-            SpringLayout.SOUTH, xMinLabel_1_2, 100, SpringLayout.NORTH, getContentPane());
+            SpringLayout.SOUTH, xMinLabel_1_2, UiScale.scale(100),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, xMinLabel_1_2, 86, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, xMinLabel_1_2, UiScale.scale(86),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.EAST, xMinLabel_1_2, 55, SpringLayout.WEST, getContentPane());
+            SpringLayout.EAST, xMinLabel_1_2, UiScale.scale(55),
+                  SpringLayout.WEST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, xMinLabel_1_2, 9, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, xMinLabel_1_2, UiScale.scale(9),
+                  SpringLayout.WEST, getContentPane());
 
       final JButton btnAutoscale = new JButton();
       btnAutoscale.setFont(UiScale.font(Font.PLAIN, 10));
@@ -230,11 +238,14 @@ public final class GraphFrame extends JFrame {
       btnAutoscale.setText("Autoscale");
       getContentPane().add(btnAutoscale);
       springLayout.putConstraint(
-            SpringLayout.EAST, btnAutoscale, 116, SpringLayout.WEST, getContentPane());
+            SpringLayout.EAST, btnAutoscale, UiScale.scale(116),
+                  SpringLayout.WEST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.NORTH, btnAutoscale, 115, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, btnAutoscale, UiScale.scale(115),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, btnAutoscale, 25, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, btnAutoscale, UiScale.scale(25),
+                  SpringLayout.WEST, getContentPane());
 
       final JButton btnRefresh = new JButton();
       btnRefresh.setFont(UiScale.font(Font.PLAIN, 10));
@@ -242,10 +253,11 @@ public final class GraphFrame extends JFrame {
       btnRefresh.setText("Refresh");
       getContentPane().add(btnRefresh);
       springLayout.putConstraint(
-            SpringLayout.NORTH, btnRefresh, 137, SpringLayout.NORTH, getContentPane());
+            SpringLayout.NORTH, btnRefresh, UiScale.scale(137),
+                  SpringLayout.NORTH, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.EAST, btnRefresh, 116, SpringLayout.WEST, getContentPane());
+            SpringLayout.EAST, btnRefresh, UiScale.scale(116), SpringLayout.WEST, getContentPane());
       springLayout.putConstraint(
-            SpringLayout.WEST, btnRefresh, 25, SpringLayout.WEST, getContentPane());
+            SpringLayout.WEST, btnRefresh, UiScale.scale(25), SpringLayout.WEST, getContentPane());
    }
 }

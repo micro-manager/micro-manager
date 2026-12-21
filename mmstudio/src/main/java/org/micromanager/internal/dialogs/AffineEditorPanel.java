@@ -79,7 +79,7 @@ public class AffineEditorPanel extends JPanel {
       table.setBorder(BorderFactory.createLineBorder(Color.GRAY, 1));
 
       for (int col = 0; col < table.getColumnModel().getColumnCount(); col++) {
-         table.getColumnModel().getColumn(col).setMaxWidth(75);
+         table.getColumnModel().getColumn(col).setMaxWidth(UiScale.scale(75));
       }
       JLabel affineText = new JLabel("<html>Affine transforms define the relation between <br> "
             + "camera and stage movement</html>");

@@ -23,7 +23,6 @@ package org.micromanager.internal.utils;
 
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -162,7 +161,7 @@ public final class HotKeysDialog extends JDialog {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 377, 378);
+      super.setBounds(100, 100, UiScale.scale(377), UiScale.scale(378));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       readKeys();
@@ -354,7 +353,7 @@ public final class HotKeysDialog extends JDialog {
       setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
       setModalExclusionType(java.awt.Dialog.ModalExclusionType.APPLICATION_EXCLUDE);
 
-      jScrollPane1_.setMinimumSize(new java.awt.Dimension(23, 15));
+      jScrollPane1_.setMinimumSize(UiScale.dim(23, 15));
       jScrollPane1_.setPreferredSize(new java.awt.Dimension(32767, 32767));
 
       hotKeyTable_.setFont(UiScale.font(0, 10));
@@ -363,14 +362,14 @@ public final class HotKeysDialog extends JDialog {
 
       addButton_.setFont(UiScale.font(0, 10));
       addButton_.setText("Add");
-      addButton_.setMinimumSize(new java.awt.Dimension(75, 20));
-      addButton_.setPreferredSize(new java.awt.Dimension(75, 20));
+      addButton_.setMinimumSize(UiScale.dim(75, 20));
+      addButton_.setPreferredSize(UiScale.dim(75, 20));
       addButton_.addActionListener(this::addButton_ActionPerformed);
 
       removeButton_.setFont(UiScale.font(0, 10)); // NOI18N
       removeButton_.setText("Remove");
-      removeButton_.setMinimumSize(new Dimension(75, 20));
-      removeButton_.setPreferredSize(new Dimension(75, 20));
+      removeButton_.setMinimumSize(UiScale.dim(75, 20));
+      removeButton_.setPreferredSize(UiScale.dim(75, 20));
       removeButton_.addActionListener(this::removeButton_ActionPerformed);
 
       javax.swing.GroupLayout layout = new GroupLayout(getContentPane());

@@ -63,7 +63,7 @@ public final class LargeMessageDlg extends JDialog {
       getContentPane().setLayout(springLayout);
       setTitle(title);
       setModal(true);
-      setBounds(100, 100, 507, 327);
+      setBounds(100, 100, UiScale.scale(507), UiScale.scale(327));
 
       Dimension winSize = getSize();
       Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
@@ -80,24 +80,32 @@ public final class LargeMessageDlg extends JDialog {
       okButton.setText("OK");
       getContentPane().add(okButton);
       springLayout
-            .putConstraint(SpringLayout.SOUTH, okButton, 288, SpringLayout.NORTH, getContentPane());
+            .putConstraint(SpringLayout.SOUTH, okButton, UiScale.scale(288),
+                  SpringLayout.NORTH, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.NORTH, okButton, -30, SpringLayout.SOUTH, getContentPane());
+            .putConstraint(SpringLayout.NORTH, okButton, UiScale.scale(-30),
+                  SpringLayout.SOUTH, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.EAST, okButton, 291, SpringLayout.WEST, getContentPane());
+            .putConstraint(SpringLayout.EAST, okButton, UiScale.scale(291),
+                  SpringLayout.WEST, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.WEST, okButton, 208, SpringLayout.WEST, getContentPane());
+            .putConstraint(SpringLayout.WEST, okButton, UiScale.scale(208),
+                  SpringLayout.WEST, getContentPane());
 
       scrollPane_ = new JScrollPane();
       getContentPane().add(scrollPane_);
-      springLayout.putConstraint(SpringLayout.SOUTH, scrollPane_, -35, SpringLayout.SOUTH,
+      springLayout.putConstraint(SpringLayout.SOUTH, scrollPane_, UiScale.scale(-35),
+            SpringLayout.SOUTH,
             getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, scrollPane_, 5, SpringLayout.NORTH,
+      springLayout.putConstraint(SpringLayout.NORTH, scrollPane_, UiScale.scale(5),
+            SpringLayout.NORTH,
             getContentPane());
       springLayout
-            .putConstraint(SpringLayout.EAST, scrollPane_, -5, SpringLayout.EAST, getContentPane());
+            .putConstraint(SpringLayout.EAST, scrollPane_, UiScale.scale(-5),
+                  SpringLayout.EAST, getContentPane());
       springLayout
-            .putConstraint(SpringLayout.WEST, scrollPane_, 5, SpringLayout.WEST, getContentPane());
+            .putConstraint(SpringLayout.WEST, scrollPane_, UiScale.scale(5),
+                  SpringLayout.WEST, getContentPane());
 
       final JTextArea textPane = new JTextArea();
       textPane.setFont(UiScale.font(Font.PLAIN, 12));

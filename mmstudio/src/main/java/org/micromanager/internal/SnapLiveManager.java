@@ -76,6 +76,7 @@ import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.MustCallOnEDT;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.ThreadFactoryFactory;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.performance.PerformanceMonitor;
 import org.micromanager.quickaccess.internal.QuickAccessFactory;
 
@@ -681,7 +682,7 @@ public final class SnapLiveManager extends DataViewerListener
     */
    private List<Component> createControls() {
       ArrayList<Component> controls = new ArrayList<>();
-      Dimension buttonSize = new Dimension(90, 28);
+      Dimension buttonSize = UiScale.dim(90, 28);
 
       JComponent snapButton = QuickAccessFactory.makeGUI(
             mmStudio_.plugins().getQuickAccessPlugins().get(
