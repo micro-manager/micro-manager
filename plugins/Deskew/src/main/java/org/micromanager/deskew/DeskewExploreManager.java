@@ -94,6 +94,15 @@ public class DeskewExploreManager {
    // Estimated tile dimensions based on camera size (for first click), stored pre-rotation
    private int estimatedTileWidth_ = 512;
    private int estimatedTileHeight_ = 512;
+   // Overlap between neighbouring tiles as the viewer applies it (post-rotation, pixels).
+   // The tile stride (tile size minus this overlap) is used for stage moves, the viewer
+   // grid and the overlay alike.  In the scan direction the stride is the scan range (minus
+   // the requested overlap), not the projection height: the projection of a deskewed stack
+   // is a parallelogram that is longer than the scan range by the sheet footprint
+   // (H * pixelSize * cos(theta)), so neighbouring projections always overlap by at least
+   // that much.
+   private int displayOverlapX_ = 0;
+   private int displayOverlapY_ = 0;
 
    // State tracking
    private volatile boolean exploring_ = false;
@@ -206,41 +215,6 @@ public class DeskewExploreManager {
          overlapPercentage_ = studio_.profile().getSettings(DeskewFrame.class)
                  .getInteger(DeskewFrame.EXPLORE_OVERLAP_PERCENT, 10);
 
-         // Estimate tile dimensions based on camera size
-         // (actual size will be determined after first deskew)
-         estimatedTileWidth_ = imageWidth;
-         estimatedTileHeight_ = imageHeight;
-         // Set initial estimated dimensions on data source for first-click support
-         updateTileDimensionsForRotation();
-
-         // Create summary metadata for storage and viewer
-         // Use estimated tile dimensions (will be updated after first acquisition)
-         JSONObject summaryMetadata = new JSONObject();
-         summaryMetadata.put("Width", estimatedTileWidth_);
-         summaryMetadata.put("Height", estimatedTileHeight_);
-         summaryMetadata.put("PixelSize_um", pixelSizeUm_);
-         summaryMetadata.put("BitDepth", bitDepth_);
-         summaryMetadata.put("PixelType", bitDepth_ <= 8 ? "GRAY8" : "GRAY16");
-         // Calculate pixel overlap based on camera dimensions
-         // For projected images: width = camera width, so overlapX is correct
-         // For height: use same overlap pixels as X for now (will be updated after first tile)
-         int overlapX = (int) Math.round(estimatedTileWidth_ * overlapPercentage_ / 100.0);
-         int overlapY = overlapX; // Use same pixel overlap as X for now
-
-         // Account for rotation: swap overlap if rotated 90 deg or 270 deg
-         int rotateDegrees = studio_.profile().getSettings(DeskewFrame.class)
-                 .getInteger(DeskewFrame.EXPLORE_ROTATE, 0);
-         if (rotateDegrees == 90 || rotateDegrees == 270) {
-            int temp = overlapX;
-            overlapX = overlapY;
-            overlapY = temp;
-         }
-
-         // Store metadata normally: X for X, Y for Y
-         summaryMetadata.put("GridPixelOverlapX", overlapX);
-         summaryMetadata.put("GridPixelOverlapY", overlapY);
-
-         // Add channel metadata from MDA settings for Inspector display
          SequenceSettings settings = studio_.acquisitions().getAcquisitionSettings();
 
          // TiledDataViewer treats "z absent" and "z at index 0" as different axes shapes,
@@ -248,6 +222,28 @@ public class DeskewExploreManager {
          sessionUseSlices_ = settings.useSlices() && !settings.slices().isEmpty();
          sessionSlices_ = new ArrayList<>(settings.slices());
          mdaSliceOverrideWarningShown_ = false;
+
+         // The storage applies the overlap it is constructed with for the whole session, so
+         // the projection size and tile stride must be known now, before the first tile.
+         int rotateDegrees = studio_.profile().getSettings(DeskewFrame.class)
+                 .getInteger(DeskewFrame.EXPLORE_ROTATE, 0);
+         computeTileGeometry(imageWidth, imageHeight, settings.sliceZStepUm(),
+               sessionSlices_.size(), rotateDegrees);
+         // Set initial estimated dimensions on data source for first-click support
+         updateTileDimensionsForRotation();
+         final boolean swapAxes = rotateDegrees == 90 || rotateDegrees == 270;
+
+         // Create summary metadata for storage and viewer (post-rotation dimensions)
+         JSONObject summaryMetadata = new JSONObject();
+         summaryMetadata.put("Width", swapAxes ? estimatedTileHeight_ : estimatedTileWidth_);
+         summaryMetadata.put("Height", swapAxes ? estimatedTileWidth_ : estimatedTileHeight_);
+         summaryMetadata.put("PixelSize_um", pixelSizeUm_);
+         summaryMetadata.put("BitDepth", bitDepth_);
+         summaryMetadata.put("PixelType", bitDepth_ <= 8 ? "GRAY8" : "GRAY16");
+         final int overlapX = displayOverlapX_;
+         final int overlapY = displayOverlapY_;
+         summaryMetadata.put("GridPixelOverlapX", overlapX);
+         summaryMetadata.put("GridPixelOverlapY", overlapY);
 
          if (settings.useChannels() && settings.channels().size() > 0) {
             JSONArray channelNames = new JSONArray();
@@ -431,6 +427,9 @@ public class DeskewExploreManager {
          // Read overlap from metadata normally
          int overlapX = summaryMetadata.optInt("GridPixelOverlapX", 0);
          int overlapY = summaryMetadata.optInt("GridPixelOverlapY", 0);
+         // The storage displays tiles with exactly these overlaps; use them for the overlay.
+         displayOverlapX_ = overlapX;
+         displayOverlapY_ = overlapY;
          // Calculate overlap percentage from pixel values (use X overlap)
          // Note: Will get actual tile dimensions later; this is a first estimate
          if (imageWidth > 0 && overlapX > 0) {
@@ -1327,27 +1326,6 @@ public class DeskewExploreManager {
 
       acquisitionExecutor_.submit(() -> {
          try {
-            // Get the projected tile dimensions (use estimated if not yet determined)
-            int tileWidth = projectedWidth_ > 0 ? projectedWidth_ : estimatedTileWidth_;
-            int tileHeight = projectedHeight_ > 0 ? projectedHeight_ : estimatedTileHeight_;
-
-            // Use GridPixelOverlapX/Y from summary metadata when available (set after the
-            // first tile, rotation-adjusted).  Fall back to separate per-axis percentage
-            // calculation so width and height overlaps are always computed independently.
-            JSONObject summaryMeta = storage_.getSummaryMetadata();
-            int overlapX;
-            int overlapY;
-            if (summaryMeta != null && summaryMeta.has("GridPixelOverlapX")
-                  && summaryMeta.has("GridPixelOverlapY")) {
-               overlapX = summaryMeta.optInt("GridPixelOverlapX", 0);
-               overlapY = summaryMeta.optInt("GridPixelOverlapY", 0);
-            } else {
-               overlapX = (int) Math.round(tileWidth * overlapPercentage_ / 100.0);
-               overlapY = (int) Math.round(tileHeight * overlapPercentage_ / 100.0);
-            }
-            double effectiveTileWidthUm = (tileWidth - overlapX) * pixelSizeUm_;
-            double effectiveTileHeightUm = (tileHeight - overlapY) * pixelSizeUm_;
-
             for (Point tile : tiles) {
                // Also stop a batch already in flight when the hardware changes under it.
                if (acquisitionInterrupted_ || settingsMismatch_) {
@@ -1360,8 +1338,9 @@ public class DeskewExploreManager {
                // Tile (0,0) is at the initial position.
                // Positive col -> move stage in +X direction
                // Positive row -> move stage in +Y direction
-               double targetX = initialStageX_ + col * effectiveTileWidthUm;
-               double targetY = initialStageY_ + row * effectiveTileHeightUm;
+               // The stride is the same one the viewer uses to place the tiles.
+               double targetX = tileStageX(col);
+               double targetY = tileStageY(row);
 
                studio_.core().setXYPosition(targetX, targetY);
                studio_.core().waitForDevice(studio_.core().getXYStageDevice());
@@ -1479,33 +1458,28 @@ public class DeskewExploreManager {
             // Update tile dimensions if this is first acquisition (use first channel)
             if (projectedWidth_ < 0) {
                Image firstChannel = projectedImages.get(0);
-               projectedWidth_ = firstChannel.getWidth();
-               projectedHeight_ = firstChannel.getHeight();
-               dataSource_.setTileDimensions(projectedWidth_, projectedHeight_);
-
-               // Update overlap metadata with actual tile dimensions
-               // Note: projectedWidth/Height are pre-rotation dimensions
-               int overlapX = (int) Math.round(projectedWidth_ * overlapPercentage_ / 100.0);
-               int overlapY = (int) Math.round(projectedHeight_ * overlapPercentage_ / 100.0);
-
-               // Account for rotation: swap overlap if rotated 90 deg or 270 deg
+               // processStackThroughDeskew already rotated the images: these are post-rotation
+               // sizes, whereas projectedWidth_/Height_ are kept pre-rotation.
+               final int finalWidth = firstChannel.getWidth();
+               final int finalHeight = firstChannel.getHeight();
                int rotateDegrees = frame_.getSettings().getInteger(DeskewFrame.EXPLORE_ROTATE, 0);
-               int finalWidth = projectedWidth_;
-               int finalHeight = projectedHeight_;
-               if (rotateDegrees == 90 || rotateDegrees == 270) {
-                  int temp = overlapX;
-                  overlapX = overlapY;
-                  overlapY = temp;
-                  // Also swap width/height for viewer
-                  finalWidth = projectedHeight_;
-                  finalHeight = projectedWidth_;
+               final boolean swapAxes = rotateDegrees == 90 || rotateDegrees == 270;
+               projectedWidth_ = swapAxes ? finalHeight : finalWidth;
+               projectedHeight_ = swapAxes ? finalWidth : finalHeight;
+               if (projectedWidth_ != estimatedTileWidth_
+                     || projectedHeight_ != estimatedTileHeight_) {
+                  // The storage keeps the overlap it was created with, so the tile grid
+                  // stays as computed at session start.  Log the difference for diagnosis.
+                  studio_.logs().logMessage("Deskew Explore: projected tile is "
+                        + projectedWidth_ + " x " + projectedHeight_ + ", predicted "
+                        + estimatedTileWidth_ + " x " + estimatedTileHeight_);
                }
+               dataSource_.setTileDimensions(finalWidth, finalHeight);
 
-               // Update metadata with overlap and channel info
+               // Update metadata with tile size and channel info.  The overlap must stay
+               // what the storage was created with: that is what the viewer uses.
                try {
                   JSONObject summaryMetadata = storage_.getSummaryMetadata();
-                  summaryMetadata.put("GridPixelOverlapX", overlapX);
-                  summaryMetadata.put("GridPixelOverlapY", overlapY);
                   summaryMetadata.put("Width", finalWidth);
                   summaryMetadata.put("Height", finalHeight);
 
@@ -1825,28 +1799,9 @@ public class DeskewExploreManager {
          tags.put("PixelType", bitDepth_ <= 8 ? "GRAY8" : "GRAY16");
          tags.put("PixelSizeUm", pixelSizeUm_);
 
-         // Stage position for this tile.
-         // Prefer GridPixelOverlapX/Y from summary metadata (set after the first tile is
-         // acquired, rotation-adjusted) so XPositionUm/YPositionUm stay consistent with
-         // the dataset's actual tile layout.  Fall back to the symmetric overlapPercentage_
-         // calculation when the summary has not been updated yet (first tile, row=col=0).
-         int tileWidth = projectedWidth_ > 0 ? projectedWidth_ : estimatedTileWidth_;
-         int tileHeight = projectedHeight_ > 0 ? projectedHeight_ : estimatedTileHeight_;
-         JSONObject summaryMeta = storage_.getSummaryMetadata();
-         int overlapX;
-         int overlapY;
-         if (summaryMeta != null && summaryMeta.has("GridPixelOverlapX")
-               && summaryMeta.has("GridPixelOverlapY")) {
-            overlapX = summaryMeta.optInt("GridPixelOverlapX", 0);
-            overlapY = summaryMeta.optInt("GridPixelOverlapY", 0);
-         } else {
-            overlapX = (int) Math.round(tileWidth * overlapPercentage_ / 100.0);
-            overlapY = (int) Math.round(tileHeight * overlapPercentage_ / 100.0);
-         }
-         double effectiveTileWidthUm = (tileWidth - overlapX) * pixelSizeUm_;
-         double effectiveTileHeightUm = (tileHeight - overlapY) * pixelSizeUm_;
-         tags.put("XPositionUm", initialStageX_ + col * effectiveTileWidthUm);
-         tags.put("YPositionUm", initialStageY_ + row * effectiveTileHeightUm);
+         // Stage position for this tile (same stride as used for the stage move)
+         tags.put("XPositionUm", tileStageX(col));
+         tags.put("YPositionUm", tileStageY(row));
 
          // Set up axes using AcqEngMetadata
          // Store channel as STRING (channel name) for NDViewer
@@ -1983,34 +1938,101 @@ public class DeskewExploreManager {
    }
 
    /**
-    * Overlap in pixels along one axis.  The percentage applies per axis: deriving the Y
-    * overlap from the tile width misplaces tiles whenever the tile is not square.
+    * Computes, at session start, the size of the projected tiles and the overlap with which
+    * the viewer will place them.  Must be known before the storage is created, since the
+    * storage keeps the overlap it is constructed with.
     *
-    * @param tileSize tile extent along the axis of interest, in pixels
-    * @return overlap along that axis, in pixels
+    * <p>The YX projection made by StackResampler of a stack of nSlices slices, slice
+    * distance s (in the coverslip plane) and camera height H (pixels, size p) spans
+    * (nSlices * s + H * p * cos(theta)) / p + 1 pixels in the scan direction, and the camera
+    * width in X.  The stack itself covers nSlices * s of the sample in the scan direction at
+    * every depth (the deskewed stack is a parallelogram), so consecutive stacks must be
+    * nSlices * s apart (minus the requested overlap) to join up at all depths.  The
+    * projections then overlap by H * p * cos(theta) more than requested, which is a
+    * consequence of the geometry.</p>
+    *
+    * <p>Sets estimatedTileWidth_/Height_ (pre-rotation) and displayOverlapX_/Y_
+    * (post-rotation).</p>
     */
-   private int overlapPixels(int tileSize) {
-      return (int) Math.round(tileSize * overlapPercentage_ / 100.0);
+   private void computeTileGeometry(int cameraWidth, int cameraHeight, double zStepUm,
+                                    int nSlices, int rotateDegrees) {
+      final double overlapFraction = overlapPercentage_ / 100.0;
+      int tileWidth = cameraWidth;
+      int tileHeight = cameraHeight;
+      int strideX = tileWidth - (int) Math.round(tileWidth * overlapFraction);
+      int strideY = tileHeight - (int) Math.round(tileHeight * overlapFraction);
+      double theta = Double.NaN;
+      try {
+         theta = Math.toRadians(NumberUtils.displayStringToDouble(
+               frame_.getSettings().getString(DeskewFrame.DEGREE, "20.0")));
+      } catch (ParseException e) {
+         studio_.logs().logError(e, "Deskew Explore: failed to parse deskew angle");
+      }
+      if (nSlices > 0 && zStepUm > 0 && pixelSizeUm_ > 0 && !Double.isNaN(theta)) {
+         final double scanRangeUm = nSlices * zStepUm;
+         // Same as StackResampler.computeRemappedCoordinateSpace()
+         tileHeight = (int) Math.ceil(
+               (scanRangeUm + cameraHeight * pixelSizeUm_ * Math.cos(theta)) / pixelSizeUm_) + 1;
+         strideY = (int) Math.round(scanRangeUm * (1.0 - overlapFraction) / pixelSizeUm_);
+         strideY = Math.max(1, Math.min(strideY, tileHeight));
+         studio_.logs().logMessage(String.format("Deskew Explore: projected tile %d x %d "
+                     + "pixels, scan range %.1f um, tile stride %d x %d pixels",
+               tileWidth, tileHeight, scanRangeUm, strideX, strideY));
+      } else {
+         studio_.logs().logMessage("Deskew Explore: no Z-stack settings; tile geometry is "
+               + "based on the camera size");
+      }
+      estimatedTileWidth_ = tileWidth;
+      estimatedTileHeight_ = tileHeight;
+      final int overlapX = tileWidth - strideX;
+      final int overlapY = tileHeight - strideY;
+      final boolean swapAxes = rotateDegrees == 90 || rotateDegrees == 270;
+      displayOverlapX_ = swapAxes ? overlapY : overlapX;
+      displayOverlapY_ = swapAxes ? overlapX : overlapY;
    }
 
    /**
-    * Horizontal stride between neighbouring tile origins, in pixels.
+    * Horizontal stride between neighbouring tile origins, in pixels, as the viewer places
+    * the tiles.
     *
-    * @param tileWidth tile width in pixels
+    * @param tileWidth (post-rotation) tile width in pixels
     * @return tile width minus the horizontal overlap
     */
    double effectiveTileWidth(int tileWidth) {
-      return tileWidth - overlapPixels(tileWidth);
+      return Math.max(1, tileWidth - displayOverlapX_);
    }
 
    /**
-    * Vertical stride between neighbouring tile origins, in pixels.
+    * Vertical stride between neighbouring tile origins, in pixels, as the viewer places
+    * the tiles.
     *
-    * @param tileHeight tile height in pixels
+    * @param tileHeight (post-rotation) tile height in pixels
     * @return tile height minus the vertical overlap
     */
    double effectiveTileHeight(int tileHeight) {
-      return tileHeight - overlapPixels(tileHeight);
+      return Math.max(1, tileHeight - displayOverlapY_);
+   }
+
+   /** Stage X position (um) of the tiles in the given column. */
+   private double tileStageX(int col) {
+      return initialStageX_ + col * effectiveTileWidth(displayTileWidth()) * pixelSizeUm_;
+   }
+
+   /** Stage Y position (um) of the tiles in the given row. */
+   private double tileStageY(int row) {
+      return initialStageY_ + row * effectiveTileHeight(displayTileHeight()) * pixelSizeUm_;
+   }
+
+   /** Tile width as shown in the viewer (post-rotation). */
+   private int displayTileWidth() {
+      final DeskewExploreDataSource ds = dataSource_;
+      return ds != null && ds.getTileWidth() > 0 ? ds.getTileWidth() : estimatedTileWidth_;
+   }
+
+   /** Tile height as shown in the viewer (post-rotation). */
+   private int displayTileHeight() {
+      final DeskewExploreDataSource ds = dataSource_;
+      return ds != null && ds.getTileHeight() > 0 ? ds.getTileHeight() : estimatedTileHeight_;
    }
 
 
@@ -2090,14 +2112,10 @@ public class DeskewExploreManager {
 
       acquisitionExecutor_.submit(() -> {
          try {
-            // Get tile dimensions
-            int tileWidth = projectedWidth_ > 0 ? projectedWidth_ : estimatedTileWidth_;
-            int tileHeight = projectedHeight_ > 0 ? projectedHeight_ : estimatedTileHeight_;
-
             // The center of tile (0,0) is at pixel (effectiveTileWidth/2, effectiveTileHeight/2)
             // and corresponds to stage (initialStageX_, initialStageY_)
-            double effectiveTileWidth = effectiveTileWidth(tileWidth);
-            double effectiveTileHeight = effectiveTileHeight(tileHeight);
+            double effectiveTileWidth = effectiveTileWidth(displayTileWidth());
+            double effectiveTileHeight = effectiveTileHeight(displayTileHeight());
             double offsetPixelX = pixelX - effectiveTileWidth / 2.0;
             double offsetPixelY = pixelY - effectiveTileHeight / 2.0;
 
