@@ -67,6 +67,7 @@ public class MMStudioPlugin implements PlugIn, CommandListener {
                   }
                   try {
                      JavaUtils.setPlatformLookAndFeel();
+                     org.micromanager.internal.utils.UiScale.applyFromSystemProperty();
                   } catch (ClassNotFoundException | IllegalAccessException
                         | InstantiationException | UnsupportedLookAndFeelException e) {
                      ReportingUtils.logError(e, "Failed to set look-and-feel");

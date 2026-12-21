@@ -100,6 +100,7 @@ import org.micromanager.internal.utils.HotKeys;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.UIMonitor;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WaitDialog;
 import org.micromanager.profile.internal.UserProfileAdmin;
 import org.micromanager.profile.internal.gui.HardwareConfigurationManager;
@@ -196,6 +197,7 @@ public final class MMStudio implements Studio {
       }
       try {
          JavaUtils.setPlatformLookAndFeel();
+         UiScale.applyFromSystemProperty();
          new MMStudio(false, profileNameAutoStart);
       } catch (ClassNotFoundException
             | IllegalAccessException
