@@ -7,10 +7,13 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Rectangle;
 import java.awt.Window;
+import javax.swing.AbstractButton;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
 import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
@@ -28,6 +31,12 @@ import javax.swing.table.TableColumn;
  * known here and keep their own logic.
  */
 public final class UiRescaler {
+   /**
+    * Root pane client property; when {@code Boolean.TRUE}, the window is
+    * packed after rescaling instead of having its size multiplied.
+    */
+   public static final String PACK_ON_RESCALE = "org.micromanager.packOnRescale";
+
    // Sizes at or above this are "unlimited" markers, not real lengths.
    private static final int UNLIMITED = 10000;
 
@@ -106,6 +115,20 @@ public final class UiRescaler {
       if (c instanceof JTable) {
          rescaleTable((JTable) c, ratio);
       }
+      // A disabled icon that the look-and-feel derived still has the old size.
+      if (c instanceof AbstractButton) {
+         AbstractButton button = (AbstractButton) c;
+         if (button.getIcon() instanceof ScaledIcon
+               && button.getDisabledIcon() instanceof UIResource) {
+            button.setDisabledIcon(null);
+         }
+      } else if (c instanceof JLabel) {
+         JLabel label = (JLabel) c;
+         if (label.getIcon() instanceof ScaledIcon
+               && label.getDisabledIcon() instanceof UIResource) {
+            label.setDisabledIcon(null);
+         }
+      }
    }
 
    private static void rescaleTable(JTable table, float ratio) {
@@ -137,7 +160,25 @@ public final class UiRescaler {
       if (window.isMinimumSizeSet()) {
          window.setMinimumSize(scale(window.getMinimumSize(), ratio));
       }
+      if (window instanceof RootPaneContainer && Boolean.TRUE.equals(((RootPaneContainer) window)
+            .getRootPane().getClientProperty(PACK_ON_RESCALE))) {
+         final int centerX = window.getX() + window.getWidth() / 2;
+         final int centerY = window.getY() + window.getHeight() / 2;
+         invalidateTree(window);
+         window.pack();
+         window.setLocation(centerX - window.getWidth() / 2, centerY - window.getHeight() / 2);
+         return;
+      }
       window.setSize(scale(window.getWidth(), ratio), scale(window.getHeight(), ratio));
+   }
+
+   private static void invalidateTree(Container container) {
+      for (Component child : container.getComponents()) {
+         if (child instanceof Container) {
+            invalidateTree((Container) child);
+         }
+      }
+      container.invalidate();
    }
 
    private static boolean containsCanvas(Container container) {

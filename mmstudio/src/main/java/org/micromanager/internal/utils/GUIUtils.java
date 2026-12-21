@@ -23,7 +23,6 @@
 
 package org.micromanager.internal.utils;
 
-import com.bulenkov.iconloader.IconLoader;
 import ij.WindowManager;
 import ij.gui.ImageWindow;
 import java.awt.AWTEvent;
@@ -386,7 +385,7 @@ public final class GUIUtils {
       final JMenuItem menuItem = addMenuItem(parentMenu,
             menuItemText, menuItemToolTip, menuActionRunnable);
       menuItem.setIcon(
-            IconLoader.getIcon("/org/micromanager/icons/" + iconFileName));
+            ScaledIcon.get("/org/micromanager/icons/" + iconFileName));
       return menuItem;
    }
 

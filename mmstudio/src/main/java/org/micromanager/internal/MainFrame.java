@@ -21,7 +21,6 @@
 
 package org.micromanager.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import com.google.common.html.HtmlEscapers;
 import java.awt.Color;
@@ -88,6 +87,7 @@ import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.MMKeyDispatcher;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.quickaccess.internal.QuickAccessFactory;
@@ -214,7 +214,7 @@ public final class MainFrame extends JFrame {
                                 String help, final Runnable action) {
       Icon icon = null;
       if (iconPath != null) {
-         icon = IconLoader.getIcon("/org/micromanager/icons/" + iconPath);
+         icon = ScaledIcon.get("/org/micromanager/icons/" + iconPath);
       }
       JButton button = new JButton(text, icon);
       button.setMargin(new Insets(0, 0, 0, 0));
@@ -561,7 +561,7 @@ public final class MainFrame extends JFrame {
       // and
       // https://openclipart.org/detail/198011/mono-move
       handMovesButton_ = new JToggleButton(
-            IconLoader.getIcon("/org/micromanager/icons/move_hand.png"));
+            ScaledIcon.get("/org/micromanager/icons/move_hand.png"));
       handMovesButton_.setToolTipText(
             "When set, you can double-click on the Snap/Live view to move the stage. "
                   + "Requires pixel sizes to be set (see Pixel Calibration), "
@@ -593,9 +593,9 @@ public final class MainFrame extends JFrame {
             });
       autoPanel.add(autofocusNowButton_, SMALLBUTTON_SIZE);
 
-      final Icon lockIcon = IconLoader.getIcon(
+      final Icon lockIcon = ScaledIcon.get(
             "/org/micromanager/icons/lock_locked.png");
-      final Icon unlockedIcon = IconLoader.getIcon(
+      final Icon unlockedIcon = ScaledIcon.get(
             "/org/micromanager/icons/lock_open.png");
       autofocusLockButton_ = createButton(null,
             "lock_open.png", "Lock autofocus", () -> {
@@ -828,7 +828,7 @@ public final class MainFrame extends JFrame {
       String iconName = isLocked ? "lock_super.png" : "lock_open.png";
       String tooltip = isLocked ? "Unlock autofocus" : "Lock autofocus";
       SwingUtilities.invokeLater(() -> {
-         autofocusLockButton_.setIcon(IconLoader.getIcon("/org/micromanager/icons/" + iconName));
+         autofocusLockButton_.setIcon(ScaledIcon.get("/org/micromanager/icons/" + iconName));
          autofocusLockButton_.setToolTipText(tooltip);
       });
    }
@@ -876,7 +876,7 @@ public final class MainFrame extends JFrame {
 
    private void setHandMovesButton(boolean state) {
       String icon = state ? "move_hand_on.png" : "move_hand.png";
-      handMovesButton_.setIcon(IconLoader.getIcon(
+      handMovesButton_.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/" + icon));
       handMovesButton_.setSelected(state);
    }

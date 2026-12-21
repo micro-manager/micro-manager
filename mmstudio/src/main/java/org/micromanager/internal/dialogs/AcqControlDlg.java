@@ -20,7 +20,6 @@
 
 package org.micromanager.internal.dialogs;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Component;
@@ -124,6 +123,7 @@ import org.micromanager.internal.utils.MMException;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.PropertySelectionDialog;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.TooltipTextMaker;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -564,7 +564,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
             "[grow]", "[grow, fill]"));
       final JButton listButton = new JButton("Edit Position List...");
       listButton.setToolTipText("Open XY list dialog");
-      listButton.setIcon(IconLoader.getIcon(
+      listButton.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/application_view_list.png"));
       listButton.setFont(UiScale.font(Font.PLAIN, 10));
       listButton.addActionListener((ActionEvent e) -> mmStudio_.app().showPositionList());
@@ -746,7 +746,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
 
       JButton afButton = new JButton("Options...");
       afButton.setToolTipText("Set autofocus options");
-      afButton.setIcon(IconLoader.getIcon(
+      afButton.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/wrench_orange.png"));
       afButton.setMargin(new Insets(2, 5, 2, 5));
       afButton.setFont(UiScale.font(Font.PLAIN, 10));

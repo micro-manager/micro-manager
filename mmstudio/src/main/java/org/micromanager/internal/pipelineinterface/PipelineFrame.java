@@ -28,7 +28,6 @@ import java.util.HashMap;
 import java.util.List;
 import javax.swing.AbstractAction;
 import javax.swing.Action;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -48,7 +47,7 @@ import org.micromanager.data.ProcessorPlugin;
 import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.events.StartupCompleteEvent;
 import org.micromanager.events.internal.NewPluginEvent;
-import org.micromanager.internal.MMStudio;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
@@ -104,8 +103,7 @@ public final class PipelineFrame extends JFrame
       //
       addProcessorPopup_ = new JPopupMenu();
       final JButton addButton = new JButton("Add...");
-      addButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/plus.png")));
+      addButton.setIcon(ScaledIcon.get("/org/micromanager/icons/plus.png"));
       addButton.addMouseListener(new MouseAdapter() {
          @Override
          public void mousePressed(MouseEvent e) {
@@ -116,20 +114,17 @@ public final class PipelineFrame extends JFrame
       add(addButton, "sizegroup btns, skip 1, split 5");
 
       removeButton_ = new JButton("Remove");
-      removeButton_.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/minus.png")));
+      removeButton_.setIcon(ScaledIcon.get("/org/micromanager/icons/minus.png"));
       removeButton_.addActionListener(e -> removeSelectedConfigurator());
       add(removeButton_, "sizegroup btns");
 
       moveUpButton_ = new JButton("Move Up");
-      moveUpButton_.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/arrow_up.png")));
+      moveUpButton_.setIcon(ScaledIcon.get("/org/micromanager/icons/arrow_up.png"));
       moveUpButton_.addActionListener(e -> moveSelectedConfigurator(-1));
       add(moveUpButton_, "sizegroup btns");
 
       moveDownButton_ = new JButton("Move Down");
-      moveDownButton_.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/arrow_down.png")));
+      moveDownButton_.setIcon(ScaledIcon.get("/org/micromanager/icons/arrow_down.png"));
       moveDownButton_.addActionListener(e -> moveSelectedConfigurator(+1));
       add(moveDownButton_, "sizegroup btns, gapbottom push");
 

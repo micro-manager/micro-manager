@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Insets;
@@ -36,6 +35,7 @@ import org.micromanager.Studio;
 import org.micromanager.internal.script.ScriptPanel;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.TextUtils;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
@@ -77,8 +77,7 @@ public final class ScriptButton extends WidgetPlugin implements SciJavaPlugin {
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/file@2x.png"));
+      return ScaledIcon.get("/org/micromanager/icons/file@2x.png");
    }
 
    @Override
@@ -90,7 +89,7 @@ public final class ScriptButton extends WidgetPlugin implements SciJavaPlugin {
    public JComponent createControl(PropertyMap config) {
       final File file = new File(config.getString("scriptPath", ""));
       Icon icon = studio_.quickAccess().getCustomIcon(config,
-            IconLoader.getIcon("/org/micromanager/icons/file.png"));
+            ScaledIcon.get("/org/micromanager/icons/file.png"));
       String name = TextUtils.truncateFilename(file.getName(), 15);
       // Size it to mostly fill its frame.
       JButton result = new JButton(name, icon) {

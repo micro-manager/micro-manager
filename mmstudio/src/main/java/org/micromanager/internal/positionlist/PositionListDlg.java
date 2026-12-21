@@ -34,7 +34,6 @@ import java.awt.event.MouseListener;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -61,13 +60,13 @@ import org.micromanager.display.internal.event.DataViewerDidBecomeActiveEvent;
 import org.micromanager.display.internal.event.DataViewerWillCloseEvent;
 import org.micromanager.events.StagePositionChangedEvent;
 import org.micromanager.events.XYStagePositionChangedEvent;
-import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.utils.DaytimeNighttime;
 import org.micromanager.internal.utils.EventBusExceptionLogger;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.FileDialogs.FileType;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
@@ -195,8 +194,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
          posTable_.clearSelection();
          updateMarkButtonText();
       });
-      markButton_.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/flag_green.png")));
+      markButton_.setIcon(ScaledIcon.get("/org/micromanager/icons/flag_green.png"));
       markButton_.setText("Mark");
       markButton_.setToolTipText("Adds point with coordinates of current stage position");
       // Separate the layout of the buttons from the layout of the panels to 
@@ -225,8 +223,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
       // move selected row up one row
       final JButton upButton = posListButton(arrowSize, arialSmallFont_);
       upButton.addActionListener(arg0 -> incrementOrderOfSelectedPosition(-1));
-      upButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/arrow_up.png")));
+      upButton.setIcon(ScaledIcon.get("/org/micromanager/icons/arrow_up.png"));
       upButton.setText(""); // "Up"
       upButton.setToolTipText(
             "Move currently selected position up list (positions higher on list are "
@@ -236,8 +233,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
       // move selected row down one row
       final JButton downButton = posListButton(arrowSize, arialSmallFont_);
       downButton.addActionListener(arg0 -> incrementOrderOfSelectedPosition(1));
-      downButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/arrow_down.png")));
+      downButton.setIcon(ScaledIcon.get("/org/micromanager/icons/arrow_down.png"));
       downButton.setText(""); // "Down"
       downButton.setToolTipText(
             "Move currently selected position down list (lower positions on list "
@@ -255,8 +251,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
             mergePositions(event);
          }
       });
-      mergeButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/asterisk_orange.png")));
+      mergeButton.setIcon(ScaledIcon.get("/org/micromanager/icons/asterisk_orange.png"));
       mergeButton.setText("Merge");
       mergeButton.setToolTipText(
             "Select an axis, and set the selected positions' value along that axis to "
@@ -266,31 +261,27 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
       // the Go To button:
       final JButton gotoButton = posListButton(buttonSize, arialSmallFont_);
       gotoButton.addActionListener(arg0 -> goToCurrentPosition());
-      gotoButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/resultset_next.png")));
+      gotoButton.setIcon(ScaledIcon.get("/org/micromanager/icons/resultset_next.png"));
       gotoButton.setText("Go to");
       gotoButton.setToolTipText("Moves stage to currently selected position");
       add(gotoButton);
 
       final JButton refreshButton = posListButton(buttonSize, arialSmallFont_);
       refreshButton.addActionListener(arg0 -> refreshCurrentPosition());
-      refreshButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/arrow_refresh.png")));
+      refreshButton.setIcon(ScaledIcon.get("/org/micromanager/icons/arrow_refresh.png"));
       refreshButton.setText("Refresh");
       add(refreshButton);
 
       final JButton removeButton = posListButton(buttonSize, arialSmallFont_);
       removeButton.addActionListener(arg0 -> removeSelectedPositions());
-      removeButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/cross.png")));
+      removeButton.setIcon(ScaledIcon.get("/org/micromanager/icons/cross.png"));
       removeButton.setText("Remove");
       removeButton.setToolTipText("Removes currently selected position from list");
       add(removeButton);
 
       final JButton setOriginButton = posListButton(buttonSize, arialSmallFont_);
       setOriginButton.addActionListener(arg0 -> calibrate()); //setOrigin();
-      setOriginButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/empty.png")));
+      setOriginButton.setIcon(ScaledIcon.get("/org/micromanager/icons/empty.png"));
       setOriginButton.setText("Set Origin");
       setOriginButton.setToolTipText(
             "Drives X and Y stages back to their original positions and zeros "
@@ -299,8 +290,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
 
       final JButton offsetButton = posListButton(buttonSize, arialSmallFont_);
       offsetButton.addActionListener(arg0 -> offsetPositions());
-      offsetButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/empty.png")));
+      offsetButton.setIcon(ScaledIcon.get("/org/micromanager/icons/empty.png"));
       offsetButton.setText("Add Offset");
       offsetButton.setToolTipText("Add an offset to the selected positions.");
       add(offsetButton);
@@ -314,24 +304,21 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
             clearAllPositions();
          }
       });
-      removeAllButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/delete.png")));
+      removeAllButton.setIcon(ScaledIcon.get("/org/micromanager/icons/delete.png"));
       removeAllButton.setText("Clear All");
       removeAllButton.setToolTipText("Removes all positions from list");
       add(removeAllButton);
 
       final JButton loadButton = posListButton(buttonSize, arialSmallFont_);
       loadButton.addActionListener(arg0 -> loadPositionList());
-      loadButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/empty.png")));
+      loadButton.setIcon(ScaledIcon.get("/org/micromanager/icons/empty.png"));
       loadButton.setText("Load...");
       loadButton.setToolTipText("Load position list");
       add(loadButton, "gaptop 4:push");
 
       final JButton saveAsButton = posListButton(buttonSize, arialSmallFont_);
       saveAsButton.addActionListener(arg0 -> savePositionListAs());
-      saveAsButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/empty.png")));
+      saveAsButton.setIcon(ScaledIcon.get("/org/micromanager/icons/empty.png"));
       saveAsButton.setText("Save As...");
       saveAsButton.setToolTipText("Save position list as");
       add(saveAsButton);
@@ -371,8 +358,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
 
       tileButton_ = posListButton(buttonSize, arialSmallFont_);
       tileButton_.addActionListener(arg0 -> showCreateTileDlg());
-      tileButton_.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/empty.png")));
+      tileButton_.setIcon(ScaledIcon.get("/org/micromanager/icons/empty.png"));
       tileButton_.setText("Create Grid");
       tileButton_.setToolTipText("Open new window to create grid of equally spaced positions");
       add(tileButton_);
@@ -380,8 +366,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
 
       final JButton closeButton = posListButton(buttonSize, arialSmallFont_);
       closeButton.addActionListener(arg0 -> dispose());
-      closeButton.setIcon(new ImageIcon(MMStudio.class.getResource(
-            "/org/micromanager/icons/empty.png")));
+      closeButton.setIcon(ScaledIcon.get("/org/micromanager/icons/empty.png"));
       closeButton.setText("Close");
       add(closeButton, "wrap");
 

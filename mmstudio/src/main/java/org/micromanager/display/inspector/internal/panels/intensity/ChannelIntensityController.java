@@ -1,6 +1,5 @@
 package org.micromanager.display.inspector.internal.panels.intensity;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -32,6 +31,7 @@ import org.micromanager.display.internal.event.DisplayMouseEvent;
 import org.micromanager.display.internal.imagestats.ComponentStats;
 import org.micromanager.display.internal.imagestats.ImageStats;
 import org.micromanager.internal.utils.MustCallOnEDT;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 
 /**
@@ -291,14 +291,14 @@ public final class ChannelIntensityController implements HistogramView.Listener 
    };
 
    private static final Icon[] RGB_ICONS_ACTIVE = new Icon[] {
-         IconLoader.getIcon("/org/micromanager/icons/rgb_red.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_green.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_blue.png")
+         ScaledIcon.get("/org/micromanager/icons/rgb_red.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_green.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_blue.png")
    };
    private static final Icon[] RGB_ICONS_INACTIVE = new Icon[] {
-         IconLoader.getIcon("/org/micromanager/icons/rgb_red_blank.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_green_blank.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_blue_blank.png")
+         ScaledIcon.get("/org/micromanager/icons/rgb_red_blank.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_green_blank.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_blue_blank.png")
    };
 
    private static Icon makeFilledSquareIcon(final Color fill, final Color border,
@@ -306,26 +306,29 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       return new Icon() {
          @Override
          public void paintIcon(java.awt.Component c, Graphics g, int x, int y) {
+            // Same proportions as the 14-pixel R/G/B icons.
+            final int size = getIconWidth();
             g.setColor(fill);
-            g.fillRect(x, y, 14, 14);
+            g.fillRect(x, y, size, size);
             g.setColor(border);
-            g.drawRect(x, y, 13, 13);
+            g.drawRect(x, y, size - 1, size - 1);
             if (withTriangle) {
                // Triangle in top-right corner, matching the R/G/B active icons.
                // Use dark gray to contrast against the white background.
                g.setColor(Color.DARK_GRAY);
-               int[] tx = {x + 7, x + 13, x + 13};
-               int[] ty = {y + 1, y + 1, y + 7};
+               final int half = size / 2;
+               int[] tx = {x + half, x + size - 1, x + size - 1};
+               int[] ty = {y + 1, y + 1, y + size - half};
                g.fillPolygon(tx, ty, 3);
             }
          }
 
          @Override public int getIconWidth()  {
-            return 14;
+            return UiScale.scale(14);
          }
 
          @Override public int getIconHeight() {
-            return 14;
+            return UiScale.scale(14);
          }
 
       };
@@ -423,9 +426,9 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       channelVisibleButton_.setPreferredSize(UiScale.dim(23, 23));
       channelVisibleButton_.setMaximumSize(UiScale.dim(23, 23));
       channelVisibleButton_.setIcon(
-            IconLoader.getIcon("/org/micromanager/icons/eye-out.png"));
+            ScaledIcon.get("/org/micromanager/icons/eye-out.png"));
       channelVisibleButton_.setSelectedIcon(
-            IconLoader.getIcon("/org/micromanager/icons/eye.png"));
+            ScaledIcon.get("/org/micromanager/icons/eye.png"));
       channelVisibleButton_.addActionListener((ActionEvent e) -> handleVisible());
       channelColorSwatch_.addActionListener((ActionEvent e) ->
             handleColor(channelColorSwatch_.getColor()));
@@ -443,7 +446,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       autostretchOnceButton.addActionListener((ActionEvent e) -> handleAutoscale());
 
       histoRangeDownButton_.setMaximumSize(UiScale.dim(20, 20));
-      histoRangeDownButton_.setIcon(IconLoader.getIcon(
+      histoRangeDownButton_.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/triangle_left.png"));
       histoRangeDownButton_.addActionListener((ActionEvent e) -> {
          int index = histoRangeComboBox_.getSelectedIndex();
@@ -452,7 +455,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          }
       });
       histoRangeUpButton_.setMaximumSize(UiScale.dim(20, 20));
-      histoRangeUpButton_.setIcon(IconLoader.getIcon(
+      histoRangeUpButton_.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/triangle_right.png"));
       histoRangeUpButton_.addActionListener((ActionEvent e) -> {
          int index = histoRangeComboBox_.getSelectedIndex();
@@ -489,9 +492,9 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       // TODO This will actually be a popup button!
       intensityLinkButton.setMaximumSize(UiScale.dim(30, 20));
       intensityLinkButton.setMinimumSize(UiScale.dim(30, 20));
-      intensityLinkButton.setIcon(IconLoader.getIcon(
+      intensityLinkButton.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/linkflat.png"));
-      intensityLinkButton.setSelectedIcon(IconLoader.getIcon(
+      intensityLinkButton.setSelectedIcon(ScaledIcon.get(
             "/org/micromanager/icons/linkflat_active.png"));
 
       //updateHistoRangeButtonStates();

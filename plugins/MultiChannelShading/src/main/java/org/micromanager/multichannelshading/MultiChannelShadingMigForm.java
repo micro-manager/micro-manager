@@ -37,7 +37,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.DefaultComboBoxModel;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -57,6 +56,7 @@ import org.micromanager.events.ChannelGroupChangedEvent;
 import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -283,8 +283,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       addButton.setText("Add");
       addButton.setMinimumSize(buttonSize_);
       addButton.setFont(arialSmallFont_);
-      addButton.setIcon(new ImageIcon(getClass().getResource(
-            "/org/micromanager/icons/plus.png")));
+      addButton.setIcon(ScaledIcon.get("/org/micromanager/icons/plus.png"));
       addButton.addActionListener(evt -> {
          shadingTableModel_.addRow();
          updateAddAndRemoveButtons(addButton, removeButton);
@@ -295,8 +294,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       removeButton.setText("Remove");
       removeButton.setMinimumSize(buttonSize_);
       removeButton.setFont(arialSmallFont_);
-      removeButton.setIcon(new ImageIcon(getClass().getResource(
-            "/org/micromanager/icons/minus.png")));
+      removeButton.setIcon(ScaledIcon.get("/org/micromanager/icons/minus.png"));
       removeButton.addActionListener(evt -> {
          shadingTable.stopCellEditing();
          shadingTableModel_.removeRow(shadingTable.getSelectedRows());

@@ -14,7 +14,6 @@
 
 package org.micromanager.display.internal.displaywindow;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.base.Joiner;
 import com.google.common.base.Preconditions;
 import com.google.common.eventbus.Subscribe;
@@ -116,6 +115,7 @@ import org.micromanager.internal.utils.MustCallOnEDT;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.PopupButton;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.ThreadFactoryFactory;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -184,16 +184,16 @@ public final class DisplayUIController implements Closeable, WindowListener,
    private final List<Map.Entry<String, JButton>> axisLockButtons_ =
          new ArrayList<>();
 
-   private static final Icon PLAY_ICON = IconLoader.getIcon(
+   private static final Icon PLAY_ICON = ScaledIcon.get(
          "/org/micromanager/icons/play.png");
-   private static final Icon PAUSE_ICON = IconLoader.getIcon(
+   private static final Icon PAUSE_ICON = ScaledIcon.get(
          "/org/micromanager/icons/pause.png");
-   private static final Icon UNLOCKED_ICON = IconLoader.getIcon(
+   private static final Icon UNLOCKED_ICON = ScaledIcon.get(
          "/org/micromanager/icons/lock_open.png");
    // TODO: Make Icons same size so that they are not moving around when changing
-   private static final Icon BLACK_LOCKED_ICON = IconLoader.getIcon(
+   private static final Icon BLACK_LOCKED_ICON = ScaledIcon.get(
          "/org/micromanager/icons/lock_locked.png");
-   private static final Icon RED_LOCKED_ICON = IconLoader.getIcon(
+   private static final Icon RED_LOCKED_ICON = ScaledIcon.get(
          "/org/micromanager/icons/lock_super.png");
 
    private final Insets buttonInsets_ = new Insets(0, 5, 0, 5);
@@ -515,7 +515,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       buttonPanel.add(fullScreenButton_);
 
       zoomInButton_ = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_in.png"));
+            ScaledIcon.get("/org/micromanager/icons/zoom_in.png"));
       zoomInButton_.setToolTipText("Zoom in");
       zoomInButton_.addActionListener((ActionEvent e) -> {
          zoomIn();
@@ -524,7 +524,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       buttonPanel.add(zoomInButton_);
 
       zoomOutButton_ = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_out.png"));
+            ScaledIcon.get("/org/micromanager/icons/zoom_out.png"));
       zoomOutButton_.setToolTipText("Zoom out");
       zoomOutButton_.addActionListener((ActionEvent e) -> {
          zoomOut();
@@ -745,12 +745,11 @@ public final class DisplayUIController implements Closeable, WindowListener,
                displayController_.getLinkManager(),
                displayController_, axis);
          final JPopupMenu linkPopup = new JPopupMenu();
-         linkButton = PopupButton.create(IconLoader.getIcon(
+         linkButton = PopupButton.create(ScaledIcon.get(
                "/org/micromanager/icons/linkflat.png"), linkPopup);
          linkButton.addPopupButtonListener((PopupButton button) -> {
             linker.updatePopupMenu(linkPopup);
          });
-         linkButton.setDisabledIcon(IconLoader.getDisabledIcon(linkButton.getIcon()));
          Dimension size = new Dimension(3 * height / 2, height);
          linkButton.setMinimumSize(size);
          linkButton.setMaximumSize(size);
@@ -1529,7 +1528,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             fullScreenFrame_.addWindowListener(this);
          }
          fullScreenButton_.setText("Exit Full Screen");
-         fullScreenButton_.setIcon(IconLoader.getIcon(
+         fullScreenButton_.setIcon(ScaledIcon.get(
                "/org/micromanager/icons/windowed.png"));
          fullScreenButton_.setToolTipText("Exit full screen mode");
       } else {
@@ -1545,7 +1544,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             fullScreenFrame_ = null;
          }
          fullScreenButton_.setText(null);
-         fullScreenButton_.setIcon(IconLoader.getIcon(
+         fullScreenButton_.setIcon(ScaledIcon.get(
                "/org/micromanager/icons/fullscreen.png"));
          fullScreenButton_.setToolTipText("View in full screen mode");
       }

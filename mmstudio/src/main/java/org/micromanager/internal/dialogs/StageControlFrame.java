@@ -64,6 +64,7 @@ import org.micromanager.events.internal.InternalShutdownCommencingEvent;
 import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.navigation.UiMovesStageManager;
 import org.micromanager.internal.utils.NumberUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.TextUtils;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -450,12 +451,12 @@ public final class StageControlFrame extends JFrame {
     * one, so the problem is diagnosable.
     */
    private ImageIcon getNativeIcon(String path) {
-      java.net.URL url = getClass().getResource(path);
-      if (url == null) {
+      ImageIcon icon = ScaledIcon.of(getClass().getResource(path));
+      if (icon == null) {
          studio_.logs().logError("Stage Control: icon resource not found: " + path);
          return new ImageIcon();
       }
-      return new ImageIcon(url);
+      return icon;
    }
 
    /**

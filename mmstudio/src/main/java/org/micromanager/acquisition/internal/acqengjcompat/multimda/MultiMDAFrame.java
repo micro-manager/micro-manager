@@ -16,7 +16,6 @@
 
 package org.micromanager.acquisition.internal.acqengjcompat.multimda;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Font;
@@ -52,6 +51,7 @@ import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
@@ -512,7 +512,7 @@ public class MultiMDAFrame extends JFrame {
       JButton afButton = new JButton("Options...");
       afButton.setFont(defaultFont());
       afButton.setToolTipText("Set autofocus options");
-      afButton.setIcon(IconLoader.getIcon(
+      afButton.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/wrench_orange.png"));
       afButton.setMargin(new Insets(2, 5, 2, 5));
       afButton.addActionListener((ActionEvent arg0) -> studio_.app().showAutofocusDialog());

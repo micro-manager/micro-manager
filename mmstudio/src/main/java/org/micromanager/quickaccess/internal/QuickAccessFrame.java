@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -55,6 +54,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
@@ -134,7 +134,7 @@ public final class QuickAccessFrame extends JFrame {
       contentsPanel_.add(controlsPanel_);
 
       configureButton_ = new JToggleButton(
-            IconLoader.getIcon("/org/micromanager/icons/gear.png"));
+            ScaledIcon.get("/org/micromanager/icons/gear.png"));
       configureButton_.setToolTipText("Open the configuration UI for this panel");
       configureButton_.addActionListener(e -> toggleConfigurePanel(configureButton_.isSelected()));
       contentsPanel_.add(configureButton_);
@@ -430,8 +430,8 @@ public final class QuickAccessFrame extends JFrame {
          panel = controlsPanel_;
       }
       SwingUtilities.convertPointFromScreen(p, panel);
-      int cellX = p.x / QuickAccessPlugin.CELL_WIDTH;
-      int cellY = p.y / QuickAccessPlugin.CELL_HEIGHT;
+      int cellX = p.x / QuickAccessPlugin.getCellWidth();
+      int cellY = p.y / QuickAccessPlugin.getCellHeight();
       if (cellX >= numCols_ || cellY >= numRows_ || cellX < 0 || cellY < 0) {
          // Out of bounds.
          return null;
@@ -472,8 +472,7 @@ public final class QuickAccessFrame extends JFrame {
       private Divider curDivider_;
 
       public GridPanel(boolean isConfigurePanel) {
-         super(new SparseGridLayout(QuickAccessPlugin.CELL_WIDTH,
-               QuickAccessPlugin.CELL_HEIGHT));
+         super(new SparseGridLayout());
          isConfigurePanel_ = isConfigurePanel;
          if (isConfigurePanel_) {
             // We need to listen for mouse events that aren't claimed by our
@@ -515,14 +514,14 @@ public final class QuickAccessFrame extends JFrame {
        */
       private Divider getDivider(MouseEvent e) {
          // Find distance to closest column/row, within 10px.
-         int columnDist = (e.getX() + 10) % QuickAccessPlugin.CELL_WIDTH;
-         int rowDist = (e.getY() + 10) % QuickAccessPlugin.CELL_HEIGHT;
+         int columnDist = (e.getX() + 10) % QuickAccessPlugin.getCellWidth();
+         int rowDist = (e.getY() + 10) % QuickAccessPlugin.getCellHeight();
          if (columnDist > 20 && rowDist > 20) {
             // Too far from any grid line.
             return null;
          }
-         int column = (e.getX() + 10) / QuickAccessPlugin.CELL_WIDTH;
-         int row = (e.getY() + 10) / QuickAccessPlugin.CELL_HEIGHT;
+         int column = (e.getX() + 10) / QuickAccessPlugin.getCellWidth();
+         int row = (e.getY() + 10) / QuickAccessPlugin.getCellHeight();
          if (columnDist < rowDist) {
             // Horizontal divider.
             return new Divider(new Point(column, row),
@@ -537,8 +536,8 @@ public final class QuickAccessFrame extends JFrame {
       @Override
       public void paint(Graphics g) {
          super.paint(g);
-         final int cellWidth = QuickAccessPlugin.CELL_WIDTH;
-         final int cellHeight = QuickAccessPlugin.CELL_HEIGHT;
+         final int cellWidth = QuickAccessPlugin.getCellWidth();
+         final int cellHeight = QuickAccessPlugin.getCellHeight();
 
          // Draw any dividers.
          ((Graphics2D) g).setStroke(new BasicStroke(4));
@@ -594,8 +593,8 @@ public final class QuickAccessFrame extends JFrame {
 
       @Override
       public Dimension getPreferredSize() {
-         return new Dimension(numCols_ * QuickAccessPlugin.CELL_WIDTH,
-               numRows_ * QuickAccessPlugin.CELL_HEIGHT);
+         return new Dimension(numCols_ * QuickAccessPlugin.getCellWidth(),
+               numRows_ * QuickAccessPlugin.getCellHeight());
       }
    }
 
@@ -656,9 +655,6 @@ public final class QuickAccessFrame extends JFrame {
          subPanel.add(new JLabel("Open on launch: "), "split 2, span");
          openSelect_ = new JComboBox<>(new String[] {OPEN_NEVER,
                OPEN_ALWAYS, OPEN_REMEMBER});
-         // The OPEN_REMEMBER string is kinda large and blows out the size
-         // of the combobox, so use the OPEN_ALWAYS string to set size.
-         openSelect_.setPrototypeDisplayValue(OPEN_ALWAYS);
          openSelect_.setSelectedItem(OPEN_REMEMBER);
          subPanel.add(openSelect_, "wrap");
 
@@ -695,7 +691,7 @@ public final class QuickAccessFrame extends JFrame {
             name.setFont(GUIUtils.buttonFont());
             iconPanel.add(name, "alignx center");
             buttonsPanel.add(iconPanel,
-                  String.format("alignx center, w %d!, h %d!",
+                  String.format("alignx center, growy, w %d!, hmin %d",
                         QuickAccessPlugin.CELL_WIDTH,
                         QuickAccessPlugin.CELL_HEIGHT));
          }
@@ -768,8 +764,8 @@ public final class QuickAccessFrame extends JFrame {
       public void paint(Graphics g) {
          // HACK: back off from the edges slightly, so the line doesn't
          // get clipped to thinner than it should be.
-         int cellWidth = QuickAccessPlugin.CELL_WIDTH;
-         int cellHeight = QuickAccessPlugin.CELL_HEIGHT;
+         int cellWidth = QuickAccessPlugin.getCellWidth();
+         int cellHeight = QuickAccessPlugin.getCellHeight();
          int x1 = clampX(p1_.x * cellWidth);
          int x2 = clampX(p2_.x * cellWidth);
          int y1 = clampY(p1_.y * cellHeight);
@@ -782,7 +778,7 @@ public final class QuickAccessFrame extends JFrame {
        */
       private int clampX(int x) {
          return Math.max(2,
-               Math.min(numCols_ * QuickAccessPlugin.CELL_WIDTH - 2, x));
+               Math.min(numCols_ * QuickAccessPlugin.getCellWidth() - 2, x));
       }
 
       /**
@@ -790,7 +786,7 @@ public final class QuickAccessFrame extends JFrame {
        */
       private int clampY(int y) {
          return Math.max(2,
-               Math.min(numRows_ * QuickAccessPlugin.CELL_HEIGHT - 2, y));
+               Math.min(numRows_ * QuickAccessPlugin.getCellHeight() - 2, y));
       }
 
       public JSONObject toJSON() throws JSONException {

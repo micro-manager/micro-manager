@@ -26,7 +26,6 @@ import java.awt.Toolkit;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.Icon;
-import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import mmcorej.StrVector;
 import net.miginfocom.swing.MigLayout;
@@ -36,6 +35,7 @@ import org.micromanager.Studio;
 import org.micromanager.data.Coordinates;
 import org.micromanager.data.Image;
 import org.micromanager.data.ProcessorConfigurator;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -60,7 +60,7 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
                FlipperProcessor.R90, FlipperProcessor.R180, FlipperProcessor.R270});
    private static final String EXAMPLE_ICON_PATH =
          "/org/micromanager/icons/R.png";
-   private static final Icon EXAMPLE_ICON = IconLoader.getIcon(EXAMPLE_ICON_PATH);
+   private static final Icon EXAMPLE_ICON = ScaledIcon.get(EXAMPLE_ICON_PATH);
 
    private final int frameXPos_ = 300;
    private final int frameYPos_ = 300;
@@ -267,7 +267,7 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
       testImage = FlipperProcessor.transformImage(studio_, testImage,
             getMirror(), getRotate());
       exampleImageTarget_.setIcon(
-            new ImageIcon(studio_.data().ij().createProcessor(testImage).createImage()));
+            ScaledIcon.of(studio_.data().ij().createProcessor(testImage).createImage()));
    }
 
 

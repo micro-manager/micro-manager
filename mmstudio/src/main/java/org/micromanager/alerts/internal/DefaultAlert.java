@@ -21,7 +21,6 @@
 
 package org.micromanager.alerts.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
@@ -34,6 +33,7 @@ import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.alerts.UpdatableAlert;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 
 public class DefaultAlert extends JPanel implements UpdatableAlert {
@@ -77,7 +77,7 @@ public class DefaultAlert extends JPanel implements UpdatableAlert {
       // This icon based on the public-domain icon at
       // https://commons.wikimedia.org/wiki/File:Echo_bell.svg
       muteButton_ = new JToggleButton(
-            IconLoader.getIcon("/org/micromanager/icons/bell_mute.png"));
+            ScaledIcon.get("/org/micromanager/icons/bell_mute.png"));
       muteButton_.setToolTipText(
             "Mute this message source, so that it will no longer cause the Messages "
                   + "window to be shown if it recurs");
@@ -90,7 +90,7 @@ public class DefaultAlert extends JPanel implements UpdatableAlert {
       header.add(muteButton_, "gapleft push, growx, pushx, width 32!, height 32!");
 
       JButton closeButton = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/cancel_gray.png"));
+            ScaledIcon.get("/org/micromanager/icons/cancel_gray.png"));
       closeButton.addActionListener(new ActionListener() {
          @Override
          public void actionPerformed(ActionEvent e) {

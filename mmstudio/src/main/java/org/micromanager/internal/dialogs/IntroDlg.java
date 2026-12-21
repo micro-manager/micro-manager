@@ -35,6 +35,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 import javax.swing.BorderFactory;
+import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -53,6 +54,8 @@ import org.micromanager.internal.dialogs.introdialogparts.ConfigSelectionUIContr
 import org.micromanager.internal.dialogs.introdialogparts.FastInitializationUIController;
 import org.micromanager.internal.dialogs.introdialogparts.ProfileSelectionUIController;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiRescaler;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.profile.internal.UserProfileAdmin;
 
@@ -73,6 +76,9 @@ public final class IntroDlg extends JDialog {
    private ConfigSelectionUIController configController_;
    private UserProfileAdmin admin_;
    private boolean skipProfileSelection_ = false;
+   private JPanel contentsPanel_;
+   private JLabel introImage_;
+   private JTextArea welcomeTextArea_;
 
    public static String DISCLAIMER_TEXT =
          "This software is distributed free of charge in the hope that it will be useful, "
@@ -126,17 +132,19 @@ public final class IntroDlg extends JDialog {
          ((JPanel) super.getContentPane()).setBorder(BorderFactory.createLineBorder(Color.GRAY));
       }
 
-      JPanel contentsPanel = new JPanel(new MigLayout(
+      final JPanel contentsPanel = new JPanel(new MigLayout(
             new LC().insets("0").gridGap("0", "0")));
       JLabel introImage = new JLabel();
-      if (plugin == null || plugin.getSplashImage() == null) {
-         introImage.setIcon(new ImageIcon(getClass().getResource(
-               "/org/micromanager/icons/splash.gif")));
-      } else {
-         introImage.setIcon(plugin.getSplashImage());
+      Icon splash = plugin == null ? null : plugin.getSplashImage();
+      if (splash == null) {
+         splash = ScaledIcon.get("/org/micromanager/icons/splash.gif");
+      } else if (splash instanceof ImageIcon && !(splash instanceof ScaledIcon)) {
+         splash = ScaledIcon.of(((ImageIcon) splash).getImage());
       }
+      introImage.setIcon(splash);
       introImage.setBorder(new LineBorder(Color.black, 1, false));
-      contentsPanel.add(introImage, new CC().width("pref:pref:pref").pushX().wrap());
+      contentsPanel.add(introImage,
+            new CC().width("pref:pref:pref").pushX().alignX("center").wrap());
 
       final JLabel microscopeManagerLabel = new JLabel();
       microscopeManagerLabel.setFont(UiScale.font(Font.BOLD, 12));
@@ -221,12 +229,32 @@ public final class IntroDlg extends JDialog {
 
       super.setLayout(new MigLayout(new LC().fill().insets("0").gridGap("0", "0")));
       super.getContentPane().add(contentsPanel, new CC().grow().push());
-      super.pack();
+      contentsPanel_ = contentsPanel;
+      introImage_ = introImage;
+      welcomeTextArea_ = welcomeTextArea;
+      // The profile chosen in this dialog may have another UI scale.
+      super.getRootPane().putClientProperty(UiRescaler.PACK_ON_RESCALE, Boolean.TRUE);
+      pack();
 
       super.setLocationRelativeTo(null);
 
       super.toFront();
       super.setVisible(true);
+   }
+
+   @Override
+   public void pack() {
+      if (welcomeTextArea_ != null) {
+         // A wrapping text area only knows its height once it has a width.
+         welcomeTextArea_.setSize(Math.max(UiScale.scale(300),
+               introImage_.getPreferredSize().width - UiScale.scale(10)), Short.MAX_VALUE);
+         contentsPanel_.invalidate();
+         // Again, in case another row makes the dialog wider than the image.
+         welcomeTextArea_.setSize(contentsPanel_.getPreferredSize().width - UiScale.scale(10),
+               Short.MAX_VALUE);
+         contentsPanel_.invalidate();
+      }
+      super.pack();
    }
 
    public boolean okChosen() {

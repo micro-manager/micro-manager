@@ -30,7 +30,6 @@ import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -41,6 +40,7 @@ import javax.swing.border.LineBorder;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.MMVersion;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 
 /**
@@ -130,8 +130,7 @@ public final class AboutDlg extends JDialog {
       getContentPane().add(contactInfoTextArea, "cell 0 4 2 1, w 368!");
 
       final JLabel label = new JLabel();
-      label.setIcon(new ImageIcon(
-            getClass().getResource("/org/micromanager/icons/microscope.gif")));
+      label.setIcon(ScaledIcon.get("/org/micromanager/icons/microscope.gif"));
       getContentPane().add(label, "cell 0 0 1 2");
 
       JTextArea welcomeTextArea = new JTextArea();

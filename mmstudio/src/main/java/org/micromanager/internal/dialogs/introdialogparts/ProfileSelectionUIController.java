@@ -21,7 +21,6 @@
 
 package org.micromanager.internal.dialogs.introdialogparts;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.base.Functions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSortedMap;
@@ -52,6 +51,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.Application;
 import org.micromanager.internal.utils.PopupButton;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.profile.internal.UserProfileAdmin;
 
@@ -159,7 +159,7 @@ public final class ProfileSelectionUIController
       gearMenu.add(gearMenuReadOnlyCheckBox_);
 
       gearButton_ = PopupButton.create(
-            IconLoader.getIcon("/org/micromanager/icons/gear.png"),
+            ScaledIcon.get("/org/micromanager/icons/gear.png"),
             gearMenu);
       gearButton_.setPreferredSize(UiScale.dim(24, 22));
 

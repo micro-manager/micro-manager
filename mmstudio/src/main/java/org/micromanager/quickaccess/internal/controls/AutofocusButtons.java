@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Insets;
@@ -35,6 +34,7 @@ import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 import org.scijava.plugin.Plugin;
@@ -75,8 +75,7 @@ public final class AutofocusButtons extends WidgetPlugin implements SciJavaPlugi
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/binoculars@2x.png"));
+      return ScaledIcon.get("/org/micromanager/icons/binoculars@2x.png");
    }
 
    // We are not actually configurable.
@@ -85,7 +84,7 @@ public final class AutofocusButtons extends WidgetPlugin implements SciJavaPlugi
       JPanel result = new JPanel(new MigLayout("flowx, insets 0, gap 0"));
 
       JButton runButton = new JButton("Run",
-            IconLoader.getIcon("/org/micromanager/icons/binoculars.png")) {
+            ScaledIcon.get("/org/micromanager/icons/binoculars.png")) {
          @Override
          public Dimension getPreferredSize() {
             // Take up under half a cell.
@@ -102,10 +101,10 @@ public final class AutofocusButtons extends WidgetPlugin implements SciJavaPlugi
       });
       runButton.setFont(GUIUtils.buttonFont());
       runButton.setMargin(new Insets(0, 0, 0, 0));
-      result.add(runButton);
+      result.add(runButton, "aligny center");
 
       JButton dialogButton = new JButton("Config",
-            IconLoader.getIcon("/org/micromanager/icons/wrench.png")) {
+            ScaledIcon.get("/org/micromanager/icons/wrench.png")) {
          @Override
          public Dimension getPreferredSize() {
             // Take up half a cell.
@@ -122,7 +121,7 @@ public final class AutofocusButtons extends WidgetPlugin implements SciJavaPlugi
       });
       dialogButton.setFont(GUIUtils.buttonFont());
       dialogButton.setMargin(new Insets(0, 0, 0, 0));
-      result.add(dialogButton);
+      result.add(dialogButton, "aligny center");
 
       return result;
    }

@@ -36,7 +36,6 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Objects;
 import javax.swing.AbstractCellEditor;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -143,9 +142,7 @@ public final class AutofocusPropertyEditor extends JDialog {
 
       final JButton refreshButton = new JButton();
       URL resource = getClass().getResource("/org/micromanager/icons/arrow_refresh.png");
-      if (resource != null) {
-         refreshButton.setIcon(new ImageIcon(resource));
-      }
+      refreshButton.setIcon(ScaledIcon.of(resource));
       refreshButton.setFont(UiScale.font(Font.PLAIN, 10));
       getContentPane().add(refreshButton, "cell 0 0, gapleft 5, w 100!");
       refreshButton.addActionListener(e -> refresh());

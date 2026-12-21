@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Dimension;
 import java.awt.Frame;
@@ -36,6 +35,7 @@ import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.events.LiveModeEvent;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 import org.scijava.plugin.Plugin;
@@ -75,8 +75,7 @@ public final class SnapButton extends WidgetPlugin implements SciJavaPlugin {
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/camera@2x.png"));
+      return ScaledIcon.get("/org/micromanager/icons/camera@2x.png");
    }
 
    // Configuration is just used to determine if we use the "big" button size,
@@ -86,7 +85,7 @@ public final class SnapButton extends WidgetPlugin implements SciJavaPlugin {
    public JComponent createControl(final PropertyMap config) {
       // Make button size mostly fill the cell.
       final JButton result = new JButton("Snap",
-            IconLoader.getIcon("/org/micromanager/icons/camera.png")) {
+            ScaledIcon.get("/org/micromanager/icons/camera.png")) {
          @Override
          public Dimension getPreferredSize() {
             if (config.getBoolean("isBig", false)) {

@@ -1,6 +1,5 @@
 package org.micromanager.orthogonalviewer;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import ij.ImagePlus;
 import java.awt.BorderLayout;
@@ -64,6 +63,7 @@ import org.micromanager.display.internal.imagestats.StatsComputeQueue;
 import org.micromanager.display.overlay.Overlay;
 import org.micromanager.display.overlay.OverlayListener;
 import org.micromanager.display.overlay.OverlaySupport;
+import org.micromanager.internal.utils.ScaledIcon;
 
 /**
  * Orthogonal viewer: shows XY, XZ and YZ slices of a Z-stack dataset.
@@ -1383,7 +1383,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       toolbar.setBackground(DARK_GREY);
 
       JButton zoomInBtn = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_in.png"));
+            ScaledIcon.get("/org/micromanager/icons/zoom_in.png"));
       zoomInBtn.setToolTipText("Zoom in (mouse wheel also works)");
       zoomInBtn.setBackground(Color.WHITE);
       zoomInBtn.addActionListener(new ActionListener() {
@@ -1394,7 +1394,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       });
 
       JButton zoomOutBtn = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_out.png"));
+            ScaledIcon.get("/org/micromanager/icons/zoom_out.png"));
       zoomOutBtn.setToolTipText("Zoom out (mouse wheel also works)");
       zoomOutBtn.setBackground(Color.WHITE);
       zoomOutBtn.addActionListener(new ActionListener() {
@@ -1431,7 +1431,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       gearMenu.add(exportItem);
 
       JButton gearBtn = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/gear.png"));
+            ScaledIcon.get("/org/micromanager/icons/gear.png"));
       gearBtn.setToolTipText("Image tools");
       gearBtn.addActionListener(new ActionListener() {
          @Override

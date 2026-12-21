@@ -1,6 +1,5 @@
 package org.micromanager.internal.menus;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.io.File;
 import java.util.ArrayList;
@@ -21,6 +20,7 @@ import org.micromanager.internal.dialogs.StageControlFrame;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.HotKeysDialog;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.quickaccess.internal.DefaultQuickAccessManager;
 import org.micromanager.quickaccess.internal.QuickAccessPanelEvent;
 
@@ -89,12 +89,12 @@ public final class ToolsMenu {
                boolean state = centerAndDragMenuItem_.isSelected();
                mmStudio_.updateCenterAndDragListener(state);
                String icon = state ? "move_hand_on.png" : "move_hand.png";
-               centerAndDragMenuItem_.setIcon(IconLoader.getIcon(
+               centerAndDragMenuItem_.setIcon(ScaledIcon.get(
                      "/org/micromanager/icons/" + icon));
             },
             getMouseMovesStage());
       String icon = getMouseMovesStage() ? "move_hand_on.png" : "move_hand.png";
-      centerAndDragMenuItem_.setIcon(IconLoader.getIcon(
+      centerAndDragMenuItem_.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/" + icon));
 
       GUIUtils.addMenuItem(toolsMenu, "Stage Position List...",
@@ -196,7 +196,7 @@ public final class ToolsMenu {
    @Subscribe
    public void onMouseMovesStage(MouseMovesStageStateChangeEvent event) {
       String icon = event.isEnabled() ? "move_hand_on.png" : "move_hand.png";
-      centerAndDragMenuItem_.setIcon(IconLoader.getIcon(
+      centerAndDragMenuItem_.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/" + icon));
       centerAndDragMenuItem_.setSelected(event.isEnabled());
    }

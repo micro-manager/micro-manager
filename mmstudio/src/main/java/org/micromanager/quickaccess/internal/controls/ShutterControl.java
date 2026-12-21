@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Frame;
 import java.awt.event.ActionEvent;
@@ -40,6 +39,7 @@ import org.micromanager.events.AutoShutterEvent;
 import org.micromanager.events.GUIRefreshEvent;
 import org.micromanager.events.ShutterEvent;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.quickaccess.WidgetPlugin;
 import org.scijava.plugin.Plugin;
 import org.scijava.plugin.SciJavaPlugin;
@@ -78,8 +78,7 @@ public final class ShutterControl extends WidgetPlugin implements SciJavaPlugin 
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/shutter_open.png"));
+      return ScaledIcon.get("/org/micromanager/icons/shutter_open.png");
    }
 
    // We are not actually configurable; config is ignored.
@@ -164,7 +163,7 @@ public final class ShutterControl extends WidgetPlugin implements SciJavaPlugin 
          }
          path += ".png";
          tooltip += ". Click to open or close the shutter.";
-         icon.setIcon(IconLoader.getIcon(path));
+         icon.setIcon(ScaledIcon.get(path));
          icon.setToolTipText(tooltip);
       } catch (Exception e) {
          studio.logs().logError(e, "Unable to update shutter state display");

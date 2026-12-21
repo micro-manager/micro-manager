@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Dimension;
 import java.awt.Frame;
@@ -38,6 +37,7 @@ import org.micromanager.acquisition.AcquisitionEndedEvent;
 import org.micromanager.acquisition.AcquisitionStartedEvent;
 import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 import org.scijava.plugin.Plugin;
@@ -78,8 +78,7 @@ public final class MDAButtons extends WidgetPlugin implements SciJavaPlugin {
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/film@2x.png"));
+      return ScaledIcon.get("/org/micromanager/icons/film@2x.png");
    }
 
    // We are not actually configurable.
@@ -87,7 +86,7 @@ public final class MDAButtons extends WidgetPlugin implements SciJavaPlugin {
    public JComponent createControl(PropertyMap config) {
       JPanel result = new JPanel(new MigLayout("flowx, insets 0, gap 0"));
       JButton dialogButton = new JButton("<html>Multi-D<br>Acq.</html>",
-            IconLoader.getIcon("/org/micromanager/icons/film.png")) {
+            ScaledIcon.get("/org/micromanager/icons/film.png")) {
          @Override
          public Dimension getPreferredSize() {
             // Take up half a cell.
@@ -104,13 +103,13 @@ public final class MDAButtons extends WidgetPlugin implements SciJavaPlugin {
       });
       dialogButton.setFont(GUIUtils.buttonFont());
       dialogButton.setMargin(new Insets(0, 0, 0, 0));
-      result.add(dialogButton);
+      result.add(dialogButton, "aligny center");
 
       // This runs or stops acquisitions.
       // HACK: the empty icon is a requirement for the button to be small
       // enough to fit into our layout; with no icon, the button is too wide.
       final JButton runButton = new JButton("Acquire!",
-            IconLoader.getIcon("/org/micromanager/icons/empty.png")) {
+            ScaledIcon.get("/org/micromanager/icons/empty.png")) {
          @Override
          public Dimension getPreferredSize() {
             // Take up under half a cell.
@@ -127,7 +126,7 @@ public final class MDAButtons extends WidgetPlugin implements SciJavaPlugin {
          @Subscribe
          public void onAcquisitionStart(AcquisitionStartedEvent event) {
             if (studio_.acquisitions().isOurAcquisition(event.getSource())) {
-               setIcon(IconLoader.getIcon(
+               setIcon(ScaledIcon.get(
                      "/org/micromanager/icons/cancel.png"));
                setText("Stop!");
             }
@@ -165,7 +164,7 @@ public final class MDAButtons extends WidgetPlugin implements SciJavaPlugin {
       });
       runButton.setFont(GUIUtils.buttonFont());
       runButton.setMargin(new Insets(0, 0, 0, 0));
-      result.add(runButton);
+      result.add(runButton, "aligny center");
 
       return result;
    }

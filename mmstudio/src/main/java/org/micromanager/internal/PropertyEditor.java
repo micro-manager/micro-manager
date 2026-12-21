@@ -27,7 +27,6 @@ import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JScrollPane;
@@ -48,6 +47,7 @@ import org.micromanager.internal.utils.PropertyTableData;
 import org.micromanager.internal.utils.PropertyValueCellEditor;
 import org.micromanager.internal.utils.PropertyValueCellRenderer;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.ShowFlags;
 import org.micromanager.internal.utils.ShowFlagsPanel;
 import org.micromanager.internal.utils.UiScale;
@@ -140,8 +140,7 @@ public final class PropertyEditor extends JFrame {
       setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
       final JButton refreshButton = new JButton("Refresh",
-            new ImageIcon(getClass().getResource(
-                  "/org/micromanager/icons/arrow_refresh.png")));
+            ScaledIcon.get("/org/micromanager/icons/arrow_refresh.png"));
 
       Font defaultFont = UiScale.font(Font.PLAIN, 10);
 

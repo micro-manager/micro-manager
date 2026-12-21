@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -51,6 +50,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.ScreenImage;
 import org.micromanager.internal.utils.UiScale;
 import org.micromanager.quickaccess.QuickAccessPlugin;
@@ -195,8 +195,8 @@ public final class DraggableIcon extends JLabel {
    private Image resizeToFit(Image image) {
       int width = image.getWidth(null);
       int height = image.getHeight(null);
-      int maxWidth = QuickAccessPlugin.CELL_WIDTH * widgetSize_.width;
-      int maxHeight = QuickAccessPlugin.CELL_HEIGHT * widgetSize_.height;
+      int maxWidth = QuickAccessPlugin.getCellWidth() * widgetSize_.width;
+      int maxHeight = QuickAccessPlugin.getCellHeight() * widgetSize_.height;
       if (width <= maxWidth && height <= maxHeight) {
          // Image is fine.
          return image;
@@ -255,7 +255,7 @@ public final class DraggableIcon extends JLabel {
             final String iconName = JAR_ICONS[i];
             String iconPath =
                   "/org/micromanager/icons/" + iconName + ".png";
-            addItem(menu, null, "", IconLoader.getIcon(iconPath), i,
+            addItem(menu, null, "", ScaledIcon.get(iconPath), i,
                   new Runnable() {
                      @Override
                      public void run() {

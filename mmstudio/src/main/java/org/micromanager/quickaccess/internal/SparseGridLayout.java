@@ -25,6 +25,7 @@ import java.awt.Dimension;
 import java.awt.LayoutManager2;
 import java.awt.Rectangle;
 import java.util.HashMap;
+import org.micromanager.quickaccess.QuickAccessPlugin;
 
 /**
  * This class does a rigid grid layout that can be sparse (i.e. have gaps) and
@@ -32,16 +33,11 @@ import java.util.HashMap;
  */
 public final class SparseGridLayout implements LayoutManager2 {
    private HashMap<Rectangle, Component> rectToComponent_;
-   // Size of a cell, in pixels.
-   private int cellWidth_;
-   private int cellHeight_;
    // Max length along each axis of the grid.
    private int largestX_ = 0;
    private int largestY_ = 0;
 
-   public SparseGridLayout(int cellWidth, int cellHeight) {
-      cellWidth_ = cellWidth;
-      cellHeight_ = cellHeight;
+   public SparseGridLayout() {
       rectToComponent_ = new HashMap<Rectangle, Component>();
    }
 
@@ -76,7 +72,8 @@ public final class SparseGridLayout implements LayoutManager2 {
 
    @Override
    public Dimension preferredLayoutSize(Container container) {
-      return new Dimension(largestX_ * cellWidth_, largestY_ * cellHeight_);
+      return new Dimension(largestX_ * QuickAccessPlugin.getCellWidth(),
+            largestY_ * QuickAccessPlugin.getCellHeight());
    }
 
    @Override
@@ -91,17 +88,20 @@ public final class SparseGridLayout implements LayoutManager2 {
 
    @Override
    public void layoutContainer(Container container) {
+      // Asked for every time: the cell size follows the UI scale.
+      final int cellWidth = QuickAccessPlugin.getCellWidth();
+      final int cellHeight = QuickAccessPlugin.getCellHeight();
       for (Rectangle r : rectToComponent_.keySet()) {
          Component comp = rectToComponent_.get(r);
          // Horizontally and vertically center the component.
          Dimension size = comp.getPreferredSize();
-         int slopWidth = Math.max(0, (r.width * cellWidth_ - size.width) / 2);
+         int slopWidth = Math.max(0, (r.width * cellWidth - size.width) / 2);
          int slopHeight = Math.max(0,
-               (r.height * cellHeight_ - size.height) / 2);
-         int targetWidth = Math.min(size.width, r.width * cellWidth_);
-         int targetHeight = Math.min(size.height, r.height * cellHeight_);
-         Rectangle bounds = new Rectangle(r.x * cellWidth_ + slopWidth,
-               r.y * cellHeight_ + slopHeight, targetWidth, targetHeight);
+               (r.height * cellHeight - size.height) / 2);
+         int targetWidth = Math.min(size.width, r.width * cellWidth);
+         int targetHeight = Math.min(size.height, r.height * cellHeight);
+         Rectangle bounds = new Rectangle(r.x * cellWidth + slopWidth,
+               r.y * cellHeight + slopHeight, targetWidth, targetHeight);
          comp.setBounds(bounds);
       }
    }

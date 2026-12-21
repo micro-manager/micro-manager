@@ -1,6 +1,5 @@
 package org.micromanager.hcs;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -43,6 +42,7 @@ import org.micromanager.data.MultiWellPlate;
 // should not imitate this practice.
 import org.micromanager.data.internal.DefaultMultiWellPlate;
 import org.micromanager.internal.utils.NumberUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.TextUtils;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
@@ -408,12 +408,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(visitOrderBetweenWells_, "growx");
 
       final JButton refreshButton = new JButton("Refresh",
-            IconLoader.getIcon("/org/micromanager/icons/arrow_refresh.png"));
+            ScaledIcon.get("/org/micromanager/icons/arrow_refresh.png"));
       refreshButton.addActionListener((final ActionEvent e) -> regenerate());
       sidebar.add(refreshButton, "growx, gaptop 14");
 
       final JButton calibrateXyButton = new JButton("Calibrate XY...",
-            IconLoader.getIcon("/org/micromanager/icons/cog.png"));
+            ScaledIcon.get("/org/micromanager/icons/cog.png"));
       calibrateXyButton.addActionListener((final ActionEvent e) -> calibrateXY());
       sidebar.add(calibrateXyButton, "growx");
 
@@ -425,7 +425,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       overWriteMMList_.setSelected(true);
 
       final JButton setPositionListButton = new JButton("Build MM List",
-            IconLoader.getIcon("/org/micromanager/icons/table.png"));
+            ScaledIcon.get("/org/micromanager/icons/table.png"));
       setPositionListButton.addActionListener((final ActionEvent e) -> {
          if (!isCalibratedXY_) {
             studio_.logs().showMessage("Calibrate XY first");
@@ -443,12 +443,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(chckbxThreePt_, "gaptop 14");
 
       JButton btnMarkPt = new JButton("Mark Point",
-            IconLoader.getIcon("/org/micromanager/icons/plus.png"));
+            ScaledIcon.get("/org/micromanager/icons/plus.png"));
       btnMarkPt.addActionListener((ActionEvent arg0) -> markOnePoint());
       sidebar.add(btnMarkPt, "growx");
 
       JButton btnSetThreePt = new JButton("Set 3-Point List",
-            IconLoader.getIcon("/org/micromanager/icons/asterisk_orange.png"));
+            ScaledIcon.get("/org/micromanager/icons/asterisk_orange.png"));
       btnSetThreePt.addActionListener((ActionEvent e) -> setThreePoint());
       sidebar.add(btnSetThreePt, "growx");
       

@@ -14,7 +14,6 @@
 
 package org.micromanager.display.inspector.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.event.MouseAdapter;
@@ -30,6 +29,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.display.inspector.InspectorPanelController;
 import org.micromanager.display.inspector.InspectorPanelListener;
 import org.micromanager.internal.utils.PopupButton;
+import org.micromanager.internal.utils.ScaledIcon;
 
 /**
  * Controller for a section in the inspector window.
@@ -72,7 +72,7 @@ final class InspectorSectionController implements InspectorPanelListener {
       headerLabel_.setForeground(new Color(50, 50, 50));
 
       gearButton_ = PopupButton.create(
-            IconLoader.getIcon("/org/micromanager/icons/gear.png"));
+            ScaledIcon.get("/org/micromanager/icons/gear.png"));
       if (panelController_.getGearMenu() != null) {
          gearButton_.addPopupButtonListener(new PopupButton.Listener() {
             @Override
