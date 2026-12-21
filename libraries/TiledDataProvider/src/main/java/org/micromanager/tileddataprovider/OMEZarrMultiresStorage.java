@@ -53,8 +53,8 @@ import org.micromanager.ndtiffstorage.MultiresNDTiffAPI;
  */
 public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
 
-   private static final String ROW = org.micromanager.ndtiffstorage.NDTiffStorage.ROW_AXIS;
-   private static final String COL = org.micromanager.ndtiffstorage.NDTiffStorage.COL_AXIS;
+   private static final String ROW = TiledDataProviderAPI.ROW_AXIS;
+   private static final String COL = TiledDataProviderAPI.COL_AXIS;
    private static final String AXIS_MAP_KEY = "mmTiledAxisIndex";
    private static final String DISPLAY_SETTINGS_KEY = "mmDisplaySettings";
 
@@ -80,6 +80,34 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
     * Original values (with their type) are preserved for the reverse mapping.
     */
    private final Map<String, List<Object>> axisValues_ = new ConcurrentHashMap<>();
+
+   /** Tile index, decoded-tile cache and compositor behind {@link #getDisplayImage}. */
+   private final TileMosaic mosaic_ = new TileMosaic(new TileMosaic.TileSource() {
+      @Override
+      public Object readPixels(HashMap<String, Object> axes, int resolutionLevel) {
+         OMEZarrImage img = store_.getImage(translate(axes), resolutionLevel);
+         if (img == null || img.pix == null) {
+            return null;
+         }
+         // Absent metadata means the axes matched no stored plane; see getImage.
+         String meta = img.metadataJson;
+         if (meta == null || meta.isEmpty() || "{}".equals(meta.trim())) {
+            return null;
+         }
+         return img.pix;
+      }
+
+      @Override
+      public JSONObject readMetadata(HashMap<String, Object> axes) {
+         return getImageMetadata(axes);
+      }
+
+      @Override
+      public int[] tileSize(HashMap<String, Object> axes, int resolutionLevel) {
+         EssentialImageMetadata em = getEssentialImageMetadata(axes, resolutionLevel);
+         return em == null ? null : new int[] {em.width, em.height};
+      }
+   });
 
    // ---------------------------------------------------------------------------------------
    // Construction
@@ -170,10 +198,12 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
       }
       HashMap<String, Object> original = new HashMap<>(axes);
       axesSet_.add(original);
+      mosaic_.add(original);
       Map<String, Object> translated = translate(original);
       String metaJson = metadata != null ? metadata.toString() : null;
       Future<Void> f = store_.putImage(pixels, metaJson, translated, rgb, bitDepth,
             imageHeight, imageWidth);
+      mosaic_.invalidate(original, f);
       return wrap(f);
    }
 
@@ -356,59 +386,8 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
    @Override
    public TaggedImage getDisplayImage(HashMap<String, Object> axes, int resolutionLevel,
                                       int xOffset, int yOffset, int imageWidth, int imageHeight) {
-      HashMap<String, Object> base = new HashMap<>(axes);
-      base.remove(ROW);
-      base.remove(COL);
-
-      int strideX0 = Math.max(1, tileWidth_ - overlapX_);
-      int strideY0 = Math.max(1, tileHeight_ - overlapY_);
-      int strideXL = Math.max(1, strideX0 >> resolutionLevel);
-      int strideYL = Math.max(1, strideY0 >> resolutionLevel);
-
-      boolean isByte = bitDepth_ <= 8;
-      int n = imageWidth * imageHeight;
-      Object out = isByte ? new byte[n] : new short[n];
-      JSONObject tags = null;
-
-      for (HashMap<String, Object> a : axesSet_) {
-         if (!matchesBase(a, base)) {
-            continue;
-         }
-         Integer row = intOf(a.get(ROW));
-         Integer col = intOf(a.get(COL));
-         if (row == null || col == null) {
-            continue;
-         }
-         TaggedImage tile = getImage(a, resolutionLevel);
-         if (tile == null || tile.pix == null) {
-            continue;
-         }
-         if (tags == null) {
-            tags = tile.tags;
-         }
-         EssentialImageMetadata em = getEssentialImageMetadata(a, resolutionLevel);
-         int tw = em != null ? em.width : (tileWidth_ >> resolutionLevel);
-         int th = em != null ? em.height : (tileHeight_ >> resolutionLevel);
-         // Display seamless (non-overlapping) tiles: show only the center "effective" region of
-         // each stored tile, skipping overlap/2 on the top-left edge, exactly as NDTiff does. This
-         // makes the painted tile the same size as the red stage-position square, which the viewer
-         // draws at (tile - overlap). Blitting the full tile instead paints each frame ~overlap
-         // wider/taller than that square.
-         int overlapXL = Math.max(0, overlapX_ >> resolutionLevel);
-         int overlapYL = Math.max(0, overlapY_ >> resolutionLevel);
-         int srcX0 = overlapXL / 2;
-         int srcY0 = overlapYL / 2;
-         int copyW = Math.min(strideXL, tw - srcX0);
-         int copyH = Math.min(strideYL, th - srcY0);
-         int destX0 = col * strideXL - xOffset;
-         int destY0 = row * strideYL - yOffset;
-         blit(out, imageWidth, imageHeight, tile.pix, tw, th,
-               srcX0, srcY0, copyW, copyH, destX0, destY0, isByte);
-      }
-      if (tags == null) {
-         tags = new JSONObject();
-      }
-      return new TaggedImage(out, tags);
+      return mosaic_.composite(axes, resolutionLevel, xOffset, yOffset, imageWidth, imageHeight,
+            tileWidth_, tileHeight_, overlapX_, overlapY_, bitDepth_ <= 8);
    }
 
    // ---------------------------------------------------------------------------------------
@@ -437,11 +416,13 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
 
    @Override
    public void close() {
+      mosaic_.clearCache();
       store_.close();
    }
 
    @Override
    public void closeAndWait() throws InterruptedException {
+      mosaic_.clearCache();
       store_.closeAndWait();
    }
 
@@ -564,6 +545,7 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
       for (Map<String, Object> intAxes : store_.getAxesSet()) {
          HashMap<String, Object> original = reverseTranslate(intAxes);
          axesSet_.add(original);
+         mosaic_.add(original);
          if (tileWidth_ < 0) {
             org.micromanager.mmomezarr.EssentialImageMetadata e =
                   store_.getEssentialImageMetadata(intAxes, 0);
@@ -594,53 +576,8 @@ public final class OMEZarrMultiresStorage implements MultiresNDTiffAPI {
    // Helpers
    // ---------------------------------------------------------------------------------------
 
-   private static boolean matchesBase(Map<String, Object> candidate, Map<String, Object> base) {
-      for (Map.Entry<String, Object> e : base.entrySet()) {
-         Object v = candidate.get(e.getKey());
-         if (v == null || !v.equals(e.getValue())) {
-            return false;
-         }
-      }
-      return true;
-   }
-
    private static Integer intOf(Object o) {
       return (o instanceof Number) ? ((Number) o).intValue() : null;
-   }
-
-   /**
-    * Copy the sub-rectangle ({@code srcX0,srcY0} .. +{@code copyW,copyH}) of a source tile into the
-    * destination buffer at ({@code destX0,destY0}), clamped to both buffers. The source crop lets
-    * the caller drop the overlap border so composited tiles are seamless.
-    */
-   private static void blit(Object dst, int dstW, int dstH, Object src, int srcW, int srcH,
-                            int srcX0, int srcY0, int copyW, int copyH,
-                            int destX0, int destY0, boolean isByte) {
-      int xStart = Math.max(0, destX0);
-      int yStart = Math.max(0, destY0);
-      int xEnd = Math.min(dstW, destX0 + copyW);
-      int yEnd = Math.min(dstH, destY0 + copyH);
-      for (int y = yStart; y < yEnd; y++) {
-         int srcY = srcY0 + (y - destY0);
-         if (srcY < 0 || srcY >= srcH) {
-            continue;
-         }
-         int srcRow = srcY * srcW;
-         int dstRow = y * dstW;
-         for (int x = xStart; x < xEnd; x++) {
-            int srcX = srcX0 + (x - destX0);
-            if (srcX < 0 || srcX >= srcW) {
-               continue;
-            }
-            int srcIdx = srcRow + srcX;
-            int dstIdx = dstRow + x;
-            if (isByte) {
-               ((byte[]) dst)[dstIdx] = ((byte[]) src)[srcIdx];
-            } else {
-               ((short[]) dst)[dstIdx] = ((short[]) src)[srcIdx];
-            }
-         }
-      }
    }
 
    private static JSONObject parseJson(String s) {

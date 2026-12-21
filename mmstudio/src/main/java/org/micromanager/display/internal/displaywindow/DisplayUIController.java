@@ -90,6 +90,7 @@ import org.micromanager.display.DisplaySettings;
 import org.micromanager.display.DisplayWindowControlsFactory;
 import org.micromanager.display.internal.DefaultComponentDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
+import org.micromanager.display.internal.RgbScaling;
 import org.micromanager.display.internal.animate.AnimationController;
 import org.micromanager.display.internal.displaywindow.imagej.ImageJBridge;
 import org.micromanager.display.internal.displaywindow.imagej.MMImageCanvas;
@@ -197,6 +198,9 @@ public final class DisplayUIController implements Closeable, WindowListener,
    private final Insets buttonInsets_ = new Insets(0, 5, 0, 5);
 
    private ImageJBridge ijBridge_;
+   // ImageJ channel count when display settings were last applied; channels added
+   // after that have no scaling/color/gamma in ImageJ until settings are re-applied.
+   private int appliedChannelCount_ = 0;
 
    // Data display state of the UI (which may lag behind the display
    // controller's notion of what's current)
@@ -832,6 +836,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
          // Still need to ensure ImageJ is informed about axis extents
          if (ijBridge_ != null) {
             ijBridge_.mm2ijEnsureDisplayAxisExtents();
+            applyDisplaySettingsIfChannelsAdded();
          }
          return;
       }
@@ -876,6 +881,14 @@ public final class DisplayUIController implements Closeable, WindowListener,
 
       if (ijBridge_ != null) {
          ijBridge_.mm2ijEnsureDisplayAxisExtents();
+         applyDisplaySettingsIfChannelsAdded();
+      }
+   }
+
+   @MustCallOnEDT
+   private void applyDisplaySettingsIfChannelsAdded() {
+      if (ijBridge_ != null && ijBridge_.getIJNumberOfChannels() > appliedChannelCount_) {
+         applyDisplaySettings(displayController_.getDisplaySettings());
       }
    }
 
@@ -936,8 +949,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       if (!currentPixelSize.equals(cachedPixelSize_)) {
          infoLabel_.setText(this.getInfoString(images));
          ijBridge_.mm2ijSetMetadata();
-         cachedPixelSize_ = images.getRequest().getImage(0).getMetadata()
-               .getPixelSizeUm();
+         cachedPixelSize_ = currentPixelSize;
       }
 
       ijBridge_.mm2ijSetDisplayPosition(nominalCoords);
@@ -1057,6 +1069,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       }
 
       int nChannels = ijBridge_.getIJNumberOfChannels();
+      appliedChannelCount_ = nChannels;
       boolean autostretch = settings.isAutostretchEnabled()
             && displayedImages_ != null;
 
@@ -1096,6 +1109,9 @@ public final class DisplayUIController implements Closeable, WindowListener,
             case RED_HOT:
                ijBridge_.mm2ijSetColorModeLUT(ColorMaps.redHotColorMap());
                break;
+            case INVERTED_GRAYSCALE:
+               ijBridge_.mm2ijSetColorModeLUT(ColorMaps.invertedGrayColorMap());
+               break;
             case SPECTRUM:
             default:
                ijBridge_.mm2ijSetColorModeGrayscale(); // Fallback
@@ -1105,13 +1121,18 @@ public final class DisplayUIController implements Closeable, WindowListener,
          for (int i = 0; i < nChannels; ++i) {
             ChannelDisplaySettings channelSettings
                   = settings.getChannelSettings(i);
-            // Update RememberedSettings for this channel.
-            // We update color only, but unfortunately, we get called here
-            // also when other things change
-            // TODO: should all channeldisplaysetting changes be remembered?
+            // Update RememberedSettings for this channel: the color always, the
+            // other channel settings only if this display asks for it.
+            // Unnamed channels (no ChNames) would otherwise all share one profile key;
+            // use the same fallback name the Inspector shows.
+            String channelName = channelSettings.getName();
+            if (channelName.isEmpty()) {
+               channelName = displayController_.getDataProvider().getSummaryMetadata()
+                     .getSafeChannelName(i);
+            }
             ChannelDisplaySettings rememberedSettings =
                   RememberedDisplaySettings.loadChannel(studio_,
-                        channelSettings.getGroupName(), channelSettings.getName(), null);
+                        channelSettings.getGroupName(), channelName, null);
             if (!rememberedSettings.getColor().equals(channelSettings.getColor())) {
                // To ensure that we do not respond to the event posted by us
                // (which will result in a continuous loop), remember our event
@@ -1124,14 +1145,23 @@ public final class DisplayUIController implements Closeable, WindowListener,
                // is not so clear the current behavior is desirable.
                channelColorEvent_ = new ChannelColorEvent(
                      channelSettings.getGroupName(),
-                     channelSettings.getName(),
+                     channelName,
                      channelSettings.getColor());
                studio_.events().post(channelColorEvent_);
             }
-            RememberedDisplaySettings.storeChannel(studio_,
-                  channelSettings.getGroupName(),
-                  channelSettings.getName(),
-                  channelSettings);
+            if (displayController_.isRememberChannelSettings()) {
+               RememberedDisplaySettings.storeChannel(studio_,
+                     channelSettings.getGroupName(),
+                     channelName,
+                     channelSettings);
+            } else {
+               // Viewers of saved data (and the Snap/Live window, which remembers
+               // its settings per camera itself) only share the channel color.
+               RememberedDisplaySettings.storeChannelColor(studio_,
+                     channelSettings.getGroupName(),
+                     channelName,
+                     channelSettings.getColor());
+            }
 
             ComponentDisplaySettings componentSettings =
                   channelSettings.getComponentSettings(0);
@@ -1140,18 +1170,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             if (!autostretch) {
                ComponentStats cStats = getDisplayedComponentStats(i, 0);
                if (cStats != null && cStats.isFloat()) {
-                  long storedMin = componentSettings.getScalingMinimum();
-                  long storedMax = componentSettings.getScalingMaximum();
-                  int binCount = cStats.getHistogramBinCount();
-                  double binWidth = cStats.getBinWidthDouble();
-                  double rangeMin = cStats.getHistogramRangeMinDouble();
-                  long clampedMax = (storedMax == Long.MAX_VALUE) ? binCount
-                        : Math.min(binCount, storedMax);
-                  long clampedMin = Math.max(0, Math.min(clampedMax - 1, storedMin));
-                  double fMin = rangeMin + clampedMin * binWidth;
-                  double fMax = rangeMin + clampedMax * binWidth;
-                  fMax = Math.max(fMin + binWidth, fMax);
-                  ijBridge_.mm2ijSetFloatIntensityScaling(i, fMin, fMax, false);
+                  applyFloatIntensityScaling(i, componentSettings, cStats, false);
                } else {
                   int max = (int) Math.min(Integer.MAX_VALUE,
                         componentSettings.getScalingMaximum());
@@ -1173,6 +1192,22 @@ public final class DisplayUIController implements Closeable, WindowListener,
             applyAutostretch(displayedImages_, settings);
          }
       } else {
+         // RGB: remember the settings under the channel's RGB key, apart from
+         // the grayscale settings of the same channel (see RememberedDisplaySettings).
+         // As for grayscale, only displays that ask for it do so: viewers of saved
+         // data (and the Snap/Live window, which remembers its settings per camera
+         // itself) must not alter the defaults.
+         if (displayController_.isRememberChannelSettings()) {
+            ChannelDisplaySettings rgbChannelSettings = settings.getChannelSettings(0);
+            String rgbChannelName = rgbChannelSettings.getName();
+            if (rgbChannelName.isEmpty()) {
+               rgbChannelName = displayController_.getDataProvider().getSummaryMetadata()
+                     .getSafeChannelName(0);
+            }
+            RememberedDisplaySettings.storeChannel(studio_,
+                  rgbChannelSettings.getGroupName(), rgbChannelName, rgbChannelSettings,
+                  true);
+         }
          for (int chNr = 0; chNr < nChannels; chNr++) {
             int nComponents = settings.getChannelSettings(0).getNumberOfComponents();
             for (int i = 0; i < nComponents; ++i) {
@@ -1181,25 +1216,12 @@ public final class DisplayUIController implements Closeable, WindowListener,
                boolean defer = i < nComponents - 1;
                ComponentStats cStats = getDisplayedComponentStats(chNr, i);
                if (cStats != null && cStats.isFloat()) {
-                  long storedMin = componentSettings.getScalingMinimum();
-                  long storedMax = componentSettings.getScalingMaximum();
-                  int binCount = cStats.getHistogramBinCount();
-                  double binWidth = cStats.getBinWidthDouble();
-                  double rangeMin = cStats.getHistogramRangeMinDouble();
-                  long clampedMax = (storedMax == Long.MAX_VALUE) ? binCount
-                        : Math.min(binCount, storedMax);
-                  long clampedMin = Math.max(0, Math.min(clampedMax - 1, storedMin));
-                  double fMin = rangeMin + clampedMin * binWidth;
-                  double fMax = rangeMin + clampedMax * binWidth;
-                  fMax = Math.max(fMin + binWidth, fMax);
-                  ijBridge_.mm2ijSetFloatIntensityScaling(i, fMin, fMax, defer);
+                  applyFloatIntensityScaling(i, componentSettings, cStats, defer);
                } else {
-                  int max = Math.min(Integer.MAX_VALUE,
-                        (int) componentSettings.getScalingMaximum());
-                  int min = Math.max(1, (Math.min(max - 1,
-                        (int) componentSettings.getScalingMinimum())));
-                  max = Math.max(min + 1, max);
-                  ijBridge_.mm2ijSetIntensityScaling(i, min, max, defer);
+                  int[] limits = RgbScaling.effectiveLimits(
+                        componentSettings.getScalingMinimum(),
+                        componentSettings.getScalingMaximum());
+                  ijBridge_.mm2ijSetIntensityScaling(i, limits[0], limits[1], defer);
                }
             }
          }
@@ -1209,6 +1231,54 @@ public final class DisplayUIController implements Closeable, WindowListener,
 
       displayController_.setPlaybackSpeedFps(settings.getPlaybackFPS());
 
+   }
+
+   /**
+    * Pushes the scaling range for one component of a float image to ImageJ.
+    *
+    * <p>When the settings carry a real float range (pixel values), it is used directly.
+    * That range is independent of the current image, so the display no longer rescales
+    * itself as one steps through a time lapse.
+    *
+    * <p>Otherwise we fall back to the legacy interpretation, in which the stored longs are
+    * histogram bin indices resolved against the current image's binning. That fallback is
+    * inherently image-dependent, and is kept only for settings saved before the float range
+    * existed.
+    *
+    * @param ijIndex ImageJ channel/component index to apply to
+    * @param componentSettings settings holding the range
+    * @param cStats statistics of the currently displayed image, for the legacy fallback
+    * @param defer whether to defer the ImageJ repaint
+    */
+   @MustCallOnEDT
+   private void applyFloatIntensityScaling(int ijIndex,
+                                           ComponentDisplaySettings componentSettings,
+                                           ComponentStats cStats,
+                                           boolean defer) {
+      double binWidth = cStats.getBinWidthDouble();
+      double fMin;
+      double fMax;
+      if (componentSettings.hasFloatScaling()) {
+         // Already guaranteed non-empty by hasFloatScaling(), and used exactly as stored:
+         // widening it by the current image's bin width would make the range the user set
+         // depend on which image happens to be on screen.
+         fMin = componentSettings.getFloatScalingMinimum();
+         fMax = componentSettings.getFloatScalingMaximum();
+      } else {
+         long storedMin = componentSettings.getScalingMinimum();
+         long storedMax = componentSettings.getScalingMaximum();
+         int binCount = cStats.getHistogramBinCount();
+         double rangeMin = cStats.getHistogramRangeMinDouble();
+         long clampedMax = (storedMax == Long.MAX_VALUE) ? binCount
+               : Math.min(binCount, storedMax);
+         long clampedMin = Math.max(0, Math.min(clampedMax - 1, storedMin));
+         fMin = rangeMin + clampedMin * binWidth;
+         fMax = rangeMin + clampedMax * binWidth;
+         // The bin arithmetic can collapse the range; ImageJ misbehaves when min == max.
+         double minSpan = binWidth > 0.0 ? binWidth : Math.ulp(fMin);
+         fMax = Math.max(fMin + minSpan, fMax);
+      }
+      ijBridge_.mm2ijSetFloatIntensityScaling(ijIndex, fMin, fMax, defer);
    }
 
    @MustCallOnEDT
@@ -1241,6 +1311,12 @@ public final class DisplayUIController implements Closeable, WindowListener,
          }
 
          int nComponents = stats.getNumberOfComponents();
+         if (nComponents > 1
+               && displayController_.isMultiComponentAutostretchManagedExternally()) {
+            // The intensity inspector handles RGB autostretch (it honours the
+            // selected component and white balance).
+            continue;
+         }
          boolean ignoreZeros = settings.isAutoscaleIgnoringZeros();
          for (int compo = 0; compo < nComponents; compo++) {
             long min;
@@ -1288,21 +1364,35 @@ public final class DisplayUIController implements Closeable, WindowListener,
             DefaultComponentDisplaySettings dcds = (DefaultComponentDisplaySettings)
                   settings.getChannelSettings(ch).getComponentSettings(compo);
             if (cStats.isFloat()) {
-               // min/max are actual pixel values from quantile computation.
-               // Pass pixel values directly to ImageJ; store bin indices in dcds for the inspector.
-               double binWidth = cStats.getBinWidthDouble();
-               double rangeMin = cStats.getHistogramRangeMinDouble();
-               long storedMin = binWidth != 0.0
-                     ? Math.max(0L, Math.round((min - rangeMin) / binWidth)) : 0L;
-               long storedMax = binWidth != 0.0
-                     ? Math.max(0L, Math.round((max - rangeMin) / binWidth)) : 0L;
-               dcds.hackScalingMinimum(storedMin);
-               dcds.hackScalingMaximum(storedMax);
-               ijBridge_.mm2ijSetFloatIntensityScaling(ijIndex, (double) min, (double) max, defer);
+               // Recompute the quantiles in pixel values: the long-valued autoscale above
+               // rounds them, which for data spanning less than a unit collapses the range
+               // to 0..1 and then widens it past the data. Storing pixel values also means
+               // switching autostretch off leaves behind a range that is meaningful on its
+               // own rather than a bin index tied to this one image.
+               double fMin;
+               double fMax;
+               if (ignoreZeros) {
+                  fMin = 0.0;
+                  fMax = cStats.getFloatAutoscaleMaxForQuantileIgnoringZeros(q);
+               } else {
+                  double[] fMinMax = new double[2];
+                  cStats.getFloatAutoscaleMinMaxForQuantile(q, fMinMax);
+                  fMin = fMinMax[0];
+                  fMax = fMinMax[1];
+               }
+               dcds.hackFloatScalingMinimum(fMin);
+               dcds.hackFloatScalingMaximum(fMax);
+               ijBridge_.mm2ijSetFloatIntensityScaling(ijIndex, fMin, fMax, defer);
             } else {
                dcds.hackScalingMinimum(min);
                dcds.hackScalingMaximum(max);
-               ijBridge_.mm2ijSetIntensityScaling(ijIndex, (int) min, (int) max, defer);
+               if (nComponents > 1) {
+                  // RGB: same limits as applyDisplaySettings() and the histogram bar
+                  int[] limits = RgbScaling.effectiveLimits(min, max);
+                  ijBridge_.mm2ijSetIntensityScaling(ijIndex, limits[0], limits[1], defer);
+               } else {
+                  ijBridge_.mm2ijSetIntensityScaling(ijIndex, (int) min, (int) max, defer);
+               }
             }
          }
       }

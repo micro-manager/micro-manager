@@ -20,8 +20,8 @@ import org.micromanager.data.internal.DefaultImage;
  */
 public class OMEBigTiffRgbImageProbeTest {
 
-   private static final String ROW = org.micromanager.ndtiffstorage.NDTiffStorage.ROW_AXIS;
-   private static final String COL = org.micromanager.ndtiffstorage.NDTiffStorage.COL_AXIS;
+   private static final String ROW = TiledDataProviderAPI.ROW_AXIS;
+   private static final String COL = TiledDataProviderAPI.COL_AXIS;
    private static final int TILE = 16;
 
    private static byte[] bgraTile(int w, int h) {

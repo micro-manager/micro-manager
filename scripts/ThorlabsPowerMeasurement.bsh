@@ -3,7 +3,7 @@
  *
  * This script automates power measurements with the Thorlabs PM100 power meter.
  * It cycles through channels, sweeps voltage/intensity settings, and measures
- * power at each step. Outputs CSV data and a JPG graph.
+ * power at each step. Outputs CSV data and PNG graphs.
  *
  * Author: Nico Stuurman
  * Date: 2025-12-26
@@ -11,8 +11,11 @@
 
 // ==================== USER CONFIGURATION ====================
 
-// Output directory for CSV and JPG files
+// Output directory for CSV and PNG files
 String outputDir = "E:/Data/PowerMeasurements";
+
+// Microscope name, used in output file names (powerMeasurement_<name>_<timestamp>.csv)
+String microscopeName = "MyMicroscope";
 
 // Power meter device name
 String powerMeterName = "ThorlabsPM100";
@@ -301,11 +304,13 @@ for (int channelIdx = 0; channelIdx < channelConfigs.length; channelIdx++) {
 
 mm.scripter().message("Generating CSV file...");
 
+// Computed once so the CSV and PNG files share the same timestamp
+SimpleDateFormat dateFormat = new SimpleDateFormat("yyMMdd_HHmm");
+String timestamp = dateFormat.format(new Date());
+String filePrefix = outputDir + File.separator + "powerMeasurement_" + microscopeName + "_" + timestamp;
+
 try {
-    // Generate timestamp for filename
-    SimpleDateFormat dateFormat = new SimpleDateFormat("yyMMdd_HHmm");
-    String timestamp = dateFormat.format(new Date());
-    String csvFilename = outputDir + File.separator + "powerMeasurement_" + timestamp + ".csv";
+    String csvFilename = filePrefix + ".csv";
 
     PrintWriter csvWriter = new PrintWriter(new FileWriter(csvFilename));
 
@@ -313,6 +318,7 @@ try {
     SimpleDateFormat fullDateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
     csvWriter.println("# Power Measurement Data");
     csvWriter.println("# Date: " + fullDateFormat.format(new Date()));
+    csvWriter.println("# Microscope: " + microscopeName);
     csvWriter.println("# Channel Group: " + channelGroup);
     csvWriter.println("# Power Meter: " + powerMeterName);
     csvWriter.println("# Measurements per point: " + measurementsPerVoltage);
@@ -348,10 +354,6 @@ try {
 // ==================== GENERATE AND SAVE GRAPHS ====================
 
 mm.scripter().message("Generating graphs...");
-
-// Generate timestamp for filenames
-SimpleDateFormat dateFormat = new SimpleDateFormat("yyMMdd_HHmm");
-String timestamp = dateFormat.format(new Date());
 
 // ========== Combined Plot (All Channels) ==========
 
@@ -391,12 +393,10 @@ try {
         renderer.setSeriesShape(i, shape);
     }
 
-    // Save as JPEG
-    String jpgFilename = outputDir + File.separator + "powerMeasurement_" + timestamp + "_combined.jpg";
-    File jpgFile = new File(jpgFilename);
-    ChartUtils.saveChartAsJPEG(jpgFile, chart, 800, 600);
+    String pngFilename = filePrefix + "_combined.png";
+    ChartUtils.saveChartAsPNG(new File(pngFilename), chart, 800, 600);
 
-    mm.scripter().message("Combined graph saved to: " + jpgFilename);
+    mm.scripter().message("Combined graph saved to: " + pngFilename);
 
 } catch (Exception e) {
     mm.scripter().message("ERROR saving combined graph: " + e.getMessage());
@@ -445,13 +445,10 @@ if (generateSeparatePlots) {
             Ellipse2D.Double shape = new Ellipse2D.Double(-3.0, -3.0, 6.0, 6.0);
             channelRenderer.setSeriesShape(0, shape);
 
-            // Save as JPEG
-            String channelJpgFilename = outputDir + File.separator + "powerMeasurement_" +
-                timestamp + "_" + channelName + ".jpg";
-            File channelJpgFile = new File(channelJpgFilename);
-            ChartUtils.saveChartAsJPEG(channelJpgFile, channelChart, 800, 600);
+            String channelPngFilename = filePrefix + "_" + channelName + ".png";
+            ChartUtils.saveChartAsPNG(new File(channelPngFilename), channelChart, 800, 600);
 
-            mm.scripter().message("  " + channelName + " graph saved to: " + channelJpgFilename);
+            mm.scripter().message("  " + channelName + " graph saved to: " + channelPngFilename);
 
         } catch (Exception e) {
             mm.scripter().message("ERROR saving graph for channel " + channelConfigs[channelIdx][0] + ": " + e.getMessage());

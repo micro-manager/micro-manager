@@ -18,6 +18,7 @@ import ij.process.ShortProcessor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 
 /**
  * Common base implementation for non-LUT (continuous) color modes.
@@ -108,19 +109,7 @@ abstract class AbstractColorModeStrategy implements ColorModeStrategy {
       if (cachedLUTs_.get(index) == null) {
          LUT lut = getLUT(index, getGamma(index));
          if (highlightHiLo_) {
-            byte[] r = new byte[256];
-            byte[] g = new byte[256];
-            byte[] b = new byte[256];
-            lut.getReds(r);
-            lut.getGreens(g);
-            lut.getBlues(b);
-            // Set 0 to blue
-            b[0] = (byte) 0xff;
-            r[0] = g[0] = (byte) 0x00;
-            // Set 255 to red
-            r[255] = (byte) 0xff;
-            g[255] = b[255] = (byte) 0x00;
-            lut = new LUT(r, g, b);
+            lut = ImageUtils.applyHiLoHighlight(lut);
          }
          cachedLUTs_.set(index, lut);
       }
@@ -135,7 +124,31 @@ abstract class AbstractColorModeStrategy implements ColorModeStrategy {
       LUT lut = getCachedLUT(0);
       lut.min = getMinDouble(0);
       lut.max = getMaxDouble(0);
-      imagePlus_.getProcessor().setLut(lut);
+      ImageProcessor proc = imagePlus_.getProcessor();
+      proc.setLut(lut);
+      applyDisplayRangeToFloatProcessor(proc, getMinDouble(0), getMaxDouble(0));
+   }
+
+   /**
+    * Pushes the display range onto a FloatProcessor.
+    *
+    * <p>A FloatProcessor renders from its own min/max rather than from the LUT, and it
+    * recomputes those from the pixel data whenever the pixels are replaced -- which happens
+    * on every frame change. Without this, a float image silently reverts to autoscaling
+    * itself per frame no matter what range was requested.
+    *
+    * @param proc processor to update; ignored unless it is a FloatProcessor
+    * @param min low end of the display range
+    * @param max high end of the display range
+    */
+   private static void applyDisplayRangeToFloatProcessor(ImageProcessor proc,
+                                                         double min, double max) {
+      if (!(proc instanceof FloatProcessor)) {
+         return;
+      }
+      if (max > min) {
+         proc.setMinAndMax(min, max);
+      }
    }
 
    private void applyToCompositeImage() {
@@ -167,7 +180,11 @@ abstract class AbstractColorModeStrategy implements ColorModeStrategy {
       LUT lut = getCachedLUT(channel);
       lut.min = getMinDouble(channel);
       lut.max = getMaxDouble(channel);
-      compositeImage.getProcessor().setLut(lut);
+      ImageProcessor curProc = compositeImage.getProcessor();
+      curProc.setLut(lut);
+      // Also needed in GRAYSCALE mode, where the loop above does not reach this processor.
+      applyDisplayRangeToFloatProcessor(curProc,
+            getMinDouble(channel), getMaxDouble(channel));
    }
 
    protected final void apply() {

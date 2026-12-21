@@ -195,7 +195,17 @@ public class ASIPLogic extends ASITigerBase {
       return getProperty(Properties.EDIT_CELL_UPDATE_AUTO).equals(Values.YES);
    }
 
+   /**
+    * Set the card preset by its code.
+    *
+    * @param code the preset code
+    */
    public void preset(final int code) {
+      // the device adapter has a different name for preset 12 before firmware 3.08
+      if (code == Preset.PRESET_12.toCode() && firmwareVersion() < 3.08) {
+         setProperty(Properties.SET_CARD_PRESET, Preset.PRESET_12_ORIGINAL.toString());
+         return;
+      }
       setProperty(Properties.SET_CARD_PRESET, Preset.fromCode(code));
    }
 
@@ -286,18 +296,19 @@ public class ASIPLogic extends ASITigerBase {
       BNC6_ENABLED("6 - BNC6 enabled", 6),
       BNC7_ENABLED("7 - BNC7 enabled", 7),
       BNC8_ENABLED("8 - BNC8 enabled", 8),
-      BNC5_TO_BNC8_DISABLED("9 - BNC5-BNC8 all disabled", 9),
+      BNC5_TO_BNC8_DISABLED("9 - BNC5-8 all disabled", 9),
       CELL_8_LOW("10 - cell 8 low", 10),
       CELL_8_HIGH("11 - cell 8 high", 11),
+      PRESET_12_ORIGINAL("12 - cell 10 = (TTL1 OR cell 8)", 12), // firmware before 3.08
       PRESET_12("12 - cell 10 = (TTL1 AND cell 8)", 12),
-      PRESET_13("13 - BNC4 source = (TTL3 AND (cell 10 or cell 1))", 13),
+      PRESET_13("13 - BNC4 source = (TTL3 AND (cell 10 OR cell 1))", 13),
       DISPIM_TLL("14 - diSPIM TTL", 14),
       MOD4_COUNTER("15 - mod4 counter", 15),
       MOD3_COUNTER("16 - mod3 counter", 16),
       COUNTER_CLOCK_FALLING_TTL1("17 - counter clock = falling TTL1", 17),
       COUNTER_CLOCK_FALLING_TTL3("18 - counter clock = falling TTL3", 18),
       BNC1_8_ON_9_16("19 - cells 9-16 on BNC1-8", 19),
-      BNC5_8_ON_13_16("20 - cells 13-16 on BNC5-8", 20), // CELLS_13_TO_16_ON_BNC5_TO_BNC8
+      BNC5_8_ON_13_16("20 - cells 13-16 on BNC5-8", 20),
       MOD2_COUNTER("21 - mod2 counter", 21),
       NO_COUNTER("22 - no counter", 22),
       TTL0_7_ON_BNC1_8("23 - TTL0-7 on BNC1-8", 23),
@@ -314,8 +325,30 @@ public class ASIPLogic extends ASITigerBase {
       CELL_11_TRIGGER_DIV_2("34 - cell 11 as trigger/2", 34),
       BNC3_SOURCE_CELL_11("35 - BNC3 source = cell 11", 35),
       CELL_10_EQ_CELL_8("36 - cell 10 = cell 8", 36),
+      BNC1_ENABLED_OF_7("37 - BNC1 enabled of 7", 37),
+      BNC2_ENABLED_OF_7("38 - BNC2 enabled of 7", 38),
+      BNC3_ENABLED_OF_7("39 - BNC3 enabled of 7", 39),
+      BNC4_ENABLED_OF_7("40 - BNC4 enabled of 7", 40),
+      BNC5_ENABLED_OF_7("41 - BNC5 enabled of 7", 41),
+      BNC6_ENABLED_OF_7("42 - BNC6 enabled of 7", 42),
+      BNC7_ENABLED_OF_7("43 - BNC7 enabled of 7", 43),
+      BNC2_4_ENABLED_OF_7("44 - BNC2/4 enabled of 7", 44),
+      BNC3_5_ENABLED_OF_7("45 - BNC3/5 enabled of 7", 45),
+      BNC4_6_ENABLED_OF_7("46 - BNC4/6 enabled of 7", 46),
+      BNC5_7_ENABLED_OF_7("47 - BNC5/7 enabled of 7", 47),
+      BNC1_3_4_ENABLED_OF_7("48 - BNC1/3/4 enabled of 7", 48),
+      BNC2_4_6_ENABLED_OF_7("49 - BNC2/4/6 enabled of 7", 49),
+      NONE_ENABLED_OF_7("50 - None enabled of 7", 50),
       BNC1_8_ON_17_24("51 - cells 17-24 on BNC1-8", 51),
-      BNC3_SOURCE_TTL5("52 - BNC3 source = TTL5", 52);
+      BNC3_SOURCE_TTL5("52 - BNC3 source = TTL5", 52),
+      BNC1_6_ENABLED_OF_7("53 - BNC1/6 enabled of 7", 53),
+      BNC1_4_6_ENABLED_OF_7("54 - BNC1/4/6 enabled of 7", 54),
+      BNC1_4_ENABLED_OF_7("55 - BNC1/4 enabled of 7", 55),
+      BNC2_5_ENABLED_OF_7("56 - BNC2/5 enabled of 7", 56),
+      BNC3_6_ENABLED_OF_7("57 - BNC3/6 enabled of 7", 57),
+      BNC1_5_ENABLED_OF_7("58 - BNC1/5 enabled of 7", 58),
+      BNC2_6_ENABLED_OF_7("59 - BNC2/6 enabled of 7", 59),
+      MOD3_COUNTER_PRESET_60("60 - mod3 counter", 60);
 
       private final String text_;
       private final int code_;
@@ -323,8 +356,11 @@ public class ASIPLogic extends ASITigerBase {
       private static final Map<String, Preset> stringToEnum =
             Stream.of(values()).collect(Collectors.toMap(Object::toString, e -> e));
 
+      // PRESET_12 and PRESET_12_ORIGINAL share code 12; preset(int) picks by firmware version
       private static final Map<Integer, String> presets =
-            Stream.of(values()).collect(Collectors.toMap(Preset::toCode, Object::toString));
+            Stream.of(values())
+                  .filter(p -> p != PRESET_12_ORIGINAL)
+                  .collect(Collectors.toMap(Preset::toCode, Object::toString));
 
       Preset(final String text, final int code) {
          text_ = text;
@@ -478,7 +514,7 @@ public class ASIPLogic extends ASITigerBase {
    }
 
    public enum SaveSettings {
-      X("X - reload factory default on startup to card"),
+      X("X - reload factory defaults on startup to card"),
       Y("Y - restore last saved settings from card"),
       Z("Z - save settings to card (partial)"),
       NO_ACTION("no action"),

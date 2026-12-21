@@ -116,6 +116,8 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
    // and ALL stats results (including scrollbar navigation) post the
    // accumulated histogram. Set to true for the entire explore session.
    private volatile boolean accumulateMode_ = false;
+   // {row, column} whose metadata the Inspector shows, or null for the latest tile.
+   private volatile int[] selectedTile_ = null;
 
    // Set of channel indices whose next stats result should be merged into the
    // accumulator. Replaces the old single boolean to correctly handle multiple
@@ -144,6 +146,11 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
    // Reusable fullHist buffer per channel (render thread only).
    // Key: TiledDataViewer channel name. Value: long[] of length rawHist.length + 2.
    private final HashMap<String, long[]> fullHistBuffers_ = new HashMap<>();
+
+   // Last real metadata bit depth per channel (render thread only). Routing images are often
+   // synthetic placeholders with no metadata, so this is the fallback; the raw histogram length
+   // is not usable as one (it reflects container size, not significant bits).
+   private final HashMap<String, Integer> lastKnownBitDepth_ = new HashMap<>();
 
    // Last channel axis value seen by onTiledDataViewerImageChanged, used to detect channel scrolls.
    private Object prevChannelAxisValue_ = null;
@@ -479,24 +486,23 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       if (position == null) {
          return images;
       }
-      // Fetch one image per active channel
+      // Callers (e.g. Plane Metadata) treat the first image as the one shown, so
+      // the channel selected on the slider goes first.
+      final int[] tile = selectedTile_;
+      Image current = dataProvider_.getFullResImageAtPosition(position, tile);
+      if (current != null) {
+         images.add(current);
+      }
       List<String> channels = axesBridge_.getChannelNames();
       DisplaySettings ds = getDisplaySettings();
       for (int i = 0; i < channels.size(); i++) {
          boolean visible = (i < ds.getNumberOfChannels())
                ? ds.isChannelVisible(i) : true;
-         if (!visible) {
+         if (!visible || (current != null && i == position.getChannel())) {
             continue;
          }
          Coords chCoords = position.copyBuilder().channel(i).build();
-         Image img = dataProvider_.getImage(chCoords);
-         if (img != null) {
-            images.add(img);
-         }
-      }
-      // If no multi-channel data, try getting the image at exact position
-      if (images.isEmpty()) {
-         Image img = dataProvider_.getImage(position);
+         Image img = dataProvider_.getFullResImageAtPosition(chCoords, tile);
          if (img != null) {
             images.add(img);
          }
@@ -598,11 +604,10 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Post the event on the EDT
       SwingUtilities.invokeLater(() -> {
          postEvent(ImageStatsChangedEvent.create(finalResult));
-         // Post DisplayDidShowImageEvent so the Inspector "Plane Metadata" panel updates.
-         List<Image> imgs = finalResult.getRequest().getImages();
-         if (!imgs.isEmpty()) {
-            postEvent(DefaultDisplayDidShowImageEvent.create(this, imgs, imgs.get(0)));
-         }
+         // Let the Inspector "Plane Metadata" panel follow the displayed channel. Not the
+         // stats images: they are pyramid-level copies without the per-image metadata.
+         final Coords shownPosition = getDisplayPosition();
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       });
       return MIN_REPAINT_PERIOD_NS;
    }
@@ -798,23 +803,36 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
                      new byte[1], 1, 1, 1, 1, coords,
                      studio_.data().metadataBuilder().build());
             }
+            // Must match what submitStatsRequest()/ImageStatsProcessor bins by, or the
+            // Inspector's histogram range flips between the two stats sources.
+            Integer realBitDepth = routingImg.getMetadata() != null
+                  ? routingImg.getMetadata().getBitDepth() : null;
+            if (realBitDepth != null) {
+               lastKnownBitDepth_.put(channelName, realBitDepth);
+            } else {
+               realBitDepth = lastKnownBitDepth_.get(channelName);
+            }
+            if (realBitDepth == null) {
+               // No real image seen for this channel yet; skip rather than guess. A later
+               // render or submitStatsRequest() fills it in.
+               continue;
+            }
             int[][] compHists = componentHists.get(channelName);
             if (compHists != null) {
                // RGB channel: build one ComponentStats per colour component (R, G, B)
                // so the Inspector detects numComponents=3 and shows the RGBW controls.
                ComponentStats[] compStats = new ComponentStats[3];
                for (int c = 0; c < 3; c++) {
-                  final int fc = c;
-                  long[] buf = fullHistBuffers_.computeIfAbsent(
-                        channelName + "_" + c, k -> new long[compHists[fc].length + 2]);
-                  compStats[c] = buildComponentStatsFromRawHistogram(compHists[c], buf);
+                  long[] buf = histBuffer(channelName + "_" + c,
+                        compHists[c].length, realBitDepth);
+                  compStats[c] = buildComponentStatsFromRawHistogram(
+                        compHists[c], buf, realBitDepth);
                }
                validStats.add(ImageStats.create(validImages.size(),
                      compStats[0], compStats[1], compStats[2]));
             } else {
-               long[] buf = fullHistBuffers_.computeIfAbsent(
-                     channelName, k -> new long[rawHist.length + 2]);
-               ComponentStats cs = buildComponentStatsFromRawHistogram(rawHist, buf);
+               long[] buf = histBuffer(channelName, rawHist.length, realBitDepth);
+               ComponentStats cs = buildComponentStatsFromRawHistogram(rawHist, buf, realBitDepth);
                validStats.add(ImageStats.create(validImages.size(), cs));
             }
             validImages.add(routingImg);
@@ -859,12 +877,47 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
    }
 
    /**
+    * Bin count (as a power of 2) for a channel: the smaller of the real bit depth and the
+    * pixel array's container size, so 8 significant bits packed into a short[] bins as 8.
+    *
+    * @param realBitDepth metadata bit depth, or null if unknown; the container size is used then.
+    */
+   private static int effectiveBinCountPowerOf2(int rawHistLength, Integer realBitDepth) {
+      int containerBitDepth = rawHistLength <= 256 ? 8 : 16;
+      if (realBitDepth == null || realBitDepth >= containerBitDepth) {
+         return containerBitDepth;
+      }
+      return realBitDepth;
+   }
+
+   /**
+    * Reusable fullHist buffer for a channel, reallocated when the effective bit depth changes
+    * (computeIfAbsent would keep a stale size forever).
+    */
+   private long[] histBuffer(String key, int rawHistLength, Integer realBitDepth) {
+      int neededLen = (1 << effectiveBinCountPowerOf2(rawHistLength, realBitDepth)) + 2;
+      long[] buf = fullHistBuffers_.get(key);
+      if (buf == null || buf.length != neededLen) {
+         buf = new long[neededLen];
+         fullHistBuffers_.put(key, buf);
+      }
+      return buf;
+   }
+
+   /**
     * Builds a ComponentStats from a raw pixel histogram (one entry per pixel value).
-    * binWidthPowerOf2=0 means bin width=1, so getAutoscaleMinMaxForQuantile returns
-    * actual pixel values matching ImageMaker's pixel-value space.
+    *
+    * <p>Follows {@code PowerOf2BinMapper}: bit depth defines the range {@code [0, 2^depth - 1]}
+    * directly, so values are binned unshifted and anything beyond the range clips into the
+    * overflow bin.
+    *
+    * @param realBitDepth see {@link #effectiveBinCountPowerOf2}; {@code fullHist} must already
+    *                     be sized for it, e.g. via {@link #histBuffer}.
     */
    private static ComponentStats buildComponentStatsFromRawHistogram(
-            int[] rawHist, long[] fullHist) {
+            int[] rawHist, long[] fullHist, Integer realBitDepth) {
+      int binCountPowerOf2 = effectiveBinCountPowerOf2(rawHist.length, realBitDepth);
+      int numBins = 1 << binCountPowerOf2;
       // fullHist has out-of-range bins at indices 0 and length-1 (ComponentStats convention).
       // Zero pixel values (unacquired/black tiles) go into fullHist[1] (rawHist[0]).
       // We zero that bin out so that getQuantile() ignores them when computing the
@@ -885,7 +938,9 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
             // so quantile computation ignores them (same as "ignore zeros" mode).
             continue;
          }
-         fullHist[v + 1] = count;
+         // Bin width 1; out-of-range values clip into the overflow bin rather than wrapping.
+         int bin = v < numBins ? (v + 1) : (fullHist.length - 1);
+         fullHist[bin] += count;
          if (count > 0) {
             maximum = v;
             if (minimum < 0) {
@@ -917,6 +972,7 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
             .maximum(maximum)
             .sum(Math.round(sum))
             .sumOfSquares(Math.round(sumOfSquares))
+            .bitDepth(binCountPowerOf2)
             .build();
    }
 
@@ -933,9 +989,22 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       viewerInitialized_ = true;
       // Convert axes to Coords and update display position
       Object newChannel = axes.get(TiledDataViewer.CHANNEL_AXIS);
-      boolean channelChanged = newChannel != null && !newChannel.equals(prevChannelAxisValue_);
-      prevChannelAxisValue_ = newChannel;
-      Coords newPosition = axesBridge_.tiledDataViewerToCoords(axes);
+      final boolean channelChanged =
+            newChannel != null && !newChannel.equals(prevChannelAxisValue_);
+      if (newChannel != null) {
+         prevChannelAxisValue_ = newChannel;
+      }
+      // The hook passes only the axes that moved (possibly none): keep the others.
+      Coords moved = axesBridge_.tiledDataViewerToCoords(axes);
+      Coords current = getDisplayPosition();
+      Coords newPosition = moved;
+      if (current != null) {
+         Coords.Builder builder = current.copyBuilder();
+         for (String axis : axes.keySet()) {
+            builder.index(axis, moved.getIndex(axis));
+         }
+         newPosition = builder.build();
+      }
       setDisplayPosition(newPosition);
 
       // In grayscale mode the channel scrollbar selects which channel renders.
@@ -946,6 +1015,12 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
             && channelChanged) {
          pushRenderSettings(getDisplaySettings());
          tiledDataViewer_.update();
+      }
+
+      // Not tied to the stats below: those are skipped while autostretch is off.
+      if (current == null || !current.equals(newPosition)) {
+         final Coords shownPosition = newPosition;
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       }
 
       // Skip redundant stats when accumulate mode has a pending new-image
@@ -960,6 +1035,50 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // block TiledDataViewer's render thread
       final Coords statsPosition = newPosition;
       statsExecutor_.submit(() -> submitStatsRequest(statsPosition));
+   }
+
+   @Override
+   public void selectTile(int row, int column) {
+      selectedTile_ = new int[] {row, column};
+      if (closed_) {
+         return;
+      }
+      final Coords position = getDisplayPosition();
+      statsExecutor_.submit(() -> postShownImageEvent(position));
+   }
+
+   @Override
+   public void clearSelectedTile() {
+      selectedTile_ = null;
+      if (closed_) {
+         return;
+      }
+      final Coords position = getDisplayPosition();
+      statsExecutor_.submit(() -> postShownImageEvent(position));
+   }
+
+   /**
+    * Posts a DisplayDidShowImageEvent for the full-resolution image of the channel (and
+    * z/time) at {@code position}, so the Plane Metadata/Comments panels show that plane.
+    */
+   private void postShownImageEvent(Coords position) {
+      if (closed_ || position == null) {
+         return;
+      }
+      try {
+         Image image = dataProvider_.getFullResImageAtPosition(position, selectedTile_);
+         if (image == null) {
+            return;
+         }
+         final List<Image> images = Collections.singletonList(image);
+         SwingUtilities.invokeLater(() -> {
+            if (!closed_) {
+               postEvent(DefaultDisplayDidShowImageEvent.create(this, images, image));
+            }
+         });
+      } catch (IOException e) {
+         // Non-critical: the metadata panel keeps showing the previous plane
+      }
    }
 
    private void submitStatsRequest(Coords position) {
@@ -1064,14 +1183,18 @@ public final class TiledDataViewerDataViewer extends AbstractDataViewer
       // Delay submission until after pending EDT tasks (e.g. histogram panel
       // creation from DataProviderHasNewImageEvent) so panels exist first.
       SwingUtilities.invokeLater(() -> {
-         // Use channel=0 as the nominal display position for the request;
-         // the Inspector routes each ImageStats to its panel via the individual
-         // image coords, not the request's nominal position.
-         Coords nominalPosition = tagged.get(0).getCoords();
-         setDisplayPosition(nominalPosition);
+         // The Inspector routes each ImageStats via the image coords, not the request's
+         // nominal position; keep the slider's channel so Plane Metadata stays on it.
+         Coords nominalPosition = getDisplayPosition();
+         if (nominalPosition == null) {
+            nominalPosition = tagged.get(0).getCoords();
+            setDisplayPosition(nominalPosition);
+         }
          ImageStatsRequest request = ImageStatsRequest.create(
                nominalPosition, tagged, BoundsRectAndMask.unselected());
          computeQueue_.submitRequest(request);
+         final Coords shownPosition = nominalPosition;
+         statsExecutor_.submit(() -> postShownImageEvent(shownPosition));
       });
    }
 

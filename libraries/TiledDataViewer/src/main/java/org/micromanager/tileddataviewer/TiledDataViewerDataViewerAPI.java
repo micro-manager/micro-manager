@@ -115,4 +115,20 @@ public interface TiledDataViewerDataViewerAPI extends DataViewer {
     *     interrupting an acquisition (e.g. a read-only viewer).
     */
    TiledDataViewerExploreControls getExploreControls();
+
+   /**
+    * Make the Inspector's per-image panels (Plane Metadata, Comments) show this tile. Without
+    * a selection, or when the tile has no image, they show the most recently arrived tile.
+    *
+    * @param row    tile row
+    * @param column tile column
+    */
+   default void selectTile(int row, int column) {
+   }
+
+   /**
+    * Undo {@link #selectTile(int, int)}.
+    */
+   default void clearSelectedTile() {
+   }
 }

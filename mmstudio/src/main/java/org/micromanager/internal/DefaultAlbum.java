@@ -107,7 +107,7 @@ public final class DefaultAlbum implements Album {
       */
       if (mustCreateNew) {
          // Need to create a new album.
-         createNewAlbum(curChannel);
+         createNewAlbum(curChannel, image.getNumComponents() > 1);
       }
 
       Coords newCoords = createAlbumCoords(image);
@@ -188,7 +188,7 @@ public final class DefaultAlbum implements Album {
       */
       if (mustCreateNew) {
          // Need to create a new album.
-         createNewAlbum(curChannel);
+         createNewAlbum(curChannel, image.getNumComponents() > 1);
       }  
 
       Coords newCoords = createAlbumCoords(image);
@@ -258,7 +258,7 @@ public final class DefaultAlbum implements Album {
       return result;
    }
 
-   private void createNewAlbum(String curChannel)throws IOException {
+   private void createNewAlbum(String curChannel, boolean rgb) throws IOException {
       store_ = studio_.data().createRAMDatastore();
 
       try {
@@ -288,7 +288,7 @@ public final class DefaultAlbum implements Album {
                RememberedDisplaySettings.loadChannel(studio_,
                      store_.getSummaryMetadata().getChannelGroup(),
                      store_.getSummaryMetadata().getSafeChannelName(ch),
-                     Color.white));
+                     Color.white, rgb));
       }
       display_ = studio_.displays().createDisplay(store_, null, displaySettingsBuilder.build());
       display_.setWindowPositionKey(DefaultDisplayManager.ALBUM_DISPLAY);

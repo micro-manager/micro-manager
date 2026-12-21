@@ -27,6 +27,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingWorker;
 import javax.swing.filechooser.FileNameExtensionFilter;
+import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.diagnostics.ProblemReport;
 import org.micromanager.internal.diagnostics.ProblemReportFormatter;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -43,6 +44,7 @@ public final class ProblemReportController {
     */
 
    private static ProblemReportController instance_;
+   private static final String LAST_SAVE_DIR_KEY = "LastSaveDirectory";
 
    private static int checkForInterruptedReport(boolean userInitiated) {
       ProblemReport report = loadLeftoverReport();
@@ -370,13 +372,18 @@ public final class ProblemReportController {
       textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
       textArea.setCaretPosition(0);
 
+      JDialog dialog = new JDialog(frame_, "Problem Report", false);
+
       JButton saveButton = new JButton("Save...");
-      saveButton.addActionListener(e -> saveReport(report));
+      saveButton.addActionListener(e -> {
+         if (saveReport(report, dialog)) {
+            dialog.dispose();
+         }
+      });
 
       JPanel buttonPanel = new JPanel();
       buttonPanel.add(saveButton);
 
-      JDialog dialog = new JDialog(frame_, "Problem Report", false);
       URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
          dialog.setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
@@ -389,10 +396,16 @@ public final class ProblemReportController {
       dialog.setVisible(true);
    }
 
-   private void saveReport(String report) {
+   private boolean saveReport(String report, java.awt.Component parent) {
       JFileChooser chooser = new JFileChooser();
       chooser.setDialogTitle("Save Problem Report");
-      chooser.setSelectedFile(new File("MMProblemReport.txt"));
+      File lastDir = getLastSaveDirectory();
+      if (lastDir != null) {
+         chooser.setCurrentDirectory(lastDir);
+         chooser.setSelectedFile(new File(lastDir, "MMProblemReport.txt"));
+      } else {
+         chooser.setSelectedFile(new File("MMProblemReport.txt"));
+      }
       chooser.setFileFilter(new FileNameExtensionFilter("Text files (*.txt)", "txt"));
       URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
@@ -411,19 +424,63 @@ public final class ProblemReportController {
             @Override public void ancestorMoved(javax.swing.event.AncestorEvent e) {}
          });
       }
-      if (chooser.showSaveDialog(frame_) != JFileChooser.APPROVE_OPTION) {
-         return;
-      }
-      File file = chooser.getSelectedFile();
-      if (!file.getName().contains(".")) {
-         file = new File(file.getPath() + ".txt");
+      File file;
+      while (true) {
+         if (chooser.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return false;
+         }
+         file = chooser.getSelectedFile();
+         if (!file.getName().contains(".")) {
+            file = new File(file.getPath() + ".txt");
+         }
+         if (!file.exists()) {
+            break;
+         }
+         int answer = JOptionPane.showConfirmDialog(parent,
+               "File " + file.getName() + " already exists. Overwrite?",
+               "Save Problem Report", JOptionPane.YES_NO_CANCEL_OPTION,
+               JOptionPane.WARNING_MESSAGE);
+         if (answer == JOptionPane.YES_OPTION) {
+            break;
+         }
+         if (answer != JOptionPane.NO_OPTION) {
+            return false;
+         }
       }
       try (FileWriter fw = new FileWriter(file)) {
          fw.write(report);
       } catch (IOException ex) {
-         JOptionPane.showMessageDialog(frame_,
+         JOptionPane.showMessageDialog(parent,
                "Failed to save report: " + ex.getMessage(),
                "Save Error", JOptionPane.ERROR_MESSAGE);
+         return false;
       }
+      // Later description edits set this again via markDescriptionModified().
+      hasContent_ = false;
+      setLastSaveDirectory(file.getAbsoluteFile().getParentFile());
+      return true;
+   }
+
+   private static File getLastSaveDirectory() {
+      MMStudio studio = MMStudio.getInstance();
+      if (studio == null) {
+         return null;
+      }
+      String path = studio.profile().getSettings(ProblemReportController.class)
+            .getString(LAST_SAVE_DIR_KEY, null);
+      if (path == null || path.isEmpty()) {
+         return null;
+      }
+      File dir = new File(path);
+      return dir.isDirectory() ? dir : null;
+   }
+
+   private static void setLastSaveDirectory(File dir) {
+      MMStudio studio = MMStudio.getInstance();
+      if (studio == null || dir == null) {
+         return;
+      }
+      studio.profile().getSettings(ProblemReportController.class)
+            .putString(LAST_SAVE_DIR_KEY, dir.getAbsolutePath());
    }
 }

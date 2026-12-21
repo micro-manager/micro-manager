@@ -54,7 +54,11 @@ public final class DefaultRewritableDatastore extends DefaultDatastore
       if (isFrozen_.get()) {
          throw new DatastoreFrozenException();
       }
-      bus_.post(new DefaultNewSummaryMetadataEvent(metadata));
+      // Send synchronously, as DefaultDatastore does, so that storage has the new
+      // summary metadata before this returns, and therefore before the next
+      // putImage(). Posting on the asynchronous bus let the storage receive it
+      // while an image was being added.
+      syncBus_.post(new DefaultNewSummaryMetadataEvent(metadata));
    }
 
    @Override

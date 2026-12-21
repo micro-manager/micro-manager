@@ -112,6 +112,17 @@ public interface TiledDataViewerAPI {
    void close();
 
    /**
+    * Waits until a closing viewer no longer reads from its data source, so that the caller can
+    * safely finalize, close or delete the underlying storage.
+    *
+    * @param timeoutMs longest time to wait, in milliseconds
+    * @return false when the viewer was still rendering (or had not started closing) in time
+    */
+   default boolean awaitRenderingStopped(long timeoutMs) {
+      return true;
+   }
+
+   /**
     * Redraw current image and any overlay.
     */
    void update();

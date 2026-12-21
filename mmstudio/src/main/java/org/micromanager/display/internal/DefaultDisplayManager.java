@@ -34,6 +34,7 @@ import org.micromanager.PropertyMap;
 import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.UserProfile;
+import org.micromanager.data.Coords;
 import org.micromanager.data.DataProvider;
 import org.micromanager.data.Datastore;
 import org.micromanager.data.DatastoreClosingEvent;
@@ -383,9 +384,12 @@ public final class DefaultDisplayManager extends DataViewerListener implements D
          DisplaySettings displaySettings = DefaultDisplaySettings
                .getSavedDisplaySettings(displaySettingsFile);
          if (displaySettings == null) {
+            Image anyImage = store.getAnyImage();
             displaySettings = RememberedDisplaySettings.loadDefaultDisplaySettings(
                   studio_,
-                  store.getSummaryMetadata());
+                  store.getSummaryMetadata(),
+                  store.getNextIndex(Coords.CHANNEL),
+                  anyImage != null && anyImage.getNumComponents() > 1);
          } else {
             displaySettings = RememberedDisplaySettings.fixMissingInfo(displaySettings,
                   store.getSummaryMetadata());

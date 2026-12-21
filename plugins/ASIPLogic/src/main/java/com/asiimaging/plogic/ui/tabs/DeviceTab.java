@@ -124,7 +124,7 @@ public class DeviceTab extends Panel {
             + "This will query the controller and update the tabs.</html>");
       cmbTriggerSource_.setToolTipText("<html>Set the <b>" + ASIPLogic.Properties.TRIGGER_SOURCE
             + "</b> property to the selected item.</html>");
-      cbxRefreshProperties_.setToolTipText("<html>Set the <b>"
+      cbxEditCellUpdateAuto_.setToolTipText("<html>Set the <b>"
             + ASIPLogic.Properties.EDIT_CELL_UPDATE_AUTO + "</b> property to <b>"
             + ASIPLogic.Values.YES + "</b> or <b>" + ASIPLogic.Values.NO + "</b>.</html>");
       cbxRefreshProperties_.setToolTipText("<html>Set the <b>"
@@ -143,7 +143,7 @@ public class DeviceTab extends Panel {
       btnSaveJson_.setToolTipText(
             "Save the Physical I/O and Logic Cells of the selected PLogic device to JSON.");
       btnLoadJson_.setToolTipText(
-            "Load settings from a JSON files and send serial commands to the controller.");
+            "Load settings from a JSON file and send serial commands to the controller.");
       btnRefresh_.setToolTipText("Send serial commands to the controller to update the "
             + "Logic Cells and Physical I/O tabs.");
 
@@ -320,6 +320,7 @@ public class DeviceTab extends Panel {
          final int nextIndex = cmbSelectDevice_.getSelectedIndex();
          model_.selectedIndex(nextIndex);
          tab_.getFrame().setDeviceLabel(cmbSelectDevice_.getSelected()); // update ui
+         tab_.getFrame().getProgressBar().setRange(0, model_.plc().numCells() + 16);
          // update the logic cells tab based on the number of cells only
          // if the number of cells has changed, PLOGIC_16 => PLOGIC_24
          if (model_.numCellsEqual(prevIndex, nextIndex)) {
@@ -427,7 +428,7 @@ public class DeviceTab extends Panel {
 
          @Override
          protected Void doInBackground() {
-            model_.studio().logs().logMessage("Finished Sending PLogic Program");
+            model_.studio().logs().logMessage("Start Sending PLogic Program");
             model_.isUpdating(true);
 
             // set plc state from json

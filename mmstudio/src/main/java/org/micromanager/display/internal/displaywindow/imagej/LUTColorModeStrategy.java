@@ -11,6 +11,7 @@ import ij.CompositeImage;
 import ij.process.LUT;
 import java.awt.Color;
 import net.imglib2.display.ColorTable8;
+import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 
 /**
  * @author mark
@@ -41,26 +42,7 @@ class LUTColorModeStrategy extends AbstractColorModeStrategy {
    @Override
    protected LUT getLUT(int index, double gamma) {
       // Note: Same LUT for any index
-      int len = rLUT_.length;
-      if (gamma == 1.0) { // Intentionally exact equivalence
-         return new LUT(8, len, rLUT_, gLUT_, bLUT_);
-      }
-      int retlen = 256;
-      byte[] r = new byte[retlen];
-      byte[] g = new byte[retlen];
-      byte[] b = new byte[retlen];
-      for (int i = 0; i < retlen; ++i) {
-         // Linear interpolation
-         double j = Math.pow((double) i / (retlen - 1), gamma) * (len - 1);
-         int m = (int) Math.floor(j);
-         int n = (int) Math.ceil(j);
-         double p = j - m;
-         double q = n - j;
-         r[i] = (byte) Math.round(p * rLUT_[m] + q * rLUT_[n]);
-         g[i] = (byte) Math.round(p * gLUT_[m] + q * gLUT_[n]);
-         b[i] = (byte) Math.round(p * bLUT_[m] + q * bLUT_[n]);
-      }
-      return new LUT(8, len, r, g, b);
+      return ImageUtils.makeGammaLUT(rLUT_, gLUT_, bLUT_, gamma);
    }
 
    @Override

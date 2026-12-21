@@ -290,7 +290,7 @@ public class SquareWaveDisplayPanel extends Panel {
          // cell 1: start delay
          plc.pointerPosition(cellAddr);
          plc.cellType(ASIPLogic.CellType.DELAY_NRT);
-         plc.cellConfig(startDelay_); // duration
+         plc.cellConfig(startDelay_); // delay
          plc.cellInput(1, triggerAddress_ + addrEdge); // trigger
          plc.cellInput(2, useDefaultClockSource_
                ? (addrInvert + addrEdge) : (clockSource_ + addrEdge)); // clock
@@ -312,7 +312,7 @@ public class SquareWaveDisplayPanel extends Panel {
          // cell 3: low time counter
          plc.pointerPosition(cellAddr);
          plc.cellType(ASIPLogic.CellType.DELAY_NRT);
-         plc.cellConfig(pulseDelay_); // duration
+         plc.cellConfig(pulseDelay_); // delay
          plc.cellInput(1, (cellAddr - 1) + addrInvert + addrEdge); // trigger
          plc.cellInput(2, useDefaultClockSource_
                ? (addrInvert + addrEdge) : (clockSource_ + addrEdge)); // clock
