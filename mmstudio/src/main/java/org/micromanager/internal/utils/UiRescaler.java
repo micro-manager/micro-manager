@@ -3,8 +3,10 @@ package org.micromanager.internal.utils;
 import java.awt.Canvas;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Frame;
 import java.awt.Rectangle;
 import java.awt.Window;
 import java.util.HashMap;
@@ -217,7 +219,7 @@ public final class UiRescaler {
          if (window.isMinimumSizeSet()) {
             window.setMinimumSize(scale(window.getMinimumSize(), ratio));
          }
-         window.setSize(scale(window.getWidth(), ratio), scale(window.getHeight(), ratio));
+         setSize(window, scale(window.getWidth(), ratio), scale(window.getHeight(), ratio));
          return;
       }
       invalidateTree(window);
@@ -248,7 +250,31 @@ public final class UiRescaler {
             sizesAfter[0].width, sizesAfter[0].height,
             sizesBefore[1].width, sizesBefore[1].height,
             sizesAfter[1].width, sizesAfter[1].height));
+      setSize(window, width, height);
+   }
+
+   private static void setSize(Window window, int width, int height) {
+      if (JavaUtils.isMac() && !isResizable(window)) {
+         // The macOS look-and-feel does not size its controls (buttons,
+         // checkboxes, the title bar) in proportion to the font, so a window
+         // scaled down by the ratio can be too small for its contents. The
+         // user can not correct that in a window of fixed size.
+         window.invalidate();
+         Dimension preferred = window.getPreferredSize();
+         width = Math.max(width, preferred.width);
+         height = Math.max(height, preferred.height);
+      }
       window.setSize(width, height);
+   }
+
+   private static boolean isResizable(Window window) {
+      if (window instanceof Dialog) {
+         return ((Dialog) window).isResizable();
+      }
+      if (window instanceof Frame) {
+         return ((Frame) window).isResizable();
+      }
+      return true;
    }
 
    /**

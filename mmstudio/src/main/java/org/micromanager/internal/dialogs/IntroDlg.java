@@ -132,8 +132,15 @@ public final class IntroDlg extends JDialog {
          ((JPanel) super.getContentPane()).setBorder(BorderFactory.createLineBorder(Color.GRAY));
       }
 
-      final JPanel contentsPanel = new JPanel(new MigLayout(
-            new LC().insets("0").gridGap("0", "0")));
+      LC contentsConstraints = new LC().insets("0").gridGap("0", "0");
+      if (IJ.isMacOSX()) {
+         // On macOS, MigLayout lets buttons extend beyond their cell by the
+         // blank margin that the Aqua look-and-feel paints around them. With
+         // insets of zero that puts the edges of the buttons outside of the
+         // dialog, so keep the buttons within their cells here.
+         contentsConstraints.noVisualPadding();
+      }
+      final JPanel contentsPanel = new JPanel(new MigLayout(contentsConstraints));
       JLabel introImage = new JLabel();
       Icon splash = plugin == null ? null : plugin.getSplashImage();
       if (splash == null) {
