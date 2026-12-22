@@ -57,6 +57,7 @@ import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -110,8 +111,8 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
             }
          }
       );
-      arialSmallFont_ = new Font("Arial", Font.PLAIN, 12);
-      buttonSize_ = new Dimension(70, 21);
+      arialSmallFont_ = UiScale.font(Font.PLAIN, 12);
+      buttonSize_ = UiScale.dim(70, 21);
 
       final JButton addButton = mcsButton(buttonSize_, arialSmallFont_);
       final JButton removeButton = mcsButton(buttonSize_, arialSmallFont_);
@@ -128,7 +129,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 375, 375);
+      super.setBounds(100, 100, UiScale.scale(375), UiScale.scale(375));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(),
             processorName.isEmpty() ? null : processorName);
 
@@ -243,7 +244,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       final JScrollPane scrollPane = new JScrollPane() {
          @Override
          public Dimension getPreferredSize() {
-            return new Dimension(550, 150);
+            return UiScale.dim(550, 150);
          }
       };
       super.add(scrollPane, "span 5 2, grow, push");
