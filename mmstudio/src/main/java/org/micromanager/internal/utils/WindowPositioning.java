@@ -274,7 +274,7 @@ public final class WindowPositioning {
       private enum ProfileKey {
          WINDOW_LOCATION,
          WINDOW_BOUNDS,
-         // UI font scale factor in effect when WINDOW_BOUNDS was saved
+         // UI scale factor in effect when WINDOW_BOUNDS was saved
          BOUNDS_UI_SCALE,
       }
 
@@ -381,7 +381,7 @@ public final class WindowPositioning {
                if (bounds == null) {
                   break; // Nothing saved; keep the window's own bounds.
                }
-               // A size saved under a different UI font scale no longer
+               // A size saved under a different UI scale no longer
                // fits the window's contents; adjust it proportionally.
                float savedScale = pmap.getFloat(
                      ProfileKey.BOUNDS_UI_SCALE.name(), 1.0f);

@@ -93,22 +93,23 @@ public interface ApplicationSkin {
    SkinMode getSkin();
 
    /**
-    * Sets the scale factor for fonts in the user interface, and stores it in
-    * the user profile. A factor of 1.0 gives the default size. Windows that
-    * are already open are adjusted on a best-effort basis; a window that
-    * does not adjust completely will do so when it is opened again.
+    * Sets the scale factor for the user interface (fonts, and the sizes of
+    * controls and windows along with them), and stores it in the user
+    * profile. A factor of 1.0 gives the default size. Windows that are
+    * already open are adjusted on a best-effort basis; a window that does
+    * not adjust completely will do so when it is opened again.
     *
     * @param factor Scale factor; limited to the range 0.5 to 3.0.
     */
-   default void setFontScale(float factor) {
+   default void setUiScale(float factor) {
    }
 
    /**
-    * Returns the font scale factor stored in the current user profile.
+    * Returns the user interface scale factor stored in the current user profile.
     *
-    * @return scale factor for user interface fonts (1.0 is the default size).
+    * @return scale factor for the user interface (1.0 is the default size).
     */
-   default float getFontScale() {
+   default float getUiScale() {
       return 1.0f;
    }
 

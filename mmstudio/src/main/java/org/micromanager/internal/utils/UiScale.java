@@ -17,7 +17,7 @@ import net.miginfocom.layout.PlatformDefaults;
 import net.miginfocom.swing.SwingComponentWrapper;
 
 /**
- * Application-wide UI font scale.
+ * Application-wide user interface scale.
  *
  * <p>A single factor (1.0 = unchanged) is applied to the default fonts of the
  * installed look-and-feel and to MigLayout's logical pixel size, so that
@@ -27,16 +27,16 @@ import net.miginfocom.swing.SwingComponentWrapper;
  * factor too.
  *
  * <p>The factor is stored in the user profile (see
- * {@link org.micromanager.ApplicationSkin#setFontScale(float)}). For testing,
+ * {@link org.micromanager.ApplicationSkin#setUiScale(float)}). For testing,
  * the system property {@value #PROPERTY} (e.g.
- * {@code -Dmm.ui.fontscale=1.25}) overrides the stored value.
+ * {@code -Dmm.uiscale=1.25}) overrides the stored value.
  *
  * <p>Applying the factor affects windows created afterwards. Fonts should
  * therefore be requested when a component is built, not cached in static
  * fields.
  */
 public final class UiScale {
-   public static final String PROPERTY = "mm.ui.fontscale";
+   public static final String PROPERTY = "mm.uiscale";
    public static final float MIN_FACTOR = 0.5f;
    public static final float MAX_FACTOR = 3.0f;
 
@@ -49,7 +49,7 @@ public final class UiScale {
    }
 
    /**
-    * Returns the font scale factor in effect (1.0 = look-and-feel default).
+    * Returns the UI scale factor in effect (1.0 = look-and-feel default).
     */
    public static float getFactor() {
       return factor_;

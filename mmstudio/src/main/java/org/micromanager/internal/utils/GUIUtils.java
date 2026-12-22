@@ -73,7 +73,7 @@ import javax.swing.table.TableCellEditor;
 public final class GUIUtils {
    /**
     * Returns the (small) font used for buttons in compact control panels.
-    * Follows the UI font scale, so request it when building the component
+    * Follows the UI scale, so request it when building the component
     * rather than caching it.
     */
    public static Font buttonFont() {

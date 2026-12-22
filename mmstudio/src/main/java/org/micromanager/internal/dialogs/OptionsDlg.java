@@ -219,25 +219,25 @@ public final class OptionsDlg extends JDialog {
       });
 
       // Offer the usual steps, plus the current value if it is not one of them.
-      final java.util.TreeSet<Integer> fontPercentages = new java.util.TreeSet<>(
+      final java.util.TreeSet<Integer> uiPercentages = new java.util.TreeSet<>(
             java.util.Arrays.asList(80, 90, 100, 110, 125, 150, 175, 200));
-      final int currentFontPercentage =
-            Math.round(mmStudio_.app().skin().getFontScale() * 100.0f);
-      fontPercentages.add(currentFontPercentage);
-      final JComboBox<String> comboFontSize = new JComboBox<>();
-      for (int percentage : fontPercentages) {
-         comboFontSize.addItem(percentage + "%");
+      final int currentUiPercentage =
+            Math.round(mmStudio_.app().skin().getUiScale() * 100.0f);
+      uiPercentages.add(currentUiPercentage);
+      final JComboBox<String> comboUiSize = new JComboBox<>();
+      for (int percentage : uiPercentages) {
+         comboUiSize.addItem(percentage + "%");
       }
-      comboFontSize.setSelectedItem(currentFontPercentage + "%");
-      comboFontSize.setToolTipText("Size of text in Micro-Manager windows. "
+      comboUiSize.setSelectedItem(currentUiPercentage + "%");
+      comboUiSize.setToolTipText("Size of text and controls in Micro-Manager windows. "
             + "Close and reopen a window if it does not adjust completely.");
-      comboFontSize.addActionListener((ActionEvent e) -> {
-         String selected = (String) comboFontSize.getSelectedItem();
+      comboUiSize.addActionListener((ActionEvent e) -> {
+         String selected = (String) comboUiSize.getSelectedItem();
          float factor = Integer.parseInt(selected.replace("%", "")) / 100.0f;
-         if (factor == mmStudio_.app().skin().getFontScale()) {
+         if (factor == mmStudio_.app().skin().getUiScale()) {
             return;
          }
-         mmStudio_.app().skin().setFontScale(factor);
+         mmStudio_.app().skin().setUiScale(factor);
       });
 
       startupScriptFile_ = new JTextField(ScriptPanel.getStartupScript(mmStudio_));
@@ -337,8 +337,8 @@ public final class OptionsDlg extends JDialog {
 
       super.add(new JLabel("Display Background:"), "split 2, gapright push");
       super.add(comboDisplayBackground_, "wrap");
-      super.add(new JLabel("Font Size:"), "split 2, gapright push");
-      super.add(comboFontSize, "wrap");
+      super.add(new JLabel("User Interface Size:"), "split 2, gapright push");
+      super.add(comboUiSize, "wrap");
       super.add(showBackgroundWindow, "wrap");
 
       super.add(new JSeparator(), "wrap");

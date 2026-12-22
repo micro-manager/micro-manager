@@ -50,8 +50,8 @@ public final class DaytimeNighttime implements ApplicationSkin {
    // Key into the user's profile for the current display mode.
    private static final String BACKGROUND_MODE =
          "current window style (as per ApplicationSkin.SkinMode)";
-   // Key into the user's profile for the UI font scale factor.
-   private static final String FONT_SCALE = "UI font scale factor";
+   // Key into the user's profile for the UI scale factor.
+   private static final String UI_SCALE = "UI scale factor";
    // List of keys to UIManager.put() method for setting the background color
    // look and feel. Selected from this page:
    // http://alvinalexander.com/java/java-uimanager-color-keys-list
@@ -192,10 +192,10 @@ public final class DaytimeNighttime implements ApplicationSkin {
    @Override
    public void setSkin(SkinMode mode) {
       // This method is called whenever a user profile becomes active, so it
-      // is also the place to bring the font scale in line with the profile.
-      float fontScale = getFontScale();
-      if (fontScale != UiScale.getFactor()) {
-         applyFontScale(fontScale);
+      // is also the place to bring the UI scale in line with the profile.
+      float uiScale = getUiScale();
+      if (uiScale != UiScale.getFactor()) {
+         applyUiScale(uiScale);
       }
       setMode(mode, true);
       storeSkin(mode);
@@ -310,14 +310,14 @@ public final class DaytimeNighttime implements ApplicationSkin {
    }
 
    @Override
-   public void setFontScale(float factor) {
+   public void setUiScale(float factor) {
       factor = UiScale.clamp(factor);
-      studio_.profile().getSettings(DaytimeNighttime.class).putFloat(FONT_SCALE, factor);
-      applyFontScale(factor);
+      studio_.profile().getSettings(DaytimeNighttime.class).putFloat(UI_SCALE, factor);
+      applyUiScale(factor);
    }
 
    // Applies the scale to windows opened from now on and to those that exist.
-   private static void applyFontScale(float factor) {
+   private static void applyUiScale(float factor) {
       final float before = UiScale.fontSize(1.0f);
       // Windows are measured under the old scale, which only the EDT may do.
       final Map<Window, Dimension[]> sizesBefore = SwingUtilities.isEventDispatchThread()
@@ -335,9 +335,9 @@ public final class DaytimeNighttime implements ApplicationSkin {
    }
 
    @Override
-   public float getFontScale() {
+   public float getUiScale() {
       return UiScale.clamp(studio_.profile().getSettings(DaytimeNighttime.class)
-            .getFloat(FONT_SCALE, 1.0f));
+            .getFloat(UI_SCALE, 1.0f));
    }
 
    /**
