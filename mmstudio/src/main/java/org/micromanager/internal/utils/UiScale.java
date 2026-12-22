@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import javax.swing.JPanel;
+import javax.swing.JTable;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
@@ -199,6 +200,36 @@ public final class UiScale {
     */
    public static Rectangle bounds(int x, int y, int width, int height) {
       return new Rectangle(scale(x), scale(y), scale(width), scale(height));
+   }
+
+   /**
+    * Makes the rows of a table at least as high as its font needs. A plain
+    * JTable keeps a fixed pixel row height regardless of its font; call this
+    * after setting the table's font.
+    */
+   public static void fitRowHeight(JTable table) {
+      Font font = table.getFont();
+      if (font != null) {
+         table.setRowHeight(Math.max(scale(16), table.getFontMetrics(font).getHeight()));
+      }
+   }
+
+   /**
+    * Returns a pixel length that was saved in the user profile, converted
+    * from the scale factor it was saved under to the current one.
+    *
+    * @param savedPixels   the saved length; zero or less if none was saved
+    * @param savedFactor   value of {@link #getFactor()} when it was saved
+    * @param defaultPixels unscaled length to use if none was saved
+    */
+   public static int restore(int savedPixels, float savedFactor, int defaultPixels) {
+      if (savedPixels <= 0) {
+         return scale(defaultPixels);
+      }
+      if (savedFactor <= 0.0f || Float.isNaN(savedFactor)) {
+         return savedPixels;
+      }
+      return Math.round(savedPixels * factor_ / savedFactor);
    }
 
    private static Font defaultFont() {

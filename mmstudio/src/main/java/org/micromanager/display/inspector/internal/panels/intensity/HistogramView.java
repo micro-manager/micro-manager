@@ -225,8 +225,9 @@ public final class HistogramView extends JPanel {
 
    private HistogramView() {
       super.setOpaque(true);
-      super.setMinimumSize(new Dimension(2 * HORIZONTAL_MARGIN + MIN_GRAPH_WIDTH,
-            2 * VERTICAL_MARGIN + MIN_GRAPH_HEIGHT));
+      super.setMinimumSize(new Dimension(
+            2 * UiScale.scale(HORIZONTAL_MARGIN) + UiScale.scale(MIN_GRAPH_WIDTH),
+            2 * UiScale.scale(VERTICAL_MARGIN) + UiScale.scale(MIN_GRAPH_HEIGHT)));
    }
 
    public void addListener(Listener listener) {
@@ -563,9 +564,10 @@ public final class HistogramView extends JPanel {
    private Rectangle getGraphRect() {
       if (graphRect_ == null) {
          Rectangle bounds = getBounds();
-         graphRect_ = new Rectangle(HORIZONTAL_MARGIN, VERTICAL_MARGIN,
-               bounds.width - 2 * HORIZONTAL_MARGIN,
-               bounds.height - 2 * VERTICAL_MARGIN);
+         graphRect_ = new Rectangle(
+               UiScale.scale(HORIZONTAL_MARGIN), UiScale.scale(VERTICAL_MARGIN),
+               bounds.width - 2 * UiScale.scale(HORIZONTAL_MARGIN),
+               bounds.height - 2 * UiScale.scale(VERTICAL_MARGIN));
       }
       return graphRect_;
    }
@@ -585,7 +587,7 @@ public final class HistogramView extends JPanel {
          int x = (int) getScalingHandlePos(component, top);
          int y = top ? rect.y : rect.y + rect.height;
 
-         final int s = LUT_HANDLE_SIZE;
+         final int s = UiScale.scale(LUT_HANDLE_SIZE);
          if (top) {
             scalingMaxHandleRect_ = new Rectangle(x, y - s, s, s);
          } else {
@@ -620,11 +622,12 @@ public final class HistogramView extends JPanel {
                getFont().deriveFont(UiScale.fontSize(INTENSITY_FONT_POINTS)));
          int width = metrics.stringWidth(text);
          if (top) {
-            x += drawOnLeftOfHandle ? -width - 1 : LUT_HANDLE_SIZE;
-            scalingMaxLabelRect_ = new Rectangle(x, 0, width, VERTICAL_MARGIN);
+            x += drawOnLeftOfHandle ? -width - 1 : UiScale.scale(LUT_HANDLE_SIZE);
+            scalingMaxLabelRect_ = new Rectangle(x, 0, width, UiScale.scale(VERTICAL_MARGIN));
          } else {
-            x += drawOnLeftOfHandle ? -width - LUT_HANDLE_SIZE : 2;
-            scalingMinLabelRect_ = new Rectangle(x, rect.y + rect.height, width, VERTICAL_MARGIN);
+            x += drawOnLeftOfHandle ? -width - UiScale.scale(LUT_HANDLE_SIZE) : 2;
+            scalingMinLabelRect_ = new Rectangle(x, rect.y + rect.height, width,
+                  UiScale.scale(VERTICAL_MARGIN));
          }
       }
       return top ? scalingMaxLabelRect_ : scalingMinLabelRect_;
@@ -653,7 +656,7 @@ public final class HistogramView extends JPanel {
          float yFrac = (float) Math.pow(0.5, gamma_);
          int y = Math.round(frequencyFractionToGraphYPos(yFrac));
 
-         int s = GAMMA_HANDLE_RADIUS;
+         int s = UiScale.scale(GAMMA_HANDLE_RADIUS);
          gammaHandleRect_ = new Rectangle(x - s, y - s, 2 * s, 2 * s);
       }
       return gammaHandleRect_;
@@ -803,7 +806,7 @@ public final class HistogramView extends JPanel {
       }
       g2d.drawString(text, x, graphBottomRight.y + metrics.getAscent());
       rangeMaxLabelRect_ = new Rectangle(x, graphBottomRight.y,
-            metrics.stringWidth(text), VERTICAL_MARGIN);
+            metrics.stringWidth(text), UiScale.scale(VERTICAL_MARGIN));
    }
 
    private void drawRangeMinLabel(Graphics2D g) {
@@ -843,7 +846,7 @@ public final class HistogramView extends JPanel {
       }
       g2d.drawString(text, x, rect.y + rect.height + metrics.getAscent());
       rangeMinLabelRect_ = new Rectangle(x, rect.y + rect.height,
-            metrics.stringWidth(text), VERTICAL_MARGIN);
+            metrics.stringWidth(text), UiScale.scale(VERTICAL_MARGIN));
    }
 
    private void drawComponentGraph(int component, Graphics2D g) {
@@ -902,7 +905,7 @@ public final class HistogramView extends JPanel {
                   sampleMax_)
                   * 256.0);
             g2d.setColor(new Color(lut[Math.max(0, Math.min(255, idx))]));
-            g2d.fillRect(x, rect.y, 1, COLOR_BAR_HEIGHT);
+            g2d.fillRect(x, rect.y, 1, UiScale.scale(COLOR_BAR_HEIGHT));
          }
       }
    }
@@ -911,7 +914,7 @@ public final class HistogramView extends JPanel {
       if (colorBarRgb_) {
          return 3 * RGB_COLOR_BAR_ROW_HEIGHT;
       }
-      return colorBarLut_ == null ? 0 : COLOR_BAR_HEIGHT;
+      return colorBarLut_ == null ? 0 : UiScale.scale(COLOR_BAR_HEIGHT);
    }
 
    /**
@@ -1061,7 +1064,7 @@ public final class HistogramView extends JPanel {
          return;
       }
 
-      final int size = mini ? LUT_MINI_HANDLE_SIZE : LUT_HANDLE_SIZE;
+      final int size = mini ? UiScale.scale(LUT_MINI_HANDLE_SIZE) : UiScale.scale(LUT_HANDLE_SIZE);
       final int s = size * (top ? -1 : 1);
       Path2D.Float path = new Path2D.Float(Path2D.WIND_EVEN_ODD, 3);
       path.moveTo(x, y);
@@ -1108,9 +1111,9 @@ public final class HistogramView extends JPanel {
       int width = metrics.stringWidth(text);
       int vOffset = top ? -1 : metrics.getAscent() - 1;
       if (top) {
-         x += drawOnLeftOfHandle ? -width - 1 : LUT_HANDLE_SIZE;
+         x += drawOnLeftOfHandle ? -width - 1 : UiScale.scale(LUT_HANDLE_SIZE);
       } else {
-         x += drawOnLeftOfHandle ? -width - LUT_HANDLE_SIZE : 2;
+         x += drawOnLeftOfHandle ? -width - UiScale.scale(LUT_HANDLE_SIZE) : 2;
       }
       float y = top ? rect.y : rect.y + rect.height;
       y += vOffset;
@@ -1480,7 +1483,8 @@ public final class HistogramView extends JPanel {
       double step = span > 0.0 ? span / 100.0 : 1.0;
       final JSpinner spinner = new JSpinner(
             new SpinnerNumberModel(current, current - limit, current + limit, step));
-      spinner.setPreferredSize(new Dimension(110, spinner.getPreferredSize().height));
+      spinner.setPreferredSize(
+            new Dimension(UiScale.scale(110), spinner.getPreferredSize().height));
       spinner.addChangeListener((ChangeEvent e) -> {
          double val = ((Number) spinner.getValue()).doubleValue();
          // Re-read the opposite end each time: it may have been updated by an earlier

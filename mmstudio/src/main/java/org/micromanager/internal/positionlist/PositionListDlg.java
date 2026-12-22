@@ -81,6 +81,7 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
    protected static final String POS = "pos";
    protected static final String POS_COL0_WIDTH = "posCol0WIDTH";
    protected static final String AXIS_COL0_WIDTH = "axisCol0WIDTH";
+   protected static final String COL0_WIDTH_UI_SCALE = "col0WidthUiScale";
    protected static final FileType POSITION_LIST_FILE =
          new FileType("POSITION_LIST_FILE", "Position list file",
                System.getProperty("user.home") + "/PositionList.pos",
@@ -159,8 +160,10 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
       posTable_.setDefaultEditor(Object.class, cellEditor);
       posTable_.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
       // set column divider location
-      int posCol0Width = profile.getSettings(PositionListDlg.class).getInteger(
-            POS_COL0_WIDTH, 75);
+      final float col0WidthScale = profile.getSettings(PositionListDlg.class).getFloat(
+            COL0_WIDTH_UI_SCALE, 1.0f);
+      int posCol0Width = UiScale.restore(profile.getSettings(PositionListDlg.class).getInteger(
+            POS_COL0_WIDTH, 0), col0WidthScale, 75);
       posTable_.getColumnModel().getColumn(0).setWidth(posCol0Width);
       posTable_.getColumnModel().getColumn(0).setPreferredWidth(posCol0Width);
       posTable_.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
@@ -174,11 +177,12 @@ public class PositionListDlg extends JFrame implements MouseListener, ChangeList
       // make sure that the complete axis Table will always be visible
       int tableHeight = axisList_.getNumberOfPositions() * axisTable_.getRowHeight();
       // For whatever reason, axisTable_.getTableHeader().getHeight() returns 0, so estimate
-      axisPane.setMaximumSize(new Dimension(32767, 40 + tableHeight));
-      axisPane.setMinimumSize(new Dimension(50, 40 + tableHeight));
+      final int headerHeight = UiScale.scale(40);
+      axisPane.setMaximumSize(new Dimension(32767, headerHeight + tableHeight));
+      axisPane.setMinimumSize(new Dimension(UiScale.scale(50), headerHeight + tableHeight));
       // set divider location
-      int axisCol0Width = profile.getSettings(PositionListDlg.class).getInteger(
-            AXIS_COL0_WIDTH, 75);
+      int axisCol0Width = UiScale.restore(profile.getSettings(PositionListDlg.class).getInteger(
+            AXIS_COL0_WIDTH, 0), col0WidthScale, 75);
       axisTable_.getColumnModel().getColumn(0).setWidth(axisCol0Width);
       axisTable_.getColumnModel().getColumn(0).setPreferredWidth(axisCol0Width);
       axisTable_.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);

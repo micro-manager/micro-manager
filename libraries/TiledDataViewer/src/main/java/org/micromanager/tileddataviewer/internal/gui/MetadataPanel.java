@@ -60,6 +60,10 @@ public class MetadataPanel extends javax.swing.JPanel {
       jScrollPane1 = new javax.swing.JScrollPane();
       jTable2 = new javax.swing.JTable();
 
+      // A plain JTable keeps a fixed pixel row height regardless of its font.
+      jTable1.setRowHeight(Math.max(jTable1.getRowHeight(),
+            jTable1.getFontMetrics(jTable1.getFont()).getHeight()));
+      jTable2.setRowHeight(jTable1.getRowHeight());
       jTable1.setModel(summaryMetadataModel_);
       jScrollPane2.setViewportView(jTable1);
 

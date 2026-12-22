@@ -127,6 +127,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
    private static final String SCRIPT_FILE = "script_file_";
    private static final String RIGHT_DIVIDER_LOCATION = "right_divider_location";
    private static final String DIVIDER_LOCATION = "divider_location";
+   private static final String DIVIDER_UI_SCALE = "divider_ui_scale";
    private static final String EXT_POS = "bsh";
    private static final String EXT_ACQ = "xml";
    private static final String APP_NAME = "MMScriptPanel";
@@ -429,6 +430,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
             settings_.putInteger(RIGHT_DIVIDER_LOCATION,
                   rightSplitPane_.getDividerLocation());
             settings_.putInteger(DIVIDER_LOCATION, splitPane_.getDividerLocation());
+            settings_.putFloat(DIVIDER_UI_SCALE, UiScale.getFactor());
             saveScriptsToPrefs();
             setVisible(false);
          }
@@ -687,11 +689,14 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
       rightSplitPane_ = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
             topRightPanel, bottomRightPanel);
       rightSplitPane_.setOneTouchExpandable(true);
-      int rightDividerLocation = settings_.getInteger(RIGHT_DIVIDER_LOCATION, 200);
+      final float dividerScale = settings_.getFloat(DIVIDER_UI_SCALE, 1.0f);
+      int rightDividerLocation = UiScale.restore(
+            settings_.getInteger(RIGHT_DIVIDER_LOCATION, 0), dividerScale, 200);
       rightSplitPane_.setDividerLocation(rightDividerLocation);
       splitPane_ = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftPanel, rightSplitPane_);
       splitPane_.setOneTouchExpandable(true);
-      int dividerLocation = settings_.getInteger(DIVIDER_LOCATION, 200);
+      int dividerLocation = UiScale.restore(
+            settings_.getInteger(DIVIDER_LOCATION, 0), dividerScale, 200);
       splitPane_.setDividerLocation(dividerLocation);
       splitPane_.setMinimumSize(UiScale.dim(180, 130));
       rightSplitPane_.setResizeWeight(1.0);
@@ -1274,6 +1279,7 @@ public final class ScriptPanel extends JFrame implements MouseListener, ScriptCo
             rightSplitPane_.getDividerLocation());
       settings_.putInteger(DIVIDER_LOCATION,
             splitPane_.getDividerLocation());
+      settings_.putFloat(DIVIDER_UI_SCALE, UiScale.getFactor());
       saveScriptsToPrefs();
       setVisible(false);
    }

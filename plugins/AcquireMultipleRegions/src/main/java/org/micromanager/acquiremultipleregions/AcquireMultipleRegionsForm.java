@@ -63,6 +63,7 @@ public class AcquireMultipleRegionsForm extends javax.swing.JFrame {
       //From PositionListDlg
       axisTable_ = new JTable();
       axisTable_.setFont(UiScale.font(Font.PLAIN, 10));
+      UiScale.fitRowHeight(axisTable_);
       axisList_ = new AxisList();
       axisModel_ = new AxisTableModel();
       axisTable_.setModel(axisModel_);

@@ -100,14 +100,17 @@ public interface ApplicationSkin {
     *
     * @param factor Scale factor; limited to the range 0.5 to 3.0.
     */
-   void setFontScale(float factor);
+   default void setFontScale(float factor) {
+   }
 
    /**
     * Returns the font scale factor stored in the current user profile.
     *
     * @return scale factor for user interface fonts (1.0 is the default size).
     */
-   float getFontScale();
+   default float getFontScale() {
+      return 1.0f;
+   }
 
    /**
     * Return the current background color for normal GUI elements.

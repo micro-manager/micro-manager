@@ -885,6 +885,7 @@ public class MosaicSequencingFrame extends JFrame {
       jPanel2 = new JPanel();
       jScrollPane2 = new JScrollPane();
       sequenceTable_ = new JTable();
+      UiScale.fitRowHeight(sequenceTable_);
       downButton = new JButton();
       cloneButton = new JButton();
       addTimeSlotButton_ = new JButton();
@@ -916,6 +917,7 @@ public class MosaicSequencingFrame extends JFrame {
       roiListPanel_ = new JPanel();
       roiListScrollPane = new JScrollPane();
       roiListTable_ = new JTable();
+      UiScale.fitRowHeight(roiListTable_);
 
       jLabel5.setText("jLabel5");
 
@@ -1000,8 +1002,8 @@ public class MosaicSequencingFrame extends JFrame {
       jScrollPane2.setViewportView(sequenceTable_);
       if (sequenceTable_.getColumnModel().getColumnCount() > 0) {
          sequenceTable_.getColumnModel().getColumn(0).setResizable(false);
-         sequenceTable_.getColumnModel().getColumn(0).setPreferredWidth(40);
-         sequenceTable_.getColumnModel().getColumn(4).setPreferredWidth(50);
+         sequenceTable_.getColumnModel().getColumn(0).setPreferredWidth(UiScale.scale(40));
+         sequenceTable_.getColumnModel().getColumn(4).setPreferredWidth(UiScale.scale(50));
       }
 
       downButton.setText("Down");

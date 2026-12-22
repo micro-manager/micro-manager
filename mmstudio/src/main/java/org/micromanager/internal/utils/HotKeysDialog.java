@@ -353,6 +353,7 @@ public final class HotKeysDialog extends JDialog {
       setModalExclusionType(java.awt.Dialog.ModalExclusionType.APPLICATION_EXCLUDE);
 
       hotKeyTable_.setFont(UiScale.font(0, 10));
+      UiScale.fitRowHeight(hotKeyTable_);
       hotKeyTable_.setModel(sctModel_);
       jScrollPane1_.setViewportView(hotKeyTable_);
 

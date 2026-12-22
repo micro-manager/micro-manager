@@ -84,6 +84,7 @@ public final class PipelineFrame extends JFrame
       add(new JLabel(downwardsArrow));
 
       pipelineTable_ = new PipelineTable();
+      UiScale.fitRowHeight(pipelineTable_);
       pipelineTable_.setRowHeight(pipelineTable_.getRowHeight() * 2);
       pipelineTable_.getSelectionModel().addListSelectionListener(this);
 
@@ -91,7 +92,7 @@ public final class PipelineFrame extends JFrame
             JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
             JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
       pipelineScrollPane.setPreferredSize(UiScale.dim(370, 80));
-      pipelineScrollPane.setMinimumSize(new Dimension(370,
+      pipelineScrollPane.setMinimumSize(new Dimension(UiScale.scale(370),
             pipelineTable_.getRowHeight()));
       add(pipelineScrollPane, "growx, growy");
 

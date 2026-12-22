@@ -203,6 +203,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
    // persistent properties (app settings), most are only for backward compatibility
    private static final String MDA_SEQUENCE_SETTINGS = "MDA_SEQUENCE_SETTINGS";
    private static final String ACQ_COLUMN_WIDTH = "column_width";
+   private static final String ACQ_COLUMN_WIDTH_UI_SCALE = "column_width_ui_scale";
    private static final String ACQ_COLUMN_ORDER = "column_order";
    private static final int ACQ_DEFAULT_COLUMN_WIDTH = 77;
 
@@ -313,9 +314,10 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       int columnCount = 7;
       columnWidth_ = new int[columnCount];
       columnOrder_ = new int[columnCount];
+      final float widthScale = settings_.getFloat(ACQ_COLUMN_WIDTH_UI_SCALE, 1.0f);
       for (int k = 0; k < columnCount; k++) {
-         columnWidth_[k] = settings_.getInteger(ACQ_COLUMN_WIDTH + k,
-               ACQ_DEFAULT_COLUMN_WIDTH);
+         columnWidth_[k] = UiScale.restore(settings_.getInteger(ACQ_COLUMN_WIDTH + k, 0),
+               widthScale, ACQ_DEFAULT_COLUMN_WIDTH);
          columnOrder_[k] = settings_.getInteger(ACQ_COLUMN_ORDER + k, k);
       }
 
@@ -1823,6 +1825,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       settings_.putString(MDA_SEQUENCE_SETTINGS, SequenceSettings.toJSONStream(sequenceSettings));
 
       // Save model column widths and order
+      settings_.putFloat(ACQ_COLUMN_WIDTH_UI_SCALE, UiScale.getFactor());
       for (int k = 0; k < model_.getColumnCount(); k++) {
          TableColumn tableColumn = findTableColumn(channelTable_, k);
          if (tableColumn != null) {
