@@ -132,6 +132,7 @@ public final class PlaneMetadataInspectorPanelController extends AbstractInspect
             new LC().insets("0").gridGap("0", "0").fill()));
 
       table_ = new JTable(tableModel_);
+      UiScale.fitRowHeight(table_);
       table_.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
       table_.setFillsViewportHeight(true);
       table_.setPreferredScrollableViewportSize(UiScale.dim(240, 180));

@@ -30,6 +30,8 @@ import org.micromanager.display.inspector.InspectorPanelController;
 import org.micromanager.display.inspector.InspectorPanelListener;
 import org.micromanager.internal.utils.PopupButton;
 import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiRescaler;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Controller for a section in the inspector window.
@@ -45,6 +47,9 @@ final class InspectorSectionController implements InspectorPanelListener {
    private final JLabel headerLabel_;
    private final PopupButton gearButton_;
    private boolean mouseClickenabled_ = true;
+   // UI scale the content panel was last at; a collapsed section's content is
+   // not in any window, so a change of scale does not reach it.
+   private float contentScale_ = UiScale.fontSize(1.0f);
 
    public static InspectorSectionController create(
          InspectorController inspectorController,
@@ -134,9 +139,11 @@ final class InspectorSectionController implements InspectorPanelListener {
       // panel's height to 0. We need to preserve its height for later.
       // So we add/remove the content panel as necessary.
       if (expanded) {
+         UiRescaler.rescaleDetached(contentPanel_, UiScale.fontSize(1.0f) / contentScale_);
          panel_.add(contentPanel_, new CC().grow().push().gap("0"));
       } else {
          panel_.remove(contentPanel_);
+         contentScale_ = UiScale.fontSize(1.0f);
       }
       panelController_.setExpanded(expanded);
 

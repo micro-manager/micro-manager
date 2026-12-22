@@ -23,6 +23,7 @@ import javax.swing.border.Border;
 import javax.swing.border.TitledBorder;
 import javax.swing.plaf.UIResource;
 import javax.swing.table.TableColumn;
+import javax.swing.text.JTextComponent;
 
 /**
  * Adjusts windows that already exist to a change of the UI scale (see
@@ -76,15 +77,33 @@ public final class UiRescaler {
          return;
       }
       try {
+         // Taken now: updating the UI lays the window out again.
+         final Map<Component, Dimension> textSizes = new HashMap<>();
+         collectTextSizes(window, textSizes);
          rescaleTree(window, ratio);
          SwingUtilities.updateComponentTreeUI(window);
-         resize(window, ratio, sizesBefore);
+         resize(window, ratio, sizesBefore, textSizes);
          window.validate();
          window.repaint();
       } catch (RuntimeException e) {
          // One odd window should not keep the others from adjusting.
          ReportingUtils.logError(e, "Failed to rescale window " + window.getName());
       }
+   }
+
+   /**
+    * Rescales a component tree that was not part of any window while the UI
+    * scale changed, and so was not reached then. Must be called on the EDT.
+    *
+    * @param root top of the component tree
+    * @param ratio current scale divided by the scale the tree was last at
+    */
+   public static void rescaleDetached(Component root, float ratio) {
+      if (Math.abs(ratio - 1.0f) < 0.001f) {
+         return;
+      }
+      rescaleTree(root, ratio);
+      SwingUtilities.updateComponentTreeUI(root);
    }
 
    /**
@@ -131,7 +150,7 @@ public final class UiRescaler {
       // Fonts from the look-and-feel are replaced by updateComponentTreeUI.
       Font font = c.getFont();
       if (c.isFontSet() && font != null && !(font instanceof UIResource)) {
-         c.setFont(font.deriveFont(font.getSize2D() * ratio));
+         c.setFont(font.deriveFont(scaleFontSize(font, ratio)));
       }
       if (c.isMinimumSizeSet()) {
          c.setMinimumSize(scale(c.getMinimumSize(), ratio));
@@ -147,7 +166,7 @@ public final class UiRescaler {
          TitledBorder titled = (TitledBorder) border;
          Font titleFont = titled.getTitleFont();
          if (titleFont != null && !(titleFont instanceof UIResource)) {
-            titled.setTitleFont(titleFont.deriveFont(titleFont.getSize2D() * ratio));
+            titled.setTitleFont(titleFont.deriveFont(scaleFontSize(titleFont, ratio)));
          }
       }
       if (c instanceof JTable) {
@@ -198,7 +217,8 @@ public final class UiRescaler {
       return new Dimension[] {contents.getPreferredSize(), contents.getMinimumSize()};
    }
 
-   private static void resize(Window window, float ratio, Dimension[] sizesBefore) {
+   private static void resize(Window window, float ratio, Dimension[] sizesBefore,
+         Map<Component, Dimension> textSizes) {
       if (containsCanvas(window)) {
          // Image windows size themselves around their image.
          return;
@@ -207,6 +227,7 @@ public final class UiRescaler {
             .getRootPane().getClientProperty(PACK_ON_RESCALE))) {
          final int centerX = window.getX() + window.getWidth() / 2;
          final int centerY = window.getY() + window.getHeight() / 2;
+         scaleTextSizes(textSizes, ratio);
          invalidateTree(window);
          if (window.isMinimumSizeSet()) {
             window.setMinimumSize(scale(window.getMinimumSize(), ratio));
@@ -222,6 +243,7 @@ public final class UiRescaler {
          setSize(window, scale(window.getWidth(), ratio), scale(window.getHeight(), ratio));
          return;
       }
+      scaleTextSizes(textSizes, ratio);
       invalidateTree(window);
       final Dimension[] sizesAfter = measure(window);
       final Component contents = window instanceof RootPaneContainer
@@ -320,5 +342,29 @@ public final class UiRescaler {
 
    private static int scale(int length, float ratio) {
       return length >= UNLIMITED ? length : Math.round(length * ratio);
+   }
+
+   // Rounded, so that repeated changes do not leave sizes like 11.999999.
+   private static float scaleFontSize(Font font, float ratio) {
+      return Math.round(font.getSize2D() * ratio * 100.0f) / 100.0f;
+   }
+
+   // A wrapping text component prefers the width it has, which would keep
+   // its window from following the scale back down; so scale that width too.
+   private static void collectTextSizes(Container container, Map<Component, Dimension> sizes) {
+      boolean absolute = container instanceof JPanel && container.getLayout() == null;
+      for (Component child : container.getComponents()) {
+         if (child instanceof JTextComponent && !absolute) {
+            sizes.put(child, child.getSize());
+         } else if (child instanceof Container) {
+            collectTextSizes((Container) child, sizes);
+         }
+      }
+   }
+
+   private static void scaleTextSizes(Map<Component, Dimension> sizes, float ratio) {
+      for (Map.Entry<Component, Dimension> e : sizes.entrySet()) {
+         e.getKey().setSize(scale(e.getValue(), ratio));
+      }
    }
 }

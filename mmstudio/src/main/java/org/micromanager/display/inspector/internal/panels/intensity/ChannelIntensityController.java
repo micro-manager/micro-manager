@@ -152,17 +152,18 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       // MAX 99999  AVG    12345
       // MIN  1111  STD 1.23e+00
 
-      private final Font valueFont_ = getFont().deriveFont(UiScale.fontSize(9.0f));
-      private final Font keyFont_ = valueFont_.deriveFont(Font.BOLD);
-      private final FontMetrics valueFontMetrics_ = getFontMetrics(valueFont_);
+      private Font valueFont_;
+      private Font keyFont_;
+      private FontMetrics valueFontMetrics_;
       private final int keyX1 = 0;
-      private final int keyX2;
-      private final int valueX1;
-      private final int valueX2;
-      private final int y1;
-      private final int y2;
-      private final int maxMinMaxWidth_;
-      private final int maxAvgStdWidth_;
+      private int keyX2;
+      private int valueX1;
+      private int valueX2;
+      private int y1;
+      private int y2;
+      private int maxMinMaxWidth_;
+      private int maxAvgStdWidth_;
+      private boolean constructed_;
 
       private String min_;
       private String max_;
@@ -175,6 +176,24 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
       StatsPanel() {
          super.setOpaque(true);
+         min_ = max_ = mean_ = stdev_ = "-";
+         constructed_ = true;
+         fitToFont();
+      }
+
+      // Also runs when the UI scale changes; super's constructor calls it too early.
+      @Override
+      public void updateUI() {
+         super.updateUI();
+         if (constructed_) {
+            fitToFont();
+         }
+      }
+
+      private void fitToFont() {
+         valueFont_ = getFont().deriveFont(UiScale.fontSize(9.0f));
+         keyFont_ = valueFont_.deriveFont(Font.BOLD);
+         valueFontMetrics_ = getFontMetrics(valueFont_);
          FontMetrics keyFontMetrics = super.getFontMetrics(keyFont_);
 
          // Wide enough for a signed float in scientific notation: float images show real
@@ -202,9 +221,12 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          super.setPreferredSize(size);
          super.setMaximumSize(size);
 
-         min_ = max_ = mean_ = stdev_ = "-";
-         minWidth_ = maxWidth_ = meanWidth_ = stdevWidth_ =
-               valueFontMetrics_.stringWidth("-");
+         minWidth_ = valueFontMetrics_.stringWidth(min_);
+         maxWidth_ = valueFontMetrics_.stringWidth(max_);
+         meanWidth_ = valueFontMetrics_.stringWidth(mean_);
+         stdevWidth_ = valueFontMetrics_.stringWidth(stdev_);
+         revalidate();
+         repaint();
       }
 
       private String formatString(String given, int width) {

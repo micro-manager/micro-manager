@@ -104,6 +104,7 @@ public class SummaryMetadataInspectorPanelController extends AbstractInspectorPa
       panel_.setLayout(new MigLayout(new LC().insets("0").fill()));
 
       table_ = new JTable(tableModel_);
+      UiScale.fitRowHeight(table_);
       table_.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
       table_.setFillsViewportHeight(true);
       table_.setPreferredScrollableViewportSize(UiScale.dim(240, 180));
