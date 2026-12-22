@@ -222,7 +222,7 @@ public final class OptionsDlg extends JDialog {
       final java.util.TreeSet<Integer> uiPercentages = new java.util.TreeSet<>(
             java.util.Arrays.asList(80, 90, 100, 110, 125, 150, 175, 200));
       final int currentUiPercentage =
-            Math.round(mmStudio_.app().skin().getUiScale() * 100.0f);
+            Math.round(mmStudio_.app().uiScale().getFactor() * 100.0f);
       uiPercentages.add(currentUiPercentage);
       final JComboBox<String> comboUiSize = new JComboBox<>();
       for (int percentage : uiPercentages) {
@@ -234,10 +234,10 @@ public final class OptionsDlg extends JDialog {
       comboUiSize.addActionListener((ActionEvent e) -> {
          String selected = (String) comboUiSize.getSelectedItem();
          float factor = Integer.parseInt(selected.replace("%", "")) / 100.0f;
-         if (factor == mmStudio_.app().skin().getUiScale()) {
+         if (factor == mmStudio_.app().uiScale().getFactor()) {
             return;
          }
-         mmStudio_.app().skin().setUiScale(factor);
+         mmStudio_.app().uiScale().setFactor(factor);
       });
 
       startupScriptFile_ = new JTextField(ScriptPanel.getStartupScript(mmStudio_));

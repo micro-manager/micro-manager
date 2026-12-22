@@ -24,6 +24,7 @@ import javax.swing.border.TitledBorder;
 import javax.swing.plaf.UIResource;
 import javax.swing.table.TableColumn;
 import javax.swing.text.JTextComponent;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * Adjusts windows that already exist to a change of the UI scale (see
@@ -40,7 +41,7 @@ public final class UiRescaler {
     * Root pane client property; when {@code Boolean.TRUE}, the window is
     * packed after rescaling instead of having its size multiplied.
     */
-   public static final String PACK_ON_RESCALE = "org.micromanager.packOnRescale";
+   public static final String PACK_ON_RESCALE = ApplicationUiScale.PACK_ON_RESCALE;
 
    // Sizes at or above this are "unlimited" markers, not real lengths.
    private static final int UNLIMITED = 10000;
@@ -124,6 +125,11 @@ public final class UiRescaler {
    }
 
    private static void rescaleTree(Component c, float ratio) {
+      if (c instanceof JComponent && Boolean.TRUE.equals(
+            ((JComponent) c).getClientProperty(ApplicationUiScale.NO_RESCALE))) {
+         // Opted out, along with everything inside it.
+         return;
+      }
       if (c instanceof JComponent) {
          rescaleComponent((JComponent) c, ratio);
       }

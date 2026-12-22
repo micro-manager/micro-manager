@@ -37,6 +37,7 @@ import java.io.IOException;
 import javax.swing.JFrame;
 import org.micromanager.Application;
 import org.micromanager.ApplicationSkin;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.events.internal.DefaultChannelExposureEvent;
 import org.micromanager.internal.dialogs.AcqControlDlg;
@@ -54,6 +55,7 @@ public class DefaultApplication implements Application {
    private final Studio studio_;
    private static final String EXPOSURE_KEY = "Exposure_";
    private final ApplicationSkin daytimeNighttimeManager_;
+   private final ApplicationUiScale uiScale_;
    private final Background background_;
 
 
@@ -62,10 +64,13 @@ public class DefaultApplication implements Application {
     *
     * @param studio Always needed studio object.
     * @param daynight Provides access to the ApplicationSkin
+    * @param uiScale Provides access to the size of the user interface
     */
-   public DefaultApplication(Studio studio, ApplicationSkin daynight) {
+   public DefaultApplication(Studio studio, ApplicationSkin daynight,
+                             ApplicationUiScale uiScale) {
       studio_ = studio;
       daytimeNighttimeManager_ = daynight;
+      uiScale_ = uiScale;
       background_ = new Background(studio);
       background_.setVisible(((MMStudio) studio_).settings().getShowBackgroundWindow());
    }
@@ -261,6 +266,11 @@ public class DefaultApplication implements Application {
    @Override
    public ApplicationSkin getApplicationSkin() {
       return skin();
+   }
+
+   @Override
+   public ApplicationUiScale uiScale() {
+      return uiScale_;
    }
 
    @Override

@@ -27,7 +27,7 @@ import net.miginfocom.swing.SwingComponentWrapper;
  * factor too.
  *
  * <p>The factor is stored in the user profile (see
- * {@link org.micromanager.ApplicationSkin#setUiScale(float)}). For testing,
+ * {@link org.micromanager.ApplicationUiScale#setFactor(float)}). For testing,
  * the system property {@value #PROPERTY} (e.g.
  * {@code -Dmm.uiscale=1.25}) overrides the stored value.
  *

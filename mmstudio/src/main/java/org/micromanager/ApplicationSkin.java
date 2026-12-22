@@ -93,27 +93,6 @@ public interface ApplicationSkin {
    SkinMode getSkin();
 
    /**
-    * Sets the scale factor for the user interface (fonts, and the sizes of
-    * controls and windows along with them), and stores it in the user
-    * profile. A factor of 1.0 gives the default size. Windows that are
-    * already open are adjusted on a best-effort basis; a window that does
-    * not adjust completely will do so when it is opened again.
-    *
-    * @param factor Scale factor; limited to the range 0.5 to 3.0.
-    */
-   default void setUiScale(float factor) {
-   }
-
-   /**
-    * Returns the user interface scale factor stored in the current user profile.
-    *
-    * @return scale factor for the user interface (1.0 is the default size).
-    */
-   default float getUiScale() {
-      return 1.0f;
-   }
-
-   /**
     * Return the current background color for normal GUI elements.
     *
     * @return current background color
