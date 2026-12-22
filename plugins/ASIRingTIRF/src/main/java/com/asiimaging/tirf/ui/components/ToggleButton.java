@@ -11,6 +11,7 @@ import java.awt.Dimension;
 import java.awt.Insets;
 import javax.swing.ImageIcon;
 import javax.swing.JToggleButton;
+import org.micromanager.internal.utils.UiScale;
 
 public class ToggleButton extends JToggleButton {
 
@@ -69,9 +70,10 @@ public class ToggleButton extends JToggleButton {
       setMargin(new Insets(top, left, bottom, right));
    }
 
+   // Width and height are for the default UI scale; text and icon follow the scale.
    @Override
    public void setSize(final int width, final int height) {
-      final Dimension size = new Dimension(width, height);
+      final Dimension size = UiScale.dim(width, height);
       setPreferredSize(size);
       setMinimumSize(size);
       setMaximumSize(size);
