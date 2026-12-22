@@ -2,7 +2,6 @@ package org.micromanager.hcs;
 
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
@@ -157,7 +156,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       studio_ = studio;
       ui_ = studio_.app().uiScale();
       
-      super.setMinimumSize(new Dimension(815, 600));
+      super.setMinimumSize(ui_.dim(815, 600));
       super.addWindowListener(new WindowAdapter() {
          @Override
          public void windowClosing(final WindowEvent e) {
@@ -188,7 +187,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
               getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 1000, 640);
+      super.setBounds(100, 100, ui_.scale(1000), ui_.scale(640));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       platePanel_ = new PlatePanel(plate_, null, this, studio_);
@@ -225,7 +224,8 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(moveStage_);
 
       final JLabel ctrlClickHint = new JLabel("Ctrl-click to Move");
-      ctrlClickHint.setFont(ctrlClickHint.getFont().deriveFont(java.awt.Font.ITALIC, 10f));
+      ctrlClickHint.setFont(ctrlClickHint.getFont().deriveFont(
+            java.awt.Font.ITALIC, ui_.fontSize(10f)));
       sidebar.add(ctrlClickHint, "alignx center");
 
       final JLabel plateFormatLabel = new JLabel();
@@ -466,7 +466,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
 
       JButton btnAbout = new JButton("About...");
       btnAbout.addActionListener((ActionEvent e) -> {
-         HCSAbout dlgAbout = new HCSAbout(SiteGenerator.this);
+         HCSAbout dlgAbout = new HCSAbout(SiteGenerator.this, ui_);
          dlgAbout.setVisible(true);
       });
       sidebar.add(btnAbout, "growx, gaptop 14");

@@ -29,6 +29,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableModel;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * JPanel displaying a table allowing the user to set the values of the UIParameters.
@@ -48,6 +49,8 @@ public class ParametersTable extends JPanel {
    private String[] uiparamkeys_;
    private final HelpWindow help_;
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Constructor called when no configuration exists. All the parameter values are set to
     * default values.
@@ -58,7 +61,9 @@ public class ParametersTable extends JPanel {
     */
    @SuppressWarnings("rawtypes")
    public ParametersTable(Map<String, UIParameter> uiparameterSet,
-                          Map<String, UIProperty> uipropertySet, HelpWindow help) {
+                          Map<String, UIProperty> uipropertySet, HelpWindow help,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
 
       uiparameterSet_ = uiparameterSet;
       uipropertySet_ = uipropertySet;
@@ -111,7 +116,9 @@ public class ParametersTable extends JPanel {
     */
    @SuppressWarnings("rawtypes")
    public ParametersTable(Map<String, UIParameter> uiparameterSet, Map<String, String> paramValues,
-                          Map<String, UIProperty> uipropertySet, HelpWindow help) {
+                          Map<String, UIProperty> uipropertySet, HelpWindow help,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       help_ = help;
       uiparameterSet_ = uiparameterSet;
       uipropertySet_ = uipropertySet; // they are used to deal with UIPropertyParameters
@@ -223,7 +230,7 @@ public class ParametersTable extends JPanel {
          }
       };
       table.setAutoCreateRowSorter(false);
-      table.setRowHeight(23);
+      table.setRowHeight(ui_.scale(23));
 
       table.addMouseListener(new java.awt.event.MouseAdapter() {
          @Override

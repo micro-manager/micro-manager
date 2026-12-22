@@ -8,6 +8,7 @@ import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JTextPane;
 import javax.swing.border.EmptyBorder;
+import org.micromanager.ApplicationUiScale;
 
 
 /**
@@ -16,19 +17,22 @@ import javax.swing.border.EmptyBorder;
 public class HCSAbout extends JDialog {
    private static final long serialVersionUID = 1L;
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Create the dialog.
     *
     * @param parent The HCS plugin GUI.
     */
-   public HCSAbout(SiteGenerator parent) {
+   public HCSAbout(SiteGenerator parent, final ApplicationUiScale ui) {
+      ui_ = ui;
       java.net.URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
       super.setModal(true);
       super.setTitle("About HCS Site Generator " + HCSPlugin.VERSION_INFO);
-      super.setBounds(200, 200, 462, 273);
+      super.setBounds(200, 200, ui_.scale(462), ui_.scale(273));
       super.setLocationRelativeTo(parent);
       super.getContentPane().setLayout(new BorderLayout());
       JPanel contentPanel = new JPanel();

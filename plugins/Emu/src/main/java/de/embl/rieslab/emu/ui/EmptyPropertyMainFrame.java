@@ -4,7 +4,6 @@ import de.embl.rieslab.emu.controller.SystemController;
 import de.embl.rieslab.emu.ui.uiparameters.UIParameter;
 import de.embl.rieslab.emu.ui.uiproperties.UIProperty;
 import de.embl.rieslab.emu.utils.settings.Setting;
-import java.awt.Dimension;
 import java.util.HashMap;
 import java.util.TreeMap;
 import javax.swing.JPanel;
@@ -26,7 +25,7 @@ public class EmptyPropertyMainFrame extends ConfigurableMainFrame {
    protected void initComponents() {
 
       JPanel panel = new JPanel();
-      panel.setPreferredSize(new Dimension(300, 200));
+      panel.setPreferredSize(getUiScale().dim(300, 200));
       this.add(panel);
 
       this.pack();

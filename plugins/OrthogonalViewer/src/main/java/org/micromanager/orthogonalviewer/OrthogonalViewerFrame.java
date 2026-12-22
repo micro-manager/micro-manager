@@ -1471,7 +1471,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       // Pixel info status line
       pixelInfoLabel_ = new JLabel(" ");
       pixelInfoLabel_.setForeground(Color.LIGHT_GRAY);
-      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(10.0f));
+      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(ui_.fontSize(10.0f)));
       pixelInfoLabel_.setMinimumSize(new Dimension(0, 10));
       panel.add(pixelInfoLabel_, "growx, wrap");
 
@@ -1542,7 +1542,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    private JLabel makePositionLabel(String text) {
       JLabel lbl = new JLabel(text);
       lbl.setForeground(Color.LIGHT_GRAY);
-      lbl.setFont(lbl.getFont().deriveFont(10.0f));
+      lbl.setFont(lbl.getFont().deriveFont(ui_.fontSize(10.0f)));
       return lbl;
    }
 

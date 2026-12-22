@@ -39,6 +39,7 @@ import org.jfree.chart.plot.XYPlot;
 import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.WindowPositioning;
 
@@ -52,9 +53,11 @@ import org.micromanager.internal.utils.WindowPositioning;
  */
 public class PlotUtils {
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
 
    public PlotUtils(Studio studio) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
    }
 
    /**
@@ -71,7 +74,7 @@ public class PlotUtils {
       MyChartFrame(String s, JFreeChart jc, Boolean b) {
          super(s, jc, b);
          this.setLocation(100, 100);
-         this.setSize(300, 400);
+         this.setSize(ui_.scale(300), ui_.scale(400));
          WindowPositioning.setUpBoundsMemory(this, MyChartFrame.class, s);
       }
 

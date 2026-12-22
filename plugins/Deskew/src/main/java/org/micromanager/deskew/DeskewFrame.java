@@ -1,7 +1,6 @@
 package org.micromanager.deskew;
 
 import com.google.common.eventbus.Subscribe;
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.event.ActionListener;
 import java.io.File;
@@ -38,6 +37,7 @@ import net.haesleinhuepf.clij.clearcl.backend.ClearCLBackendInterface;
 import net.haesleinhuepf.clij.clearcl.backend.ClearCLBackends;
 import net.haesleinhuepf.clij2.CLIJ2;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
 import org.micromanager.acquisition.AcquisitionSettingsChangedEvent;
@@ -99,6 +99,7 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
    static final String EXPLORE_ROTATE = "ExploreRotate";
    static final String EXPLORE_OVERLAP_PERCENT = "ExploreOverlapPercent";
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    private final DeskewFactory deskewFactory_;
    private final MutablePropertyMapView settings_;
    private final CLIJ2 clij2_;
@@ -125,6 +126,7 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
    public DeskewFrame(PropertyMap configuratorSettings, Studio studio,
                       DeskewFactory deskewFactory) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       deskewFactory_ = deskewFactory;
       settings_ = studio_.profile().getSettings(this.getClass());
       clij2_ = CLIJ2.getInstance();
@@ -186,7 +188,7 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
       add(fastButton, "span 4, split 3");
       add(new JLabel("Threads:"), "align right");
       JSpinner threadsSpinner = new JSpinner();
-      threadsSpinner.setMinimumSize(new Dimension(50, 12));
+      threadsSpinner.setMinimumSize(ui_.dim(50, 12));
       threadsSpinner.setValue(settings_.getInteger(
                NR_THREADS, Runtime.getRuntime().availableProcessors()));
       threadsSpinner.addChangeListener(e -> {

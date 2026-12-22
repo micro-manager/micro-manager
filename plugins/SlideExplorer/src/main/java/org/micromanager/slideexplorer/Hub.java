@@ -12,6 +12,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import mmcorej.CMMCore;
 import mmcorej.StrVector;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.UserProfile;
 import org.micromanager.internal.MMStudio;
@@ -20,6 +21,7 @@ import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 
 public class Hub {
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
 
    Controller controller_;
    MultiTileCache cache_;
@@ -46,6 +48,7 @@ public class Hub {
     */
    public Hub(Studio app) {
       studio_ = app;
+      ui_ = studio_.app().uiScale();
       core_ = studio_.getCMMCore();
 
 
@@ -76,7 +79,7 @@ public class Hub {
       int height = 600;
       resize(new Dimension(width, height));
 
-      display_ = new Display(this, type, width, height);
+      display_ = new Display(this, type, width, height, ui_);
       display_.setCoords(coords_);
 
       modeMgr_ = new ModeManager();
@@ -84,7 +87,7 @@ public class Hub {
 
       startupOffsets();
 
-      configDialog_ = new ConfigurationDialog(core_, this);
+      configDialog_ = new ConfigurationDialog(core_, this, ui_);
 
       start();
    }
@@ -511,8 +514,8 @@ public class Hub {
          listButton_.setVisible(false);
          JLabel slideexplorerRoiLabel = new JLabel("(Each SlideExplorer ROI makes one mosaic.)");
          
-         slideexplorerRoiLabel.setFont(new Font("Arial", Font.PLAIN, 10));
-         slideexplorerRoiLabel.setBounds(15, 23, 200, 19);
+         slideexplorerRoiLabel.setFont(ui_.font(Font.PLAIN, 10));
+         slideexplorerRoiLabel.setBounds(15, 23, ui_.scale(200), ui_.scale(19));
          positionsPanel_.add(slideexplorerRoiLabel);
          positionsPanel_.removeActionListeners();
          positionsPanel_.addActionListener(new ActionListener() {

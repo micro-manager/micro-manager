@@ -31,6 +31,7 @@ import java.awt.event.MouseEvent;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.event.MouseInputAdapter;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * This class displays a little play/pause icon with a single-character label,
@@ -47,12 +48,13 @@ public class ScrollBarAnimateIcon extends JButton {
          "/org/micromanager/icons/play.png");
    private static final Icon PAUSE_ICON = IconLoader.getIcon(
          "/org/micromanager/icons/pause.png");
-   private static final Font LABEL_FONT = new Font("Arial", Font.PLAIN, 10);
    private final String label_;
    private final String axis_;
    private final ScrollerPanel parent_;
    private boolean isAnimated_;
    private Icon curIcon_;
+
+   private final ApplicationUiScale ui_;
 
    /**
     * Simple constructor.
@@ -60,8 +62,10 @@ public class ScrollBarAnimateIcon extends JButton {
     * @param axis Axis for which to draw the animate icon.
     * @param parent Parent UI element
     */
-   public ScrollBarAnimateIcon(final String axis, final ScrollerPanel parent) {
+   public ScrollBarAnimateIcon(final String axis, final ScrollerPanel parent,
+         final ApplicationUiScale ui) {
       super();
+      ui_ = ui;
       axis_ = axis;
       parent_ = parent;
       curIcon_ = PLAY_ICON;
@@ -103,7 +107,7 @@ public class ScrollBarAnimateIcon extends JButton {
       curIcon_.paintIcon(this, g2d, 5, yOffset);
 
       // Paint the label.
-      g2d.setFont(LABEL_FONT);
+      g2d.setFont(ui_.font(Font.PLAIN, 10));
       g2d.setColor(Color.BLACK);
       // HACK: manually-derived decent-looking offsets.
       g2d.drawString(label_, 20, 13);

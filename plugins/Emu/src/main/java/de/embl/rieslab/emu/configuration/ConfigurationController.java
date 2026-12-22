@@ -336,7 +336,7 @@ public class ConfigurationController {
                               MMPropertiesRegistry mmproperties) {
       // launch wizard
       if (!isWizardRunning()) {
-         wizard_ = new ConfigurationWizardUI(this);
+         wizard_ = new ConfigurationWizardUI(this, controller_.getStudio().app().uiScale());
 
          if (globalConfiguration_ != null) { // start a wizard with the current configuration loaded
             wizard_.start(pluginName, globalConfiguration_, maininterface, mmproperties);

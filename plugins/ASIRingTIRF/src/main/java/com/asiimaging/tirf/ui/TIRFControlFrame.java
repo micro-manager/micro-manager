@@ -26,6 +26,7 @@ import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.events.ExposureChangedEvent;
 import org.micromanager.events.LiveModeEvent;
@@ -37,6 +38,8 @@ public class TIRFControlFrame extends JFrame {
 
    private final Studio studio;
 
+   private final ApplicationUiScale ui_;
+
    private TabPanel tabPanel;
    private ButtonPanel buttonPanel;
 
@@ -44,6 +47,7 @@ public class TIRFControlFrame extends JFrame {
 
    public TIRFControlFrame(final Studio studio) {
       this.studio = studio;
+      ui_ = this.studio.app().uiScale();
       // Components and icons of this plugin take their sizes from these.
       Icons.load(studio.app().uiScale());
       ToggleButton.setUiScale(studio.app().uiScale());
@@ -69,15 +73,15 @@ public class TIRFControlFrame extends JFrame {
 
       // draw the title in bold
       final JLabel lblTitle = new JLabel(TIRFControlPlugin.menuName + ": Error");
-      lblTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 20));
+      lblTitle.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.BOLD, 20));
 
       final JLabel lblError =
             new JLabel("<html>This plugin requires an <b>ASITiger</b> controller.</html>");
-      lblError.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+      lblError.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 14));
 
       final JLabel lblHelp = new JLabel("<html>An ASI scanner with the <b>FAST_CIRCLES</b><br>"
             + " firmware module is also required.</html>");
-      lblHelp.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+      lblHelp.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 14));
 
       final Button btnWebsite = new Button("Website", 120, 30);
       final Button btnManual = new Button("Manual", 120, 30);
@@ -145,7 +149,7 @@ public class TIRFControlFrame extends JFrame {
       ));
 
       final Label lblTitle = new Label(TIRFControlPlugin.menuName);
-      lblTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 20));
+      lblTitle.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.BOLD, 20));
 
       // ui elements
       tabPanel = new TabPanel(model, this);

@@ -44,6 +44,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import mmcorej.CMMCore;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.events.XYStagePositionChangedEvent;
 import org.micromanager.internal.utils.CoalescentEDTRunnablePool;
@@ -57,6 +58,8 @@ public class NavigationFrame extends JFrame {
          Arrays.asList("jpg", "jpeg", "png", "tif", "tiff", "bmp", "gif"));
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
    private final NavigationState state_;
    private final ImagePanel imagePanel_;
    private final ExecutorService executorService_;
@@ -73,8 +76,9 @@ public class NavigationFrame extends JFrame {
    public NavigationFrame(Studio studio) {
       super("Navigation Plugin");
       this.studio_ = studio;
+      ui_ = this.studio_.app().uiScale();
       this.state_ = new NavigationState();
-      this.imagePanel_ = new ImagePanel(state_);
+      this.imagePanel_ = new ImagePanel(state_, ui_);
       this.executorService_ = Executors.newSingleThreadExecutor();
       this.settings_ = studio_.profile().getSettings(this.getClass());
       this.currentImagePath_ = null;
@@ -90,7 +94,7 @@ public class NavigationFrame extends JFrame {
       // Register for events
       studio_.events().registerForEvents(this);
 
-      setSize(900, 700);
+      setSize(ui_.scale(900), ui_.scale(700));
       setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
 
       // Setup window position memory

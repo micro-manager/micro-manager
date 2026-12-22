@@ -3,13 +3,13 @@ package com.asiimaging.plogic.ui.wizards;
 import com.asiimaging.plogic.model.devices.ASIPLogic;
 import com.asiimaging.plogic.ui.asigui.Panel;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import org.micromanager.ApplicationUiScale;
 
 // TODO: improve efficiency of drawing and creating points
 public class SquareWaveDisplayPanel extends Panel {
@@ -43,8 +43,11 @@ public class SquareWaveDisplayPanel extends Panel {
    // use to draw and display the square wave
    private final ArrayList<Point2D.Double> data_;
 
-   public SquareWaveDisplayPanel() {
-      setMinimumSize(new Dimension(600, 100));
+   private final ApplicationUiScale ui_;
+
+   public SquareWaveDisplayPanel(final ApplicationUiScale ui) {
+      ui_ = ui;
+      setMinimumSize(ui_.dim(600, 100));
       data_ = new ArrayList<>();
       numCellsUsed_ = 1;
       outputCell_ = 1;

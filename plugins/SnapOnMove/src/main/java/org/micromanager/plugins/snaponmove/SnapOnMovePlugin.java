@@ -70,7 +70,7 @@ public class SnapOnMovePlugin implements SciJavaPlugin, MenuPlugin {
       }
 
       if (frame_ == null) {
-         frame_ = new ConfigFrame(controller_);
+         frame_ = new ConfigFrame(controller_, studio_.app().uiScale());
          frame_.addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosed(WindowEvent e) {

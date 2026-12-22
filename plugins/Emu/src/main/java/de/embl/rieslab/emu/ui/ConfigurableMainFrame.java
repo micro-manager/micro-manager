@@ -39,6 +39,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.border.TitledBorder;
 import mmcorej.CMMCore;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -209,7 +210,7 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
       });
       refresh.setToolTipText("Updates all UIProperties to the current value.");
       URL iconURL = getClass().getResource("/images/refresh16.png");
-      ImageIcon icon = new ImageIcon(iconURL);
+      ImageIcon icon = getUiScale().icon(iconURL);
       refresh.setIcon(icon);
 
       // to start the configuration wizard
@@ -227,7 +228,7 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
             "Start the configuration wizard, allowing configurating the UI or creating "
                   + "a new configuration.");
       iconURL = getClass().getResource("/images/gear16.png");
-      icon = new ImageIcon(iconURL);
+      icon = getUiScale().icon(iconURL);
       wiz.setIcon(icon);
 
       // configuration manager
@@ -243,18 +244,18 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
       });
       manageconfig.setToolTipText("Delete the configurations of your choice.");
       iconURL = getClass().getResource("/images/manage16.png");
-      icon = new ImageIcon(iconURL);
+      icon = getUiScale().icon(iconURL);
       manageconfig.setIcon(icon);
 
       // switch plugin and configuration
       switchPlugin = new JMenu("Switch plugin");
       iconURL = getClass().getResource("/images/switchplugin16.png");
-      icon = new ImageIcon(iconURL);
+      icon = getUiScale().icon(iconURL);
       switchPlugin.setIcon(icon);
 
       switchConfiguration = new JMenu("Switch configuration");
       iconURL = getClass().getResource("/images/switchconf16.png");
-      icon = new ImageIcon(iconURL);
+      icon = getUiScale().icon(iconURL);
       switchConfiguration.setIcon(icon);
 
       // description of the plugin
@@ -266,7 +267,7 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
          }
       });
       iconURL = getClass().getResource("/images/info16.png");
-      icon = new ImageIcon(iconURL);
+      icon = getUiScale().icon(iconURL);
       pluginDescription.setIcon(icon);
 
       // guide and about
@@ -284,7 +285,7 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
          }
       });
       iconURL = getClass().getResource("/images/logo16.png");
-      icon = new ImageIcon(iconURL);
+      icon = getUiScale().icon(iconURL);
       guide.setIcon(icon);
 
       JMenuItem aboutemu = new JMenuItem(new AbstractAction("About EMU") {
@@ -296,7 +297,7 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
          }
       });
       iconURL = getClass().getResource("/images/about16.png");
-      icon = new ImageIcon(iconURL);
+      icon = getUiScale().icon(iconURL);
       aboutemu.setIcon(icon);
 
       // add all to menu
@@ -488,6 +489,17 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
    }
 
    /**
+    * Returns Micro-Manager's UI scale, with which fonts, sizes and icons
+    * should be converted so that they follow the size of the user interface
+    * chosen by the user. Available from {@link #initComponents()} on.
+    *
+    * @return the application's UI scale.
+    */
+   protected ApplicationUiScale getUiScale() {
+      return controller_.getStudio().app().uiScale();
+   }
+
+   /**
     * Updates the JMenu, called when loading a new Plugin or a new Configuration.
     */
    public void updateMenu() {
@@ -556,13 +568,14 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
          TitledBorder border = BorderFactory.createTitledBorder(null, this.getTitle(),
                TitledBorder.DEFAULT_JUSTIFICATION, TitledBorder.DEFAULT_POSITION, null,
                Color.black);
-         border.setTitleFont(border.getTitleFont().deriveFont(Font.BOLD, 20));
+         border.setTitleFont(border.getTitleFont().deriveFont(
+               Font.BOLD, getUiScale().fontSize(20)));
          pluginDescription.setBorder(border);
 
          JTextArea txtPlugin = new JTextArea(5, 40);
          txtPlugin.setEditable(false);
          txtPlugin.setText(getPluginInfo());
-         txtPlugin.setFont(new Font("Serif", Font.PLAIN, 16));
+         txtPlugin.setFont(getUiScale().font("Serif", Font.PLAIN, 16));
          txtPlugin.setLineWrap(true);
          txtPlugin.setWrapStyleWord(true);
          pluginDescription.add(txtPlugin);
@@ -578,7 +591,7 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
             TitledBorder border2 = BorderFactory.createTitledBorder(null, "Panels",
                   TitledBorder.DEFAULT_JUSTIFICATION, TitledBorder.DEFAULT_POSITION, null,
                   Color.black);
-            border2.setTitleFont(new Font("Serif", Font.BOLD, 18));
+            border2.setTitleFont(getUiScale().font("Serif", Font.BOLD, 18));
             panelsDrescription.setBorder(border2);
 
             // gets the configurablepanel subclasses and builds a list of panels for each
@@ -628,12 +641,12 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
                TitledBorder border3 = BorderFactory.createTitledBorder(null, title,
                      TitledBorder.DEFAULT_JUSTIFICATION,
                      TitledBorder.DEFAULT_POSITION, null, Color.black);
-               border3.setTitleFont(new Font("Serif", Font.BOLD, 16));
+               border3.setTitleFont(getUiScale().font("Serif", Font.BOLD, 16));
                panel.setBorder(border3);
                if (p.getDescription() != null) {
                   JTextArea txtarea = new JTextArea(1, 40);
                   txtarea.setText(p.getDescription());
-                  txtarea.setFont(new Font("Serif", Font.PLAIN, 16));
+                  txtarea.setFont(getUiScale().font("Serif", Font.PLAIN, 16));
                   txtarea.setLineWrap(true);
                   txtarea.setWrapStyleWord(true);
                   panel.add(txtarea);

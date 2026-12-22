@@ -52,6 +52,7 @@ import org.micromanager.magellan.internal.explore.gui.ExploreControlsPanel;
 import org.micromanager.magellan.internal.explore.gui.ExploreMouseListener;
 import org.micromanager.magellan.internal.explore.gui.ExploreOverlayer;
 import org.micromanager.magellan.internal.export.ExportModeController;
+import org.micromanager.magellan.internal.main.Magellan;
 import org.micromanager.ndtiffstorage.MultiresNDTiffAPI;
 import org.micromanager.ndtiffstorage.NDTiffStorage;
 import org.micromanager.ndviewer.api.NDViewerAPI;
@@ -330,7 +331,8 @@ public class ExploreAcqUIAndStorage implements AcqEngJDataSink, NDViewerDataSour
          display_.setOverlayerPlugin(overlayer_);
 
          exploreControlsPanel_ = new ExploreControlsPanel(acq_,
-                  overlayer_, useZ_, channels_, acq_.getZAxes());
+                  overlayer_, useZ_, channels_, acq_.getZAxes(),
+                        Magellan.getStudio().app().uiScale());
          display_.addControlPanel(exploreControlsPanel_);
 
          exportModeController_ = new ExportModeController(display_, overlayer_, mouseListener_,

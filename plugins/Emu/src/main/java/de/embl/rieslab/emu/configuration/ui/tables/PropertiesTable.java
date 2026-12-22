@@ -32,6 +32,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableModel;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * JPanel displaying a table allowing the user to allocate device properties from Micro-Manager with
@@ -51,6 +52,8 @@ public class PropertiesTable extends JPanel {
    private final String[] uipropkeys_;
    private final HelpWindow help_;
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Constructor called when no configuration exists. Creates a table with non-allocated fields.
     *
@@ -60,7 +63,9 @@ public class PropertiesTable extends JPanel {
     * @param help          Help window.
     */
    public PropertiesTable(Map<String, UIProperty> uipropertySet, MMPropertiesRegistry mmproperties,
-                          HelpWindow help) {
+                          HelpWindow help,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
 
       uipropertySet_ = uipropertySet;
       mmproperties_ = mmproperties;
@@ -143,7 +148,9 @@ public class PropertiesTable extends JPanel {
     * @param help            Help window.
     */
    public PropertiesTable(Map<String, UIProperty> uipropertySet, MMPropertiesRegistry mmproperties,
-                          Map<String, String> propertymapping, HelpWindow help) {
+                          Map<String, String> propertymapping, HelpWindow help,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
 
       uipropertySet_ = uipropertySet;
       mmproperties_ = mmproperties;
@@ -370,10 +377,10 @@ public class PropertiesTable extends JPanel {
 
       table.setAutoCreateRowSorter(false);
 
-      table.setRowHeight(23);
-      table.getColumnModel().getColumn(0).setMinWidth(160);
-      table.getColumnModel().getColumn(1).setMinWidth(80);
-      table.getColumnModel().getColumn(2).setMinWidth(100);
+      table.setRowHeight(ui_.scale(23));
+      table.getColumnModel().getColumn(0).setMinWidth(ui_.scale(160));
+      table.getColumnModel().getColumn(1).setMinWidth(ui_.scale(80));
+      table.getColumnModel().getColumn(2).setMinWidth(ui_.scale(100));
 
       // adds mouse listener to update the helper window
       table.addMouseListener(new java.awt.event.MouseAdapter() {

@@ -44,6 +44,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.WindowConstants;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.UserProfile;
 
 /**
@@ -67,6 +68,8 @@ public class MathForm extends JFrame {
    private JLabel dataSet2Label_;
    private JButton okButton_;
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Creates new form MathForm
     *
@@ -74,7 +77,9 @@ public class MathForm extends JFrame {
     * @param dataSets1 - dataSet to be shown in slot 1 of the dialog
     * @param dataSets2 - dataSet to be shown in slot 2 of the dialog
     */
-   public MathForm(UserProfile profile, int[] dataSets1, int[] dataSets2) {
+   public MathForm(UserProfile profile, int[] dataSets1, int[] dataSets2,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       java.net.URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
@@ -135,28 +140,28 @@ public class MathForm extends JFrame {
          }
       });
 
-      dataSet1ComboBox_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      dataSet1ComboBox_.setFont(ui_.font(0, 11)); // NOI18N
       dataSet1ComboBox_.setModel(
             new DefaultComboBoxModel<Object>(new Object[]{"Item 1", "Item 2", "Item 3", "Item 4"}));
 
-      actionComboBox_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      actionComboBox_.setFont(ui_.font(0, 11)); // NOI18N
       actionComboBox_.setModel(new DefaultComboBoxModel<Object>(new Object[]{"Subtract"}));
       actionComboBox_.setSelectedIndex(0);
 
-      dataSet2ComboBox_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      dataSet2ComboBox_.setFont(ui_.font(0, 11)); // NOI18N
       dataSet2ComboBox_.setModel(
             new DefaultComboBoxModel<Object>(new Object[]{"Item 1", "Item 2", "Item 3", "Item 4"}));
 
-      dataSet1Label_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      dataSet1Label_.setFont(ui_.font(0, 11)); // NOI18N
       dataSet1Label_.setText("DataSet 1");
 
-      actionLabel_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      actionLabel_.setFont(ui_.font(0, 11)); // NOI18N
       actionLabel_.setText("Action");
 
-      dataSet2Label_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      dataSet2Label_.setFont(ui_.font(0, 11)); // NOI18N
       dataSet2Label_.setText("DataSet 2");
 
-      okButton_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      okButton_.setFont(ui_.font(0, 11)); // NOI18N
       okButton_.setText("Do it");
       okButton_.addActionListener(new java.awt.event.ActionListener() {
          @Override
@@ -165,7 +170,7 @@ public class MathForm extends JFrame {
          }
       });
 
-      cancelButton_.setFont(new java.awt.Font("Lucida Grande", 0, 11)); // NOI18N
+      cancelButton_.setFont(ui_.font(0, 11)); // NOI18N
       cancelButton_.setText("Close");
       cancelButton_.addActionListener(new java.awt.event.ActionListener() {
          @Override

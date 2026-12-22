@@ -20,6 +20,7 @@ import java.text.ParseException;
 import javax.swing.JTextField;
 import javax.swing.table.AbstractTableModel;
 import mmcorej.CMMCore;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.slideexplorer.Hub.OffsetsRow;
@@ -35,7 +36,10 @@ public class ConfigurationDialog extends javax.swing.JFrame {
     * Creates new form ConfigurationDialog
     */
 
-   public ConfigurationDialog(CMMCore core, Hub hub) {
+   private final ApplicationUiScale ui_;
+
+   public ConfigurationDialog(CMMCore core, Hub hub, final ApplicationUiScale ui) {
+      ui_ = ui;
 
       hub_ = hub;
       core_ = core;
@@ -94,7 +98,7 @@ public class ConfigurationDialog extends javax.swing.JFrame {
          }
       });
 
-      navigationOffsetsTable.setFont(new java.awt.Font("Lucida Grande", 0, 10)); // NOI18N
+      navigationOffsetsTable.setFont(ui_.font(0, 10)); // NOI18N
       navigationOffsetsTable.setModel(new OffsetTableModel());
       navigationOffsetsTable.getTableHeader().setReorderingAllowed(false);
       jScrollPane1.setViewportView(navigationOffsetsTable);
@@ -138,7 +142,7 @@ public class ConfigurationDialog extends javax.swing.JFrame {
                         .addContainerGap())
       );
 
-      setSize(new java.awt.Dimension(445, 236));
+      setSize(ui_.dim(445, 236));
       setLocationRelativeTo(null);
    } // </editor-fold>//GEN-END:initComponents
 

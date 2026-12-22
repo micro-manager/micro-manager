@@ -20,6 +20,7 @@ import javax.swing.JScrollPane;
 import javax.swing.WindowConstants;
 import net.miginfocom.swing.MigLayout;
 import org.apache.commons.math3.stat.regression.SimpleRegression;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -32,6 +33,8 @@ import org.micromanager.internal.utils.WindowPositioning;
 public class PairedStageControlFrame extends JFrame {
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
    private String stage1_ = "";
    private String stage2_ = "";
    private String multiStageName_ = "";
@@ -50,6 +53,7 @@ public class PairedStageControlFrame extends JFrame {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       rpm_ = new RPModel();
       multiStageName_ = multiStageName;
 
@@ -65,7 +69,7 @@ public class PairedStageControlFrame extends JFrame {
       }
 
       plotter_ = new XYChartPlotter(stage1_ + "/" + stage2_ + " positions", stage1_, stage2_);
-      super.setBounds(100, 100, 362, 595);
+      super.setBounds(100, 100, ui_.scale(362), ui_.scale(595));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
       this.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
       this.setLayout(new MigLayout());

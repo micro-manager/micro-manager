@@ -72,7 +72,7 @@ public class ExtractTracksDialog {
 
       jf.getContentPane().setLayout(new MigLayout("insets 20", "[fill]5[]", ""));
 
-      Font gFont = new Font("Lucida Grande", 0, 10);
+      Font gFont = studio.app().uiScale().font(0, 10);
       final MutablePropertyMapView settings =
             studio.profile().getSettings(ExtractTracksDialog.class);
 

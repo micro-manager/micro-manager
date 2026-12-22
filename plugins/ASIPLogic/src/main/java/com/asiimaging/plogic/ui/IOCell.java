@@ -14,11 +14,11 @@ import com.asiimaging.plogic.ui.asigui.ComboBox;
 import com.asiimaging.plogic.ui.asigui.Panel;
 import com.asiimaging.plogic.ui.asigui.Spinner;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
+import org.micromanager.ApplicationUiScale;
 
 public class IOCell extends Panel {
 
@@ -38,7 +38,10 @@ public class IOCell extends Panel {
 
    private final PLogicControlModel model_;
 
-   public IOCell(final PLogicControlModel model, final int cellNum) {
+   private final ApplicationUiScale ui_;
+
+   public IOCell(final PLogicControlModel model, final int cellNum, final ApplicationUiScale ui) {
+      ui_ = ui;
       model_ = Objects.requireNonNull(model);
       // I/O cell data
       cellAddr_ = cellNum + 32; // BNC1 starts at address 33
@@ -61,7 +64,7 @@ public class IOCell extends Panel {
       // top left and right labels
       final JLabel lblCell = new JLabel(title_);
       final JLabel lblCellAddr = new JLabel("Addr " + cellAddr_);
-      final Font font = new Font(Font.SANS_SERIF, Font.BOLD, 16);
+      final Font font = ui_.font(Font.BOLD, 16);
       lblCell.setFont(font);
       lblCellAddr.setFont(font);
 
@@ -132,7 +135,7 @@ public class IOCell extends Panel {
 
       final JLabel lblCell = new JLabel(title_);
       final JLabel lblCellAddr = new JLabel("Addr " + cellAddr_);
-      final Font font = new Font(Font.SANS_SERIF, Font.BOLD, 16);
+      final Font font = ui_.font(Font.BOLD, 16);
       lblCell.setFont(font);
       lblCellAddr.setFont(font);
 
@@ -159,7 +162,7 @@ public class IOCell extends Panel {
          add(cbxEdge_, "");
          add(lblValue_, "");
       }
-      setMinimumSize(new Dimension(283, 95));
+      setMinimumSize(ui_.dim(283, 95));
       updateUI();
    }
 
@@ -180,7 +183,7 @@ public class IOCell extends Panel {
     */
    public void clearCell() {
       removeAll();
-      setMinimumSize(new Dimension(283, 95));
+      setMinimumSize(ui_.dim(283, 95));
       updateUI();
    }
 

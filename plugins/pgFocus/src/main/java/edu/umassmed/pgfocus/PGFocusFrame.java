@@ -4,7 +4,6 @@ package edu.umassmed.pgfocus;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -46,6 +45,7 @@ import org.jfree.data.time.TimeSeriesCollection;
 import org.jfree.data.xy.XYDataset;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.ReportingUtils;
 
@@ -53,6 +53,8 @@ import org.micromanager.internal.utils.ReportingUtils;
 public class PGFocusFrame extends JFrame {
 
    private final Studio gui_;
+
+   private final ApplicationUiScale ui_;
    private final CMMCore core_;
    private Preferences prefs_;
    private static String pgFocus_;
@@ -103,6 +105,8 @@ public class PGFocusFrame extends JFrame {
       }
 
       gui_ = gui;
+
+      ui_ = gui_.app().uiScale();
       core_ = gui.getCMMCore();
       prefs_ = Preferences.userNodeForPackage(this.getClass());
       pgFocus_ = "";
@@ -225,7 +229,7 @@ public class PGFocusFrame extends JFrame {
 
          add(chartpanel, BorderLayout.CENTER);
 
-         chartpanel.setPreferredSize(new Dimension(800, 500));
+         chartpanel.setPreferredSize(ui_.dim(800, 500));
          chartpanel.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
          timer.start();
@@ -321,7 +325,7 @@ public class PGFocusFrame extends JFrame {
 
          add(lightPanel, BorderLayout.CENTER);
 
-         lightPanel.setPreferredSize(new Dimension(800, 50));
+         lightPanel.setPreferredSize(ui_.dim(800, 50));
          lightPanel.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
          timer.start();
@@ -411,7 +415,7 @@ public class PGFocusFrame extends JFrame {
 
          add(calibratePanel, BorderLayout.CENTER);
 
-         calibratePanel.setPreferredSize(new Dimension(800, 50));
+         calibratePanel.setPreferredSize(ui_.dim(800, 50));
          calibratePanel.setBorder(BorderFactory.createEmptyBorder(5, 5, 5, 5));
 
          updateValues();
@@ -512,8 +516,8 @@ public class PGFocusFrame extends JFrame {
       Component horizontalGlue1 = Box.createHorizontalGlue();
       horizontalBox1.add(horizontalGlue1);
 
-      tglbtnLockButton.setMaximumSize(new Dimension(150, 25));
-      tglbtnLockButton.setPreferredSize(new Dimension(150, 25));
+      tglbtnLockButton.setMaximumSize(ui_.dim(150, 25));
+      tglbtnLockButton.setPreferredSize(ui_.dim(150, 25));
       tglbtnLockButton.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
             if (evt.getActionCommand().equals("Unlocked")) {
@@ -551,7 +555,8 @@ public class PGFocusFrame extends JFrame {
       String iconImage = "umass_logo.png";
       String iconDescription = "University of Massachusetts Medical School";
 
-      final ImageIcon icon = new ImageIcon(getClass().getResource(iconImage), iconDescription);
+      final ImageIcon icon = ui_.icon(getClass().getResource(iconImage));
+      icon.setDescription(iconDescription);
 
       GridBagLayout gblSettingsPanel = new GridBagLayout();
       gblSettingsPanel.columnWidths = new int[] {0, 0, 0, 50, 100, 0};
@@ -921,8 +926,8 @@ public class PGFocusFrame extends JFrame {
       Component horizontalGlue1 = Box.createHorizontalGlue();
       horizontalBox.add(horizontalGlue1);
 
-      btnCalibrateButton.setMaximumSize(new Dimension(150, 25));
-      btnCalibrateButton.setPreferredSize(new Dimension(150, 25));
+      btnCalibrateButton.setMaximumSize(ui_.dim(150, 25));
+      btnCalibrateButton.setPreferredSize(ui_.dim(150, 25));
       btnCalibrateButton.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
             if (evt.getActionCommand().equals("Calibrate")) {

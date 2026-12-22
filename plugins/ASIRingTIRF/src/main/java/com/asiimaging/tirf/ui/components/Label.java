@@ -10,6 +10,7 @@ package com.asiimaging.tirf.ui.components;
 import java.awt.Color;
 import java.awt.Font;
 import javax.swing.JLabel;
+import javax.swing.UIManager;
 
 public class Label extends JLabel {
 
@@ -22,25 +23,29 @@ public class Label extends JLabel {
    public Label(final String text) {
       super(text);
       setForeground(defaultTextColor);
-      setFont(new Font(defaultFontFamily, defaultFontStyle, defaultFontSize));
+      setFont(new Font(defaultFontFamily, defaultFontStyle, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * defaultFontSize / 12.0f));
    }
 
    public Label(final String text, final int size) {
       super(text);
       setForeground(defaultTextColor);
-      setFont(new Font(defaultFontFamily, defaultFontStyle, size));
+      setFont(new Font(defaultFontFamily, defaultFontStyle, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * size / 12.0f));
    }
 
    public Label(final String text, final int style, final int size) {
       super(text);
       setForeground(defaultTextColor);
-      setFont(new Font(defaultFontFamily, style, size));
+      setFont(new Font(defaultFontFamily, style, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * size / 12.0f));
    }
 
    public Label(final String text, final String name, final int style, final int size) {
       super(text);
       setForeground(defaultTextColor);
-      setFont(new Font(name, style, size));
+      setFont(new Font(name, style, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * size / 12.0f));
    }
 
    public void setDefaultTextColor(final Color color) {

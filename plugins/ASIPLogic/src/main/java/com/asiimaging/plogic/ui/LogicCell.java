@@ -14,13 +14,13 @@ import com.asiimaging.plogic.ui.asigui.Panel;
 import com.asiimaging.plogic.ui.asigui.RadioButton;
 import com.asiimaging.plogic.ui.asigui.Spinner;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.util.Arrays;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.SwingConstants;
+import org.micromanager.ApplicationUiScale;
 
 public class LogicCell extends Panel {
 
@@ -37,7 +37,11 @@ public class LogicCell extends Panel {
 
    private final PLogicControlModel model_;
 
-   public LogicCell(final PLogicControlModel model, final int cellNum) {
+   private final ApplicationUiScale ui_;
+
+   public LogicCell(final PLogicControlModel model, final int cellNum,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       model_ = Objects.requireNonNull(model);
       title_ = "Cell " + cellNum;
       cellNum_ = cellNum;
@@ -57,7 +61,7 @@ public class LogicCell extends Panel {
       );
 
       final JLabel lblTitle = new JLabel(title_);
-      lblTitle.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+      lblTitle.setFont(ui_.font(Font.BOLD, 16));
 
       //setBackground(Color.BLACK);
       setBorder(BorderFactory.createLineBorder(Color.GRAY));
@@ -74,7 +78,7 @@ public class LogicCell extends Panel {
       cmbCellType_ = new ComboBox(cellTypes_, cellTypes_[0], 150, 22);
 
       final JLabel lblConfig = new JLabel("Configuration:");
-      lblConfig.setMinimumSize(new Dimension(70, 20));
+      lblConfig.setMinimumSize(ui_.dim(70, 20));
 
       // max value is unsigned 16-bit int
       spnConfig_ = Spinner.createIntegerSpinner(0, 0, 65535, 1);
@@ -83,7 +87,7 @@ public class LogicCell extends Panel {
       radConfig_.setMigLayout("insets 0 0 0 0", "", "");
 
       // width chosen to prevent cells from moving
-      radConfig_.setMinimumSize(new Dimension(186, 20));
+      radConfig_.setMinimumSize(ui_.dim(186, 20));
 
       add(lblTitle, "");
       add(cmbCellType_, "span 3, align left, wrap");
@@ -168,11 +172,11 @@ public class LogicCell extends Panel {
       removeAll(); // clear components
 
       final JLabel lblTitle = new JLabel(title_);
-      lblTitle.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
+      lblTitle.setFont(ui_.font(Font.BOLD, 16));
 
       final JLabel lblConfig = new JLabel(cellType.configName());
       lblConfig.setHorizontalAlignment(SwingConstants.CENTER);
-      lblConfig.setMinimumSize(new Dimension(70, 20));
+      lblConfig.setMinimumSize(ui_.dim(70, 20));
       if (cellType == ASIPLogic.CellType.CONSTANT) {
          // constant logic cells use the radio button
          add(lblTitle, "");
@@ -210,7 +214,7 @@ public class LogicCell extends Panel {
          inputs_[i].addToPanel(this);
       }
 
-      setMinimumSize(new Dimension(281, 174));
+      setMinimumSize(ui_.dim(281, 174));
       updateUI();
       repaint();
    }
@@ -244,7 +248,7 @@ public class LogicCell extends Panel {
     */
    public void clearCell() {
       removeAll();
-      setMinimumSize(new Dimension(281, 174));
+      setMinimumSize(ui_.dim(281, 174));
       updateUI();
    }
 

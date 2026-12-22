@@ -20,6 +20,7 @@ import javax.swing.JSlider;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.border.TitledBorder;
+import org.micromanager.ApplicationUiScale;
 
 public class LaserPanel extends ConfigurablePanel {
    private static final long serialVersionUID = 1L;
@@ -34,8 +35,11 @@ public class LaserPanel extends ConfigurablePanel {
    private JSlider slider;
    private JToggleButton powerToggleButton;
 
-   public LaserPanel(String title) {
+   private final ApplicationUiScale ui_;
+
+   public LaserPanel(String title, final ApplicationUiScale ui) {
       super(title);
+      ui_ = ui;
 
       initComponents();
    }
@@ -46,27 +50,28 @@ public class LaserPanel extends ConfigurablePanel {
 
       // except this bit: make the font bold in the titledborder title
       ((TitledBorder) this.getBorder()).setTitleFont(
-            ((TitledBorder) this.getBorder()).getTitleFont().deriveFont(Font.BOLD, 12));
+            ((TitledBorder) this.getBorder()).getTitleFont().deriveFont(Font.BOLD,
+                  ui_.fontSize(12)));
 
       setLayout(null);
 
       label = new JLabel("70%");
-      label.setBounds(10, 24, 100, 14);
-      label.setFont(new Font("Tahoma", Font.BOLD, 12));
+      label.setBounds(ui_.bounds(10, 24, 100, 14));
+      label.setFont(ui_.font(Font.BOLD, 12));
       label.setHorizontalAlignment(SwingConstants.CENTER);
       add(label);
 
       slider = new JSlider();
-      slider.setBounds(10, 49, 100, 172);
+      slider.setBounds(ui_.bounds(10, 49, 100, 172));
       slider.setMajorTickSpacing(20);
       slider.setPaintTicks(true);
       slider.setPaintLabels(true);
       slider.setOrientation(SwingConstants.VERTICAL);
       add(slider);
 
-      powerToggleButton = new TogglePower();
-      powerToggleButton.setBounds(10, 231, 100, 33);
-      powerToggleButton.setFont(new Font("Tahoma", Font.BOLD, 12));
+      powerToggleButton = new TogglePower(ui_);
+      powerToggleButton.setBounds(ui_.bounds(10, 231, 100, 33));
+      powerToggleButton.setFont(ui_.font(Font.BOLD, 12));
       add(powerToggleButton);
    }
 
