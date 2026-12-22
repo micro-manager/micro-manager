@@ -322,10 +322,13 @@ public final class DaytimeNighttime implements ApplicationSkin {
       // Windows are measured under the old scale, which only the EDT may do.
       final Map<Window, Dimension[]> sizesBefore = SwingUtilities.isEventDispatchThread()
             ? UiRescaler.contentSizes() : new HashMap<>();
+      // Only these were built under the old scale; a window created after
+      // this point already has the new one and must not be scaled again.
+      final Window[] windowsBefore = Window.getWindows();
       UiScale.apply(factor);
       final float ratio = UiScale.fontSize(1.0f) / before;
       SwingUtilities.invokeLater(() -> {
-         for (Window w : Window.getWindows()) {
+         for (Window w : windowsBefore) {
             UiRescaler.rescale(w, ratio, sizesBefore.get(w));
          }
       });
