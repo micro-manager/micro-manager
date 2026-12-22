@@ -172,11 +172,24 @@ public class VerticalMultiSplitPane extends JPanel implements Scrollable {
          Dimension componentPrefSize = component.isValid()
                ? component.getSize() : component.getPreferredSize();
          prefHeight += componentPrefSize.height;
-         prefHeight += splitPane.getDividerSize();
+         prefHeight += dividerSize(splitPane);
       }
       prefHeight += extraSpace_.getPreferredSize().height;
 
       return new Dimension(prefSize.width, prefHeight);
+   }
+
+   // The height the divider really takes up. JSplitPane.getDividerSize()
+   // returns the unscaled value, whereas some look-and-feels (FlatLaf) draw
+   // the divider larger on HiDPI screens or at a larger UI scale. Using the
+   // unscaled value makes our preferred height too small, upon which the
+   // split panes shrink their components a little on every layout.
+   private static int dividerSize(JSplitPane splitPane) {
+      SplitPaneUI ui = splitPane.getUI();
+      if (ui instanceof BasicSplitPaneUI) {
+         return ((BasicSplitPaneUI) ui).getDivider().getDividerSize();
+      }
+      return splitPane.getDividerSize();
    }
 
    public void setComponentAtIndex(int index, JComponent child) {
@@ -210,7 +223,7 @@ public class VerticalMultiSplitPane extends JPanel implements Scrollable {
       Collections.reverse(reversedSplitPanes);
       int totalHeight = 0;
       for (JSplitPane splitPane : reversedSplitPanes) {
-         totalHeight += splitPane.getDividerSize();
+         totalHeight += dividerSize(splitPane);
          totalHeight += splitPane.getTopComponent().getPreferredSize().height;
       }
       setSize(getWidth(), totalHeight);
@@ -328,7 +341,7 @@ public class VerticalMultiSplitPane extends JPanel implements Scrollable {
                return splitPanePos - visibleRect.y;
             }
             splitPanePos += splitPane.getTopComponent().getHeight()
-                  + splitPane.getDividerSize();
+                  + dividerSize(splitPane);
          }
          return getHeight() - visibleRect.height - visibleRect.y;
       } else {
@@ -337,7 +350,7 @@ public class VerticalMultiSplitPane extends JPanel implements Scrollable {
                new ArrayList<JSplitPane>(splitPanes_);
          Collections.reverse(reversedSplitPanes);
          for (JSplitPane splitPane : reversedSplitPanes) {
-            splitPanePos -= splitPane.getDividerSize() + splitPane.getTopComponent().getHeight();
+            splitPanePos -= dividerSize(splitPane) + splitPane.getTopComponent().getHeight();
             if (visibleRect.y > splitPanePos) {
                return visibleRect.y - splitPanePos;
             }

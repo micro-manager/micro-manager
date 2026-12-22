@@ -73,6 +73,7 @@ import javax.swing.JTextField;
 import javax.swing.SpinnerModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import javax.swing.border.Border;
 import javax.swing.event.ChangeEvent;
@@ -1585,7 +1586,11 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
          channelTable_.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
          boolean selected = channelsPanel_.isSelected();
          channelTable_.setEnabled(selected);
-         channelTable_.getTableHeader().setForeground(selected ? Color.black : Color.gray);
+         // Use the skin's colors: the header's background follows the skin
+         // under some look-and-feels, so a fixed black is unreadable at night.
+         channelTable_.getTableHeader().setForeground(selected
+               ? UIManager.getColor("TableHeader.foreground")
+               : mmStudio_.app().skin().getDisabledTextColor());
 
          for (AcqOrderMode mode : acqOrderModes_) {
             mode.setEnabled(framesPanel_.isSelected(), positionsPanel_.isSelected(),
