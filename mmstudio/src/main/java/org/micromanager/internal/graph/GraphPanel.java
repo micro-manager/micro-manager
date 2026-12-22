@@ -49,8 +49,9 @@ public final class GraphPanel extends JPanel {
    private GraphData data_;
    protected GraphData.Bounds bounds_;
 
-   private float xMargin_ = UiScale.scale(50);
-   private float yMargin_ = UiScale.scale(50);
+   // At the default UI scale; scaled where they are used.
+   private float xMargin_ = 50;
+   private float yMargin_ = 50;
    boolean textVisible_ = true;
    boolean gridVisible_ = true;
    private String xLabel_ = null;
@@ -308,10 +309,12 @@ public final class GraphPanel extends JPanel {
 
    public Rectangle getBox() {
       Rectangle box = getBounds();
-      box.x = (int) xMargin_;
-      box.y = (int) yMargin_;
-      box.height -= 2 * yMargin_;
-      box.width -= 2 * xMargin_;
+      final int xMargin = UiScale.scale((int) xMargin_);
+      final int yMargin = UiScale.scale((int) yMargin_);
+      box.x = xMargin;
+      box.y = yMargin;
+      box.height -= 2 * yMargin;
+      box.width -= 2 * xMargin;
       return box;
    }
 

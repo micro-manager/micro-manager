@@ -557,7 +557,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
 
       pixelInfoLabel_ = new JLabel(" ");
       pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
-      pixelInfoLabel_.setMinimumSize(new Dimension(0, 10));
+      pixelInfoLabel_.setMinimumSize(new Dimension(0, UiScale.scale(10)));
       panel.add(pixelInfoLabel_, new CC().split(3));
       imageInfoLabel_ = new JLabel("Image Info here");
       imageInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
@@ -568,10 +568,10 @@ public final class DisplayUIController implements Closeable, WindowListener,
       playbackFpsSpinner_.addChangeListener(this::handlePlaybackFpsSpinner);
       playbackFpsButton_ = PopupButton.create("", playbackFpsSpinner_);
       playbackFpsButton_.setFont(playbackFpsButton_.getFont().deriveFont(UiScale.fontSize(10.0f)));
-      int width = 24 + playbackFpsButton_.getFontMetrics(
+      int width = UiScale.scale(24) + playbackFpsButton_.getFontMetrics(
             playbackFpsButton_.getFont()).stringWidth("Playback: 9999.0 fps");
       Dimension fpsButtonSize = new Dimension(width,
-            pixelInfoLabel_.getPreferredSize().height + 12);
+            pixelInfoLabel_.getPreferredSize().height + UiScale.scale(12));
       playbackFpsButton_.setMinimumSize(fpsButtonSize);
       playbackFpsButton_.setMaximumSize(fpsButtonSize);
       playbackFpsButton_.setPreferredSize(fpsButtonSize);
@@ -646,9 +646,9 @@ public final class DisplayUIController implements Closeable, WindowListener,
          animateButton.setFont(animateButton.getFont().deriveFont(UiScale.fontSize(10.0f)));
          int fontWidth = animateButton.getFontMetrics(animateButton.getFont())
                .stringWidth("z");
-         int offset = 28;
+         int offset = UiScale.scale(28);
          if (JavaUtils.isWindows()) {
-            offset = 22;
+            offset = UiScale.scale(22);
             animateButton.setBorderPainted(false);
          }
          int width = offset + PLAY_ICON.getIconWidth() + fontWidth;
@@ -694,7 +694,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
          positionButton.setFont(positionButton.getFont().deriveFont(UiScale.fontSize(10.0f)));
          int offset = 0;
          if (JavaUtils.isWindows()) {
-            offset = 10;
+            offset = UiScale.scale(10);
             positionButton.setBorderPainted(false);
          }
          StringBuilder sb = new StringBuilder();
@@ -2422,7 +2422,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             e.getXYString(), valuesString));
       if (pixelInfoLabel_.getSize().width > pixelInfoLabel_.getMinimumSize().width) {
          pixelInfoLabel_.setMinimumSize(new Dimension(
-               pixelInfoLabel_.getSize().width, 10));
+               pixelInfoLabel_.getSize().width, UiScale.scale(10)));
       }
    }
 

@@ -44,6 +44,7 @@ public final class CellEditor extends AbstractCellEditor implements TableCellEdi
                                                 boolean isSelected, int rowIndex, int colIndex) {
 
       editingCol_ = colIndex;
+      text_.setFont(table.getFont());
 
       // Configure the component with the specified value
       if (colIndex == 0) {

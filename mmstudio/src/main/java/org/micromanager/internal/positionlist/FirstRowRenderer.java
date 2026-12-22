@@ -26,6 +26,7 @@ class FirstRowRenderer extends JLabel implements TableCellRenderer {
                                                   int row, int column) {
 
       setText((String) text);
+      setFont(table.getFont());
       // HACK: use the "disabled" color for this row to differentiate it from
       // other rows.
       setBackground(studio_.app().skin().getDisabledBackgroundColor());

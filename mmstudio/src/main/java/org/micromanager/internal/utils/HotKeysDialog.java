@@ -184,7 +184,14 @@ public final class HotKeysDialog extends JDialog {
       hotKeyTable_.setRowSelectionAllowed(false);
       hotKeyTable_.setSelectionBackground(Color.white);
 
-      hotKeyTable_.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(combo_));
+      hotKeyTable_.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(combo_) {
+         @Override
+         public Component getTableCellEditorComponent(JTable table, Object value,
+               boolean isSelected, int row, int column) {
+            combo_.setFont(table.getFont());
+            return super.getTableCellEditorComponent(table, value, isSelected, row, column);
+         }
+      });
       hotKeyTable_.getColumnModel().getColumn(1).setCellEditor(new HotKeyCol1Editor());
 
       hotKeyTable_.getColumnModel().getColumn(0).setCellRenderer(new ActionCollRenderer());
@@ -324,7 +331,7 @@ public final class HotKeysDialog extends JDialog {
          }
          keyLabel.setForeground(Color.red);
          keyLabel.setFocusable(true);
-         keyLabel.setFont(ourFont_);
+         keyLabel.setFont(hotKeyTable_.getFont());
          lastTypedKey_ = keys_.get(rowIndex);
          keh_.setLabel(keyLabel);
 

@@ -30,6 +30,7 @@ import org.micromanager.display.overlay.OverlaySupport;
 import org.micromanager.internal.propertymap.DefaultPropertyMap;
 import org.micromanager.internal.utils.PopupButton;
 import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.propertymap.MutablePropertyMapView;
 import org.scijava.plugin.Plugin;
 
@@ -93,8 +94,8 @@ public final class OverlaysInspectorPanelController
             ScaledIcon.get("/org/micromanager/icons/plus_green.png"),
             addOverlayMenu_);
       addOverlayButton_.setHorizontalAlignment(SwingConstants.LEFT);
-      addOverlayButton_
-            .setPreferredSize(new Dimension(addOverlayButton_.getPreferredSize().width, 22));
+      addOverlayButton_.setPreferredSize(
+            new Dimension(addOverlayButton_.getPreferredSize().width, UiScale.scale(22)));
       addOverlayButton_.setText("Add");
 
       configsPanel_ = new JPanel(
