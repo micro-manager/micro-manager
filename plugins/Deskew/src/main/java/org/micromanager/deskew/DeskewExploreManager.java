@@ -3,6 +3,7 @@ package org.micromanager.deskew;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Point;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.io.File;
 import java.io.IOException;
@@ -46,6 +47,7 @@ import org.micromanager.display.internal.RememberedDisplaySettings;
 import org.micromanager.events.PixelSizeAffineChangedEvent;
 import org.micromanager.events.PixelSizeChangedEvent;
 import org.micromanager.events.ShutdownCommencingEvent;
+import org.micromanager.internal.utils.AffineUtils;
 import org.micromanager.internal.utils.ColorPalettes;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.NumberUtils;
@@ -103,6 +105,10 @@ public class DeskewExploreManager {
    // that much.
    private int displayOverlapX_ = 0;
    private int displayOverlapY_ = 0;
+   // Unit vectors: stage direction in which the image x and y axes point (from the pixel
+   // size affine, at session start).  The stage axes when no usable affine is available.
+   private Point2D.Double stepDirX_ = new Point2D.Double(1.0, 0.0);
+   private Point2D.Double stepDirY_ = new Point2D.Double(0.0, 1.0);
 
    // State tracking
    private volatile boolean exploring_ = false;
@@ -211,6 +217,8 @@ public class DeskewExploreManager {
          // Store initial stage position for multi-tile acquisition
          initialStageX_ = studio_.core().getXPosition();
          initialStageY_ = studio_.core().getYPosition();
+         // Stage directions of the image axes, fixed for the session like the pixel size
+         loadStepDirections();
          // Read overlap percentage from settings
          overlapPercentage_ = studio_.profile().getSettings(DeskewFrame.class)
                  .getInteger(DeskewFrame.EXPLORE_OVERLAP_PERCENT, 10);
@@ -441,6 +449,7 @@ public class DeskewExploreManager {
          // Store current stage position for potential new acquisitions
          initialStageX_ = studio_.core().getXPosition();
          initialStageY_ = studio_.core().getYPosition();
+         loadStepDirections();
 
          // Determine tile dimensions from the first stored image
          for (HashMap<String, Object> axes : storage_.getAxesSet()) {
@@ -1339,8 +1348,9 @@ public class DeskewExploreManager {
                // Positive col -> move stage in +X direction
                // Positive row -> move stage in +Y direction
                // The stride is the same one the viewer uses to place the tiles.
-               double targetX = tileStageX(col);
-               double targetY = tileStageY(row);
+               Point2D.Double target = tileStagePosition(row, col);
+               double targetX = target.x;
+               double targetY = target.y;
 
                studio_.core().setXYPosition(targetX, targetY);
                studio_.core().waitForDevice(studio_.core().getXYStageDevice());
@@ -1800,8 +1810,9 @@ public class DeskewExploreManager {
          tags.put("PixelSizeUm", pixelSizeUm_);
 
          // Stage position for this tile (same stride as used for the stage move)
-         tags.put("XPositionUm", tileStageX(col));
-         tags.put("YPositionUm", tileStageY(row));
+         Point2D.Double stagePos = tileStagePosition(row, col);
+         tags.put("XPositionUm", stagePos.x);
+         tags.put("YPositionUm", stagePos.y);
 
          // Set up axes using AcqEngMetadata
          // Store channel as STRING (channel name) for NDViewer
@@ -1900,8 +1911,10 @@ public class DeskewExploreManager {
       }
       double effectiveTileWidth = effectiveTileWidth(tileWidth);
       double effectiveTileHeight = effectiveTileHeight(tileHeight);
-      double pixelX = (stageX - initialStageX_) / pixelSizeUm_ + effectiveTileWidth / 2.0;
-      double pixelY = (stageY - initialStageY_) / pixelSizeUm_ + effectiveTileHeight / 2.0;
+      Point2D.Double offset = stageOffsetToPixel(stageX - initialStageX_,
+            stageY - initialStageY_);
+      double pixelX = offset.x + effectiveTileWidth / 2.0;
+      double pixelY = offset.y + effectiveTileHeight / 2.0;
       return new Point2D.Double(pixelX, pixelY);
    }
 
@@ -2013,14 +2026,79 @@ public class DeskewExploreManager {
       return Math.max(1, tileHeight - displayOverlapY_);
    }
 
-   /** Stage X position (um) of the tiles in the given column. */
-   private double tileStageX(int col) {
-      return initialStageX_ + col * effectiveTileWidth(displayTileWidth()) * pixelSizeUm_;
+   /**
+    * Determines, from the pixel size affine transform, in which stage directions the image
+    * x and y axes point, so that the stage is moved along the image axes even when the
+    * camera is rotated with respect to the stage.  Only the directions are used, the step
+    * size comes from the pixel size.  The signs are kept as before (columns towards +X,
+    * rows towards +Y), since the deskew projection, mirror and rotation settings all
+    * change the image orientation.  Falls back to the stage axes when there is no usable
+    * affine transform.
+    */
+   private void loadStepDirections() {
+      stepDirX_ = new Point2D.Double(1.0, 0.0);
+      stepDirY_ = new Point2D.Double(0.0, 1.0);
+      try {
+         AffineTransform at = AffineUtils.doubleToAffine(
+               studio_.core().getPixelSizeAffine(true));
+         double affinePixelSize = AffineUtils.deducePixelSize(at);
+         if (affinePixelSize <= 0
+               || Math.abs(affinePixelSize - pixelSizeUm_) > 0.1 * pixelSizeUm_) {
+            studio_.logs().logMessage("Deskew Explore: affine pixel size " + affinePixelSize
+                  + " differs from pixel size " + pixelSizeUm_
+                  + "; moving the stage along its own axes");
+            return;
+         }
+         // columns of the affine: stage displacement of one camera pixel in x and in y
+         Point2D.Double camX = new Point2D.Double(at.getScaleX(), at.getShearY());
+         Point2D.Double camY = new Point2D.Double(at.getShearX(), at.getScaleY());
+         if (Math.abs(camX.x) <= Math.abs(camX.y) || Math.abs(camY.y) <= Math.abs(camY.x)) {
+            studio_.logs().logMessage("Deskew Explore: camera is rotated by more than 45 deg "
+                  + "with respect to the stage; moving the stage along its own axes");
+            return;
+         }
+         final double normX = Math.signum(camX.x) * camX.distance(0.0, 0.0);
+         final double normY = Math.signum(camY.y) * camY.distance(0.0, 0.0);
+         stepDirX_ = new Point2D.Double(camX.x / normX, camX.y / normX);
+         stepDirY_ = new Point2D.Double(camY.x / normY, camY.y / normY);
+         studio_.logs().logMessage(String.format("Deskew Explore: image x axis at %.2f deg, "
+                     + "image y axis at %.2f deg from the stage X/Y axes",
+               Math.toDegrees(Math.atan2(stepDirX_.y, stepDirX_.x)),
+               Math.toDegrees(Math.atan2(-stepDirY_.x, stepDirY_.y))));
+      } catch (Exception e) {
+         studio_.logs().logMessage("Deskew Explore: could not use the pixel size affine ("
+               + e.getMessage() + "); moving the stage along its own axes");
+      }
    }
 
-   /** Stage Y position (um) of the tiles in the given row. */
-   private double tileStageY(int row) {
-      return initialStageY_ + row * effectiveTileHeight(displayTileHeight()) * pixelSizeUm_;
+   /**
+    * Stage offset (um) that moves the image by the given number of (displayed) pixels.
+    */
+   private Point2D.Double pixelOffsetToStage(double pixelX, double pixelY) {
+      return new Point2D.Double(
+            (pixelX * stepDirX_.x + pixelY * stepDirY_.x) * pixelSizeUm_,
+            (pixelX * stepDirX_.y + pixelY * stepDirY_.y) * pixelSizeUm_);
+   }
+
+   /**
+    * Displayed pixel offset corresponding to a stage offset (um); inverse of
+    * pixelOffsetToStage.
+    */
+   private Point2D.Double stageOffsetToPixel(double stageDx, double stageDy) {
+      final double det = stepDirX_.x * stepDirY_.y - stepDirY_.x * stepDirX_.y;
+      final double ux = stageDx / pixelSizeUm_;
+      final double uy = stageDy / pixelSizeUm_;
+      return new Point2D.Double(
+            (stepDirY_.y * ux - stepDirY_.x * uy) / det,
+            (-stepDirX_.y * ux + stepDirX_.x * uy) / det);
+   }
+
+   /** Stage position (um) at which the tile at (row, col) is acquired. */
+   private Point2D.Double tileStagePosition(int row, int col) {
+      Point2D.Double offset = pixelOffsetToStage(
+            col * effectiveTileWidth(displayTileWidth()),
+            row * effectiveTileHeight(displayTileHeight()));
+      return new Point2D.Double(initialStageX_ + offset.x, initialStageY_ + offset.y);
    }
 
    /** Tile width as shown in the viewer (post-rotation). */
@@ -2119,8 +2197,9 @@ public class DeskewExploreManager {
             double offsetPixelX = pixelX - effectiveTileWidth / 2.0;
             double offsetPixelY = pixelY - effectiveTileHeight / 2.0;
 
-            double targetX = initialStageX_ + offsetPixelX * pixelSizeUm_;
-            double targetY = initialStageY_ + offsetPixelY * pixelSizeUm_;
+            Point2D.Double stageOffset = pixelOffsetToStage(offsetPixelX, offsetPixelY);
+            double targetX = initialStageX_ + stageOffset.x;
+            double targetY = initialStageY_ + stageOffset.y;
 
             studio_.core().setXYPosition(targetX, targetY);
             studio_.core().waitForDevice(studio_.core().getXYStageDevice());
