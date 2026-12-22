@@ -41,6 +41,7 @@ import javax.swing.JLabel;
 import javax.swing.JTextField;
 import mmcorej.CMMCore;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.data.Coords;
 import org.micromanager.data.Datastore;
@@ -48,13 +49,13 @@ import org.micromanager.display.DataViewer;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.FileDialogs.FileType;
 import org.micromanager.internal.utils.NumberUtils;
-import org.micromanager.internal.utils.UiScale;
 
 /**
  * @author nico
  */
 public class IntelligentAcquisitionFrame extends JFrame {
    private final Studio gui_;
+   private final ApplicationUiScale ui_;
    private final CMMCore core_;
 
    private final Class cl_ = IntelligentAcquisitionFrame.class;
@@ -102,6 +103,7 @@ public class IntelligentAcquisitionFrame extends JFrame {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
       gui_ = gui;
+      ui_ = gui_.app().uiScale();
       core_ = gui_.getCMMCore();
 
       // Read values from PREFS
@@ -195,15 +197,15 @@ public class IntelligentAcquisitionFrame extends JFrame {
          }
       });
 
-      acqTextField1_.setFont(UiScale.font(0, 10));
+      acqTextField1_.setFont(ui_.font(0, 10));
 
-      jLabel2.setFont(UiScale.font(0, 10));
+      jLabel2.setFont(ui_.font(0, 10));
       jLabel2.setText("Exploration");
 
-      jLabel3.setFont(UiScale.font(0, 10));
+      jLabel3.setFont(ui_.font(0, 10));
       jLabel3.setText("Imaging");
 
-      acqTextField2_.setFont(UiScale.font(0, 10));
+      acqTextField2_.setFont(ui_.font(0, 10));
 
       acqSettingsButton1_.setText("...");
       acqSettingsButton1_.addActionListener(new java.awt.event.ActionListener() {
@@ -221,7 +223,7 @@ public class IntelligentAcquisitionFrame extends JFrame {
 
       jLabel4.setText("Analysis Macro");
 
-      scriptTextField_.setFont(UiScale.font(0, 10));
+      scriptTextField_.setFont(ui_.font(0, 10));
 
       scriptButton_.setText("...");
       scriptButton_.addActionListener(new java.awt.event.ActionListener() {
@@ -232,13 +234,13 @@ public class IntelligentAcquisitionFrame extends JFrame {
 
       jLabel5.setText("Imaging ROI (pixels)");
 
-      jLabel6.setFont(UiScale.font(0, 10));
+      jLabel6.setFont(ui_.font(0, 10));
       jLabel6.setText("X");
 
-      jLabel7.setFont(UiScale.font(0, 10));
+      jLabel7.setFont(ui_.font(0, 10));
       jLabel7.setText("Y");
 
-      roiFieldY_.setFont(UiScale.font(0, 10));
+      roiFieldY_.setFont(ui_.font(0, 10));
       roiFieldY_.setText("512");
       roiFieldY_.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -246,7 +248,7 @@ public class IntelligentAcquisitionFrame extends JFrame {
          }
       });
 
-      roiFieldX_.setFont(UiScale.font(0, 10));
+      roiFieldX_.setFont(ui_.font(0, 10));
       roiFieldX_.setText("512");
       roiFieldX_.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -261,7 +263,7 @@ public class IntelligentAcquisitionFrame extends JFrame {
          }
       });
 
-      fullROIButton_.setFont(UiScale.font(0, 10));
+      fullROIButton_.setFont(ui_.font(0, 10));
       fullROIButton_.setText("Full");
       fullROIButton_.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -269,7 +271,7 @@ public class IntelligentAcquisitionFrame extends JFrame {
          }
       });
 
-      halfROIButton_.setFont(UiScale.font(0, 10));
+      halfROIButton_.setFont(ui_.font(0, 10));
       halfROIButton_.setText("Half");
       halfROIButton_.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -277,13 +279,13 @@ public class IntelligentAcquisitionFrame extends JFrame {
          }
       });
 
-      jLabel8.setFont(UiScale.font(0, 10));
+      jLabel8.setFont(ui_.font(0, 10));
       jLabel8.setText("X");
 
-      jLabel9.setFont(UiScale.font(0, 10));
+      jLabel9.setFont(ui_.font(0, 10));
       jLabel9.setText("Y");
 
-      expAreaFieldY_.setFont(UiScale.font(0, 10));
+      expAreaFieldY_.setFont(ui_.font(0, 10));
       expAreaFieldY_.setText("512");
       expAreaFieldY_.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -291,7 +293,7 @@ public class IntelligentAcquisitionFrame extends JFrame {
          }
       });
 
-      expAreaFieldX_.setFont(UiScale.font(0, 10));
+      expAreaFieldX_.setFont(ui_.font(0, 10));
       expAreaFieldX_.setText("512");
       expAreaFieldX_.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {

@@ -30,6 +30,7 @@ import javax.swing.SwingConstants;
 import javax.swing.border.LineBorder;
 import mmcorej.CMMCore;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.MultiStagePosition;
 import org.micromanager.PositionList;
 import org.micromanager.StagePosition;
@@ -42,7 +43,6 @@ import org.micromanager.data.MultiWellPlate;
 // should not imitate this practice.
 import org.micromanager.data.internal.DefaultMultiWellPlate;
 import org.micromanager.internal.utils.NumberUtils;
-import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.TextUtils;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
@@ -75,6 +75,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
    private final SBSPlate plate_;
    private final PlatePanel platePanel_;
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    private final Point2D.Double xyStagePos_;
    private Point2D.Double offset_;
    private boolean isCalibratedXY_ = false;
@@ -154,6 +155,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
    public SiteGenerator(Studio studio) {
       super();
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       
       super.setMinimumSize(new Dimension(815, 600));
       super.addWindowListener(new WindowAdapter() {
@@ -408,12 +410,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(visitOrderBetweenWells_, "growx");
 
       final JButton refreshButton = new JButton("Refresh",
-            ScaledIcon.get("/org/micromanager/icons/arrow_refresh.png"));
+            ui_.icon("/org/micromanager/icons/arrow_refresh.png", Studio.class));
       refreshButton.addActionListener((final ActionEvent e) -> regenerate());
       sidebar.add(refreshButton, "growx, gaptop 14");
 
       final JButton calibrateXyButton = new JButton("Calibrate XY...",
-            ScaledIcon.get("/org/micromanager/icons/cog.png"));
+            ui_.icon("/org/micromanager/icons/cog.png", Studio.class));
       calibrateXyButton.addActionListener((final ActionEvent e) -> calibrateXY());
       sidebar.add(calibrateXyButton, "growx");
 
@@ -425,7 +427,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       overWriteMMList_.setSelected(true);
 
       final JButton setPositionListButton = new JButton("Build MM List",
-            ScaledIcon.get("/org/micromanager/icons/table.png"));
+            ui_.icon("/org/micromanager/icons/table.png", Studio.class));
       setPositionListButton.addActionListener((final ActionEvent e) -> {
          if (!isCalibratedXY_) {
             studio_.logs().showMessage("Calibrate XY first");
@@ -443,12 +445,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(chckbxThreePt_, "gaptop 14");
 
       JButton btnMarkPt = new JButton("Mark Point",
-            ScaledIcon.get("/org/micromanager/icons/plus.png"));
+            ui_.icon("/org/micromanager/icons/plus.png", Studio.class));
       btnMarkPt.addActionListener((ActionEvent arg0) -> markOnePoint());
       sidebar.add(btnMarkPt, "growx");
 
       JButton btnSetThreePt = new JButton("Set 3-Point List",
-            ScaledIcon.get("/org/micromanager/icons/asterisk_orange.png"));
+            ui_.icon("/org/micromanager/icons/asterisk_orange.png", Studio.class));
       btnSetThreePt.addActionListener((ActionEvent e) -> setThreePoint());
       sidebar.add(btnSetThreePt, "growx");
       

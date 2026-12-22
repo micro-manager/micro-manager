@@ -19,6 +19,7 @@ import javax.swing.table.AbstractTableModel;
 import mmcorej.DeviceType;
 import mmcorej.StrVector;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.MultiStagePosition;
 import org.micromanager.PositionList;
 import org.micromanager.StagePosition;
@@ -29,13 +30,13 @@ import org.micromanager.internal.positionlist.utils.TileCreator;
 import org.micromanager.internal.positionlist.utils.ZGenerator;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.ReportingUtils;
-import org.micromanager.internal.utils.UiScale;
 
 /**
  * @author kthorn
  */
 public class AcquireMultipleRegionsForm extends javax.swing.JFrame {
    private final Studio gui_;
+   private final ApplicationUiScale ui_;
    private final mmcorej.CMMCore mmc_;
    private final TileCreator tileCreator_;
    private final RegionListModel rlm_;
@@ -54,6 +55,7 @@ public class AcquireMultipleRegionsForm extends javax.swing.JFrame {
    public AcquireMultipleRegionsForm(Studio gui) {
       rlm_ = new RegionListModel();
       gui_ = gui;
+      ui_ = gui_.app().uiScale();
       mmc_ = gui_.core();
       tileCreator_ = new TileCreator(mmc_, this.getRootPane());
       initComponents();
@@ -62,8 +64,8 @@ public class AcquireMultipleRegionsForm extends javax.swing.JFrame {
 
       //From PositionListDlg
       axisTable_ = new JTable();
-      axisTable_.setFont(UiScale.font(Font.PLAIN, 10));
-      UiScale.fitRowHeight(axisTable_);
+      axisTable_.setFont(ui_.font(Font.PLAIN, 10));
+      ui_.fitRowHeight(axisTable_);
       axisList_ = new AxisList();
       axisModel_ = new AxisTableModel();
       axisTable_.setModel(axisModel_);

@@ -10,8 +10,8 @@ package com.asiimaging.tirf.model.data;
 import java.net.URL;
 import java.util.Objects;
 import javax.swing.ImageIcon;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
-import org.micromanager.internal.utils.ScaledIcon;
 
 
 public final class Icons {
@@ -19,12 +19,24 @@ public final class Icons {
    private static final URL MICROSCOPE_PATH =
          Studio.class.getResource("/org/micromanager/icons/microscope.gif");
 
-   public static final ImageIcon CANCEL = ScaledIcon.get("/org/micromanager/icons/cancel.png");
-   public static final ImageIcon CAMERA = ScaledIcon.get("/org/micromanager/icons/camera.png");
-   public static final ImageIcon CAMERA_GO =
-         ScaledIcon.get("/org/micromanager/icons/camera_go.png");
-   public static final ImageIcon ARROW_RIGHT =
-         ScaledIcon.get("/org/micromanager/icons/arrow_right.png");
+   // Loaded by load(); these draw themselves at the current UI scale.
+   public static ImageIcon CANCEL;
+   public static ImageIcon CAMERA;
+   public static ImageIcon CAMERA_GO;
+   public static ImageIcon ARROW_RIGHT;
+
    public static final ImageIcon MICROSCOPE =
          new ImageIcon(Objects.requireNonNull(MICROSCOPE_PATH));
+
+   /**
+    * Loads the icons. Call before building the user interface.
+    *
+    * @param ui the application's UI scale, which provides scaled icons
+    */
+   public static void load(final ApplicationUiScale ui) {
+      CANCEL = ui.icon("/org/micromanager/icons/cancel.png", Studio.class);
+      CAMERA = ui.icon("/org/micromanager/icons/camera.png", Studio.class);
+      CAMERA_GO = ui.icon("/org/micromanager/icons/camera_go.png", Studio.class);
+      ARROW_RIGHT = ui.icon("/org/micromanager/icons/arrow_right.png", Studio.class);
+   }
 }

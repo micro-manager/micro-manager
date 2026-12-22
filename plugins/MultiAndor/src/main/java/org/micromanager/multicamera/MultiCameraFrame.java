@@ -30,11 +30,11 @@ import mmcorej.CMMCore;
 import mmcorej.DeviceType;
 import mmcorej.StrVector;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.events.PropertiesChangedEvent;
 import org.micromanager.events.PropertyChangedEvent;
 import org.micromanager.internal.utils.NumberUtils;
-import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -43,6 +43,7 @@ import org.micromanager.internal.utils.WindowPositioning;
 public class MultiCameraFrame extends JFrame {
    private static final long serialVersionUID = 1L;
    private final Studio gui_;
+   private final ApplicationUiScale ui_;
    private final CMMCore core_;
    private int emGainMin_ = 4;
    private int emGainMax_ = 1000;
@@ -87,6 +88,7 @@ public class MultiCameraFrame extends JFrame {
     */
    public MultiCameraFrame(Studio gui) throws Exception {
       gui_ = gui;
+      ui_ = gui_.app().uiScale();
       core_ = gui_.getCMMCore();
 
       mmcorej.StrVector cameras = core_.getLoadedDevicesOfType(DeviceType.CameraDevice);
@@ -260,7 +262,7 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      emGainTextField.setFont(UiScale.font(0, 10));
+      emGainTextField.setFont(ui_.font(0, 10));
       emGainTextField.setText("4");
       emGainTextField.addFocusListener(new java.awt.event.FocusAdapter() {
          public void focusLost(java.awt.event.FocusEvent evt) {
@@ -278,7 +280,7 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      modeComboBox.setFont(UiScale.font(0, 10));
+      modeComboBox.setFont(ui_.font(0, 10));
       modeComboBox.setModel(
             new DefaultComboBoxModel<>(new String[] {"EM", "Conventional"}));
       modeComboBox.addItemListener(new java.awt.event.ItemListener() {
@@ -292,16 +294,16 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      jLabel4.setFont(UiScale.font(0, 10));
+      jLabel4.setFont(ui_.font(0, 10));
       jLabel4.setText("EM Gain");
 
-      jLabel5.setFont(UiScale.font(0, 10));
+      jLabel5.setFont(ui_.font(0, 10));
       jLabel5.setText("Mode");
 
-      gainLabel.setFont(UiScale.font(0, 10));
+      gainLabel.setFont(ui_.font(0, 10));
       gainLabel.setText("Gain");
 
-      speedComboBox.setFont(UiScale.font(0, 10));
+      speedComboBox.setFont(ui_.font(0, 10));
       speedComboBox.setModel(
             new DefaultComboBoxModel<>(new String[] {"1MHz", "3MHz", "5MHz", "10MHz"}));
       speedComboBox.addItemListener(new java.awt.event.ItemListener() {
@@ -310,10 +312,10 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      speedLabel.setFont(UiScale.font(0, 10));
+      speedLabel.setFont(ui_.font(0, 10));
       speedLabel.setText("Speed");
 
-      emCheckBox.setFont(UiScale.font(0, 10));
+      emCheckBox.setFont(ui_.font(0, 10));
       emCheckBox.setText("Use");
       emCheckBox.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -321,7 +323,7 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      gainComboBox.setFont(UiScale.font(0, 10));
+      gainComboBox.setFont(ui_.font(0, 10));
       gainComboBox.setModel(
             new DefaultComboBoxModel<>(new String[] {"1", "2", "3", "4", "5"}));
       gainComboBox.addItemListener(new java.awt.event.ItemListener() {
@@ -330,10 +332,10 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      frameTransferLabel.setFont(UiScale.font(0, 10));
+      frameTransferLabel.setFont(ui_.font(0, 10));
       frameTransferLabel.setText("OverlapMode");
 
-      frameTransferComboBox.setFont(UiScale.font(0, 10));
+      frameTransferComboBox.setFont(ui_.font(0, 10));
       frameTransferComboBox.setModel(
             new DefaultComboBoxModel<>(new String[] {"On", "Off"}));
       frameTransferComboBox.addItemListener(new java.awt.event.ItemListener() {
@@ -342,10 +344,10 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      jLabel9.setFont(UiScale.font(0, 10));
+      jLabel9.setFont(ui_.font(0, 10));
       jLabel9.setText("Active Camera");
 
-      cameraSelectComboBox.setFont(UiScale.font(0, 10));
+      cameraSelectComboBox.setFont(ui_.font(0, 10));
       cameraSelectComboBox.setModel(
             new DefaultComboBoxModel<>(new String[] {"1", "2", "4", "8"}));
       cameraSelectComboBox.addItemListener(new java.awt.event.ItemListener() {
@@ -354,10 +356,10 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      triggerLabel.setFont(UiScale.font(0, 10));
+      triggerLabel.setFont(ui_.font(0, 10));
       triggerLabel.setText("Trigger");
 
-      triggerComboBox.setFont(UiScale.font(0, 10));
+      triggerComboBox.setFont(ui_.font(0, 10));
       triggerComboBox.setModel(new DefaultComboBoxModel<>(new String[] {"On", "Off"}));
       triggerComboBox.addItemListener(new java.awt.event.ItemListener() {
          public void itemStateChanged(java.awt.event.ItemEvent evt) {
@@ -365,7 +367,7 @@ public class MultiCameraFrame extends JFrame {
          }
       });
 
-      tempButton.setFont(UiScale.font(0, 10));
+      tempButton.setFont(ui_.font(0, 10));
       tempButton.setText("Temp");
       tempButton.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
@@ -375,7 +377,7 @@ public class MultiCameraFrame extends JFrame {
 
       tempLabel.setText("jLabel11");
 
-      jLabel1.setFont(UiScale.font(0, 10));
+      jLabel1.setFont(ui_.font(0, 10));
       jLabel1.setText("v 1.1");
 
       final java.awt.Container cp = getContentPane();

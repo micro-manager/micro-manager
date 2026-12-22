@@ -74,12 +74,12 @@ import mmcorej.org.json.JSONArray;
 import mmcorej.org.json.JSONException;
 import mmcorej.org.json.JSONObject;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.TextUtils;
-import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.projector.Mapping;
 import org.micromanager.projector.ProjectorActions;
@@ -92,6 +92,7 @@ public class MosaicSequencingFrame extends JFrame {
 
    private final CMMCore core_;
    private final Studio gui_;
+   private final ApplicationUiScale ui_;
    private final String mosaicName_;
    private final SLM mosaicDevice_;
    private int mosaicWidth_ = 0;
@@ -815,6 +816,8 @@ public class MosaicSequencingFrame extends JFrame {
    // a grid pattern.
    public MosaicSequencingFrame(Studio gui, CMMCore core, ProjectorControlForm projectorControlForm,
          SLM mosaicDevice) {
+      // Needed by initComponents().
+      ui_ = gui.app().uiScale();
       initComponents();
       gui_ = gui;
       core_ = core;
@@ -885,7 +888,7 @@ public class MosaicSequencingFrame extends JFrame {
       jPanel2 = new JPanel();
       jScrollPane2 = new JScrollPane();
       sequenceTable_ = new JTable();
-      UiScale.fitRowHeight(sequenceTable_);
+      ui_.fitRowHeight(sequenceTable_);
       downButton = new JButton();
       cloneButton = new JButton();
       addTimeSlotButton_ = new JButton();
@@ -917,7 +920,7 @@ public class MosaicSequencingFrame extends JFrame {
       roiListPanel_ = new JPanel();
       roiListScrollPane = new JScrollPane();
       roiListTable_ = new JTable();
-      UiScale.fitRowHeight(roiListTable_);
+      ui_.fitRowHeight(roiListTable_);
 
       jLabel5.setText("jLabel5");
 
@@ -928,7 +931,7 @@ public class MosaicSequencingFrame extends JFrame {
             .createTitledBorder(BorderFactory.createEtchedBorder(), "Create Sequence",
                   javax.swing.border.TitledBorder.DEFAULT_JUSTIFICATION,
                   javax.swing.border.TitledBorder.DEFAULT_POSITION,
-                  UiScale.font(1, 11), new java.awt.Color(0, 0, 0)));
+                  ui_.font(1, 11), new java.awt.Color(0, 0, 0)));
 
       jLabel2.setText("On Duration (ms)");
 
@@ -970,8 +973,8 @@ public class MosaicSequencingFrame extends JFrame {
             .createTitledBorder(BorderFactory.createEtchedBorder(), "Sequence",
                   TitledBorder.DEFAULT_JUSTIFICATION,
                   TitledBorder.DEFAULT_POSITION,
-                  UiScale.font(1, 11), new java.awt.Color(0, 0, 0)));
-      jPanel2.setFont(UiScale.font(1, 11));
+                  ui_.font(1, 11), new java.awt.Color(0, 0, 0)));
+      jPanel2.setFont(ui_.font(1, 11));
 
       sequenceTable_.setModel(new DefaultTableModel(
             new Object[][]{
@@ -1002,8 +1005,8 @@ public class MosaicSequencingFrame extends JFrame {
       jScrollPane2.setViewportView(sequenceTable_);
       if (sequenceTable_.getColumnModel().getColumnCount() > 0) {
          sequenceTable_.getColumnModel().getColumn(0).setResizable(false);
-         sequenceTable_.getColumnModel().getColumn(0).setPreferredWidth(UiScale.scale(40));
-         sequenceTable_.getColumnModel().getColumn(4).setPreferredWidth(UiScale.scale(50));
+         sequenceTable_.getColumnModel().getColumn(0).setPreferredWidth(ui_.scale(40));
+         sequenceTable_.getColumnModel().getColumn(4).setPreferredWidth(ui_.scale(50));
       }
 
       downButton.setText("Down");
@@ -1112,7 +1115,7 @@ public class MosaicSequencingFrame extends JFrame {
             .createTitledBorder(BorderFactory.createEtchedBorder(), "Create ROI Grid",
                   TitledBorder.DEFAULT_JUSTIFICATION,
                   TitledBorder.DEFAULT_POSITION,
-                  UiScale.font(1, 11), new java.awt.Color(0, 0, 0)));
+                  ui_.font(1, 11), new java.awt.Color(0, 0, 0)));
 
       numRoisAcrossLabel_.setText("Number across:");
 
@@ -1152,7 +1155,7 @@ public class MosaicSequencingFrame extends JFrame {
             .createTitledBorder(BorderFactory.createEtchedBorder(), "ROI list",
                   TitledBorder.DEFAULT_JUSTIFICATION,
                   TitledBorder.DEFAULT_POSITION,
-                  UiScale.font(1, 11)));
+                  ui_.font(1, 11)));
 
       roiListTable_.setModel(new DefaultTableModel(
             new Object[][]{

@@ -29,13 +29,13 @@ import javax.swing.Icon;
 import javax.swing.JFrame;
 import mmcorej.StrVector;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.PropertyMap;
 import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.data.Coordinates;
 import org.micromanager.data.Image;
 import org.micromanager.data.ProcessorConfigurator;
-import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -60,12 +60,15 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
                FlipperProcessor.R90, FlipperProcessor.R180, FlipperProcessor.R270});
    private static final String EXAMPLE_ICON_PATH =
          "/org/micromanager/icons/R.png";
-   private static final Icon EXAMPLE_ICON = ScaledIcon.get(EXAMPLE_ICON_PATH);
 
    private final int frameXPos_ = 300;
    private final int frameYPos_ = 300;
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
+
+   private final Icon exampleIcon_;
    private final MutablePropertyMapView defaults_;
    private final String selectedCamera_;
 
@@ -78,6 +81,8 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
 
    public FlipperConfigurator(Studio studio, PropertyMap settings) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
+      exampleIcon_ = ui_.icon(EXAMPLE_ICON_PATH, Studio.class);
       defaults_ = studio_.profile().getSettings(this.getClass());
       initComponents();
       selectedCamera_ = settings.getString("camera",
@@ -158,9 +163,9 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
          }
       });
 
-      exampleImageSource_.setIcon(EXAMPLE_ICON);
+      exampleImageSource_.setIcon(exampleIcon_);
 
-      exampleImageTarget_.setIcon(EXAMPLE_ICON);
+      exampleImageTarget_.setIcon(exampleIcon_);
 
       cameraComboBox_.addActionListener(new java.awt.event.ActionListener() {
          @Override
@@ -267,7 +272,7 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
       testImage = FlipperProcessor.transformImage(studio_, testImage,
             getMirror(), getRotate());
       exampleImageTarget_.setIcon(
-            ScaledIcon.of(studio_.data().ij().createProcessor(testImage).createImage()));
+            ui_.icon(studio_.data().ij().createProcessor(testImage).createImage()));
    }
 
 

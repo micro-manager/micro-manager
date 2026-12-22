@@ -13,6 +13,7 @@ import com.asiimaging.tirf.model.data.Icons;
 import com.asiimaging.tirf.model.devices.Scanner;
 import com.asiimaging.tirf.ui.components.Button;
 import com.asiimaging.tirf.ui.components.Label;
+import com.asiimaging.tirf.ui.components.ToggleButton;
 import com.asiimaging.tirf.ui.panels.ButtonPanel;
 import com.asiimaging.tirf.ui.panels.TabPanel;
 import com.asiimaging.tirf.ui.utils.BrowserUtils;
@@ -43,6 +44,9 @@ public class TIRFControlFrame extends JFrame {
 
    public TIRFControlFrame(final Studio studio) {
       this.studio = studio;
+      // Components and icons of this plugin take their sizes from these.
+      Icons.load(studio.app().uiScale());
+      ToggleButton.setUiScale(studio.app().uiScale());
 
       // save/load window position
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), this.getClass().getSimpleName());

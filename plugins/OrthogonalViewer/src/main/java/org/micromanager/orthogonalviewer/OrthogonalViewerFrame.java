@@ -37,6 +37,7 @@ import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.data.Coords;
 import org.micromanager.data.DataProvider;
@@ -63,7 +64,6 @@ import org.micromanager.display.internal.imagestats.StatsComputeQueue;
 import org.micromanager.display.overlay.Overlay;
 import org.micromanager.display.overlay.OverlayListener;
 import org.micromanager.display.overlay.OverlaySupport;
-import org.micromanager.internal.utils.ScaledIcon;
 
 /**
  * Orthogonal viewer: shows XY, XZ and YZ slices of a Z-stack dataset.
@@ -86,6 +86,8 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    private static final int LABEL_H = 16;
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
    private final DataProvider dataProvider_;
    private final JFrame frame_;
 
@@ -181,6 +183,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    public OrthogonalViewerFrame(Studio studio, DisplayWindow sourceDisplay) {
       super(sourceDisplay.getDisplaySettings());
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       dataProvider_ = sourceDisplay.getDataProvider();
 
       // Probe dimensions
@@ -1383,7 +1386,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       toolbar.setBackground(DARK_GREY);
 
       JButton zoomInBtn = new JButton(
-            ScaledIcon.get("/org/micromanager/icons/zoom_in.png"));
+            ui_.icon("/org/micromanager/icons/zoom_in.png", Studio.class));
       zoomInBtn.setToolTipText("Zoom in (mouse wheel also works)");
       zoomInBtn.setBackground(Color.WHITE);
       zoomInBtn.addActionListener(new ActionListener() {
@@ -1394,7 +1397,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       });
 
       JButton zoomOutBtn = new JButton(
-            ScaledIcon.get("/org/micromanager/icons/zoom_out.png"));
+            ui_.icon("/org/micromanager/icons/zoom_out.png", Studio.class));
       zoomOutBtn.setToolTipText("Zoom out (mouse wheel also works)");
       zoomOutBtn.setBackground(Color.WHITE);
       zoomOutBtn.addActionListener(new ActionListener() {
@@ -1431,7 +1434,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       gearMenu.add(exportItem);
 
       JButton gearBtn = new JButton(
-            ScaledIcon.get("/org/micromanager/icons/gear.png"));
+            ui_.icon("/org/micromanager/icons/gear.png", Studio.class));
       gearBtn.setToolTipText("Image tools");
       gearBtn.addActionListener(new ActionListener() {
          @Override

@@ -34,9 +34,9 @@ import javax.swing.WindowConstants;
 import mmcorej.CMMCore;
 import mmcorej.MMCoreJ;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.events.PropertyChangedEvent;
-import org.micromanager.internal.utils.UiScale;
 
 /**
  * @author Andrej
@@ -130,6 +130,8 @@ public class WhiteBalanceUI extends JFrame {
    private double blueScale_;
 
    private final Studio gui_;
+
+   private final ApplicationUiScale ui_;
    private final CMMCore core_;
    private final String camera_;
 
@@ -139,6 +141,7 @@ public class WhiteBalanceUI extends JFrame {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
       gui_ = gui;
+      ui_ = gui_.app().uiScale();
       try {
          core_ = gui_.getCMMCore();
       } catch (Exception ex) {
@@ -425,14 +428,14 @@ public class WhiteBalanceUI extends JFrame {
 
       jPanel1.setBorder(BorderFactory.createLineBorder(new java.awt.Color(0, 0, 0)));
 
-      jLabel2.setFont(UiScale.font(2, 11));
+      jLabel2.setFont(ui_.font(2, 11));
       jLabel2.setText("Position the field of view to a white or grey area.  After the WB scales");
 
-      jLabel9.setFont(UiScale.font(2, 11));
+      jLabel9.setFont(ui_.font(2, 11));
       jLabel9.setText(
             "are found switch off \"Autostretch\" and click \"Full\"  button on each of ");
 
-      jLabel15.setFont(UiScale.font(2, 11));
+      jLabel15.setFont(ui_.font(2, 11));
       jLabel15.setText("the RGB channels in Micro-Manager.");
 
       jPanel1.setLayout(new MigLayout("insets 10, flowy"));

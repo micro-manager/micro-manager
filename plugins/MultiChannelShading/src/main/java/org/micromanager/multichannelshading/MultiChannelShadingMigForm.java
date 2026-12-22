@@ -48,6 +48,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.PropertyMap;
 import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
@@ -56,8 +57,6 @@ import org.micromanager.events.ChannelGroupChangedEvent;
 import org.micromanager.events.ShutdownCommencingEvent;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.GUIUtils;
-import org.micromanager.internal.utils.ScaledIcon;
-import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -68,6 +67,7 @@ import org.micromanager.internal.utils.WindowPositioning;
 public class MultiChannelShadingMigForm extends JDialog implements ProcessorConfigurator {
    private JDialog mcsPluginWindow;
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    private final PropertyMap settings_;
    private final mmcorej.CMMCore mmc_;
 
@@ -100,6 +100,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
    @SuppressWarnings("LeakingThisInConstructor")
    public MultiChannelShadingMigForm(PropertyMap settings, Studio studio) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       settings_ = settings;
       imageCollection_ = new ImageCollection(studio_);
       mmc_ = studio_.getCMMCore();
@@ -111,8 +112,8 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
             }
          }
       );
-      arialSmallFont_ = UiScale.font(Font.PLAIN, 12);
-      buttonSize_ = UiScale.dim(70, 21);
+      arialSmallFont_ = ui_.font(Font.PLAIN, 12);
+      buttonSize_ = ui_.dim(70, 21);
 
       final JButton addButton = mcsButton(buttonSize_, arialSmallFont_);
       final JButton removeButton = mcsButton(buttonSize_, arialSmallFont_);
@@ -129,7 +130,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, UiScale.scale(375), UiScale.scale(375));
+      super.setBounds(100, 100, ui_.scale(375), ui_.scale(375));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(),
             processorName.isEmpty() ? null : processorName);
 
@@ -244,7 +245,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       final JScrollPane scrollPane = new JScrollPane() {
          @Override
          public Dimension getPreferredSize() {
-            return UiScale.dim(550, 150);
+            return ui_.dim(550, 150);
          }
       };
       super.add(scrollPane, "span 5 2, grow, push");
@@ -284,7 +285,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       addButton.setText("Add");
       addButton.setMinimumSize(buttonSize_);
       addButton.setFont(arialSmallFont_);
-      addButton.setIcon(ScaledIcon.get("/org/micromanager/icons/plus.png"));
+      addButton.setIcon(ui_.icon("/org/micromanager/icons/plus.png", Studio.class));
       addButton.addActionListener(evt -> {
          shadingTableModel_.addRow();
          updateAddAndRemoveButtons(addButton, removeButton);
@@ -295,7 +296,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       removeButton.setText("Remove");
       removeButton.setMinimumSize(buttonSize_);
       removeButton.setFont(arialSmallFont_);
-      removeButton.setIcon(ScaledIcon.get("/org/micromanager/icons/minus.png"));
+      removeButton.setIcon(ui_.icon("/org/micromanager/icons/minus.png", Studio.class));
       removeButton.addActionListener(evt -> {
          shadingTable.stopCellEditing();
          shadingTableModel_.removeRow(shadingTable.getSelectedRows());

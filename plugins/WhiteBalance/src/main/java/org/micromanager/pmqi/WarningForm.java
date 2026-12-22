@@ -17,7 +17,6 @@ package org.micromanager.pmqi;
 
 import javax.swing.UIManager;
 import net.miginfocom.swing.MigLayout;
-import org.micromanager.internal.utils.UiScale;
 
 /**
  * @author Andrej
@@ -48,7 +47,10 @@ public class WarningForm extends javax.swing.JFrame {
       setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
       setAlwaysOnTop(true);
 
-      lblWarningMessage.setFont(UiScale.font(1, 14));
+      // Bold, and 14/12 of the default size; the default font follows the UI scale.
+      final java.awt.Font labelFont = lblWarningMessage.getFont();
+      lblWarningMessage.setFont(labelFont.deriveFont(java.awt.Font.BOLD,
+            labelFont.getSize2D() * 14.0f / 12.0f));
       lblWarningMessage.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
       lblWarningMessage.setText("Warning comes here");
 
