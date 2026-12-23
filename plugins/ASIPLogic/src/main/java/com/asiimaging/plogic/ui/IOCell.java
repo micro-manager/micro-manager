@@ -18,6 +18,7 @@ import java.awt.Font;
 import java.util.Objects;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import org.micromanager.ApplicationUiScale;
 
 public class IOCell extends Panel {
@@ -39,6 +40,11 @@ public class IOCell extends Panel {
    private final PLogicControlModel model_;
 
    private final ApplicationUiScale ui_;
+
+   // Holds the controls that are not shown at the moment. It is invisible,
+   // but part of the window, so that those controls keep following changes
+   // of the look-and-feel and of the size of the user interface.
+   private final JPanel parking_ = new JPanel();
 
    public IOCell(final PLogicControlModel model, final int cellNum, final ApplicationUiScale ui) {
       ui_ = ui;
@@ -131,7 +137,7 @@ public class IOCell extends Panel {
     * @param ioType the type of cell
     */
    private void refreshUserInterface(final ASIPLogic.IOType ioType) {
-      removeAll();
+      removeAllAndPark();
 
       final JLabel lblCell = new JLabel(title_);
       final JLabel lblCellAddr = new JLabel("Addr " + cellAddr_);
@@ -166,6 +172,18 @@ public class IOCell extends Panel {
       updateUI();
    }
 
+   // Adding a control to the cell again takes it out of the parking panel.
+   private void removeAllAndPark() {
+      removeAll();
+      parking_.setVisible(false);
+      parking_.add(cmbIOType_);
+      parking_.add(spnSourceAddr_);
+      parking_.add(cbxInvert_);
+      parking_.add(cbxEdge_);
+      parking_.add(lblValue_);
+      add(parking_, "hidemode 3");
+   }
+
    /**
     * Send the new source address to the controller.
     */
@@ -182,7 +200,7 @@ public class IOCell extends Panel {
     * Remove all components from the cell.
     */
    public void clearCell() {
-      removeAll();
+      removeAllAndPark();
       setMinimumSize(ui_.dim(283, 95));
       updateUI();
    }

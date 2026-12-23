@@ -1413,6 +1413,21 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    }
 
    private JButton buildGearButton() {
+      JButton gearBtn = new JButton(
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/gear.png")));
+      gearBtn.setToolTipText("Image tools");
+      gearBtn.addActionListener(new ActionListener() {
+         @Override
+         public void actionPerformed(ActionEvent e) {
+            // Built when needed: a menu that is kept around is not part of
+            // the window, and would miss changes of the size of the UI.
+            buildGearMenu().show(gearBtn, 0, gearBtn.getHeight());
+         }
+      });
+      return gearBtn;
+   }
+
+   private JPopupMenu buildGearMenu() {
       JPopupMenu gearMenu = new JPopupMenu();
 
       JMenuItem inspectorItem = new JMenuItem("Image Inspector...");
@@ -1432,17 +1447,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
          }
       });
       gearMenu.add(exportItem);
-
-      JButton gearBtn = new JButton(
-            ui_.icon(Studio.class.getResource("/org/micromanager/icons/gear.png")));
-      gearBtn.setToolTipText("Image tools");
-      gearBtn.addActionListener(new ActionListener() {
-         @Override
-         public void actionPerformed(ActionEvent e) {
-            gearMenu.show(gearBtn, 0, gearBtn.getHeight());
-         }
-      });
-      return gearBtn;
+      return gearMenu;
    }
 
    private JPanel makeLabeledPanel(String label, OrthogonalSlicePanel panel) {

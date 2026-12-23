@@ -39,6 +39,11 @@ public class LogicCell extends Panel {
 
    private final ApplicationUiScale ui_;
 
+   // Holds the controls that are not shown at the moment. It is invisible,
+   // but part of the window, so that those controls keep following changes
+   // of the look-and-feel and of the size of the user interface.
+   private final Panel parking_ = new Panel();
+
    public LogicCell(final PLogicControlModel model, final int cellNum,
          final ApplicationUiScale ui) {
       ui_ = ui;
@@ -169,7 +174,7 @@ public class LogicCell extends Panel {
     * @param cellType the type of cell
     */
    private void refreshUI(final ASIPLogic.CellType cellType) {
-      removeAll(); // clear components
+      removeAllAndPark(); // clear components
 
       final JLabel lblTitle = new JLabel(title_);
       lblTitle.setFont(ui_.font(Font.BOLD, 16));
@@ -219,6 +224,19 @@ public class LogicCell extends Panel {
       repaint();
    }
 
+   // Adding a control to the cell again takes it out of the parking panel.
+   private void removeAllAndPark() {
+      removeAll();
+      parking_.setVisible(false);
+      parking_.add(cmbCellType_);
+      parking_.add(spnConfig_);
+      parking_.add(radConfig_);
+      for (final LogicInputRow input : inputs_) {
+         input.addToPanel(parking_);
+      }
+      add(parking_, "hidemode 3");
+   }
+
    /**
     * Initialize the logic cell using {@code PLogicState}.
     */
@@ -247,7 +265,7 @@ public class LogicCell extends Panel {
     * Remove all components from the cell.
     */
    public void clearCell() {
-      removeAll();
+      removeAllAndPark();
       setMinimumSize(ui_.dim(281, 174));
       updateUI();
    }
