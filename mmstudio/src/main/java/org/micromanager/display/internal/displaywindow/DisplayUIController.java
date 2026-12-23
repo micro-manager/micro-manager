@@ -1218,9 +1218,11 @@ public final class DisplayUIController implements Closeable, WindowListener,
                if (cStats != null && cStats.isFloat()) {
                   applyFloatIntensityScaling(i, componentSettings, cStats, defer);
                } else {
+                  // The RGB color mode narrows these to the image's component range
                   int[] limits = RgbScaling.effectiveLimits(
                         componentSettings.getScalingMinimum(),
-                        componentSettings.getScalingMaximum());
+                        componentSettings.getScalingMaximum(),
+                        RgbScaling.COMPONENT_MAX_16);
                   ijBridge_.mm2ijSetIntensityScaling(i, limits[0], limits[1], defer);
                }
             }
@@ -1388,7 +1390,8 @@ public final class DisplayUIController implements Closeable, WindowListener,
                dcds.hackScalingMaximum(max);
                if (nComponents > 1) {
                   // RGB: same limits as applyDisplaySettings() and the histogram bar
-                  int[] limits = RgbScaling.effectiveLimits(min, max);
+                  int[] limits = RgbScaling.effectiveLimits(min, max,
+                        RgbScaling.COMPONENT_MAX_16);
                   ijBridge_.mm2ijSetIntensityScaling(ijIndex, limits[0], limits[1], defer);
                } else {
                   ijBridge_.mm2ijSetIntensityScaling(ijIndex, (int) min, (int) max, defer);
@@ -2176,7 +2179,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             case 4:
                return "RGB32";
             case 8:
-               return "RGB64;";
+               return "RGB64";
             default:
                break;
          }

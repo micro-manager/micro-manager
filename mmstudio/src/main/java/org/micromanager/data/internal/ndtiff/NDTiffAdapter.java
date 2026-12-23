@@ -171,13 +171,18 @@ public class NDTiffAdapter implements Storage {
 
    @Override
    public void putImage(Image image) throws IOException {
+      boolean rgb = image.getNumComponents() > 1;
+      if (rgb && image.getBytesPerComponent() != 1) {
+         // NDTiffStorage only stores 8-bit RGB
+         throw new IOException("The NDTiff format cannot store 16-bit RGB (RGB64) images. "
+               + "Please save as Image Stack File or Separate Image Files instead.");
+      }
       if (storage_ == null) {
          setSummaryMetadata(DefaultSummaryMetadata.getStandardSummaryMetadata());
       }
       if (summaryMetadata_ != null) {
          ImageSizeChecker.checkImageSizeInSummary(summaryMetadata_, image);
       }
-      boolean rgb = image.getNumComponents() > 1;
       HashMap<String, Object> axes = coordsToHashMap(image.getCoords());
 
       //TODO: This is getting the JSON metadata as a String, and then converting it into
