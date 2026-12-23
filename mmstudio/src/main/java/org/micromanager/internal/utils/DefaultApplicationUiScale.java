@@ -5,15 +5,14 @@ import java.awt.Font;
 import java.awt.Image;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
-import java.util.HashMap;
 import java.util.Map;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
 import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
-import org.micromanager.events.internal.DefaultUiScaleChangedEvent;
 
 /**
  * Implementation of the public UI scale API. Keeps the scale factor in the
@@ -43,8 +42,7 @@ public final class DefaultApplicationUiScale implements ApplicationUiScale {
 
    @Override
    public float getFactor() {
-      return UiScale.clamp(studio_.profile().getSettings(DefaultApplicationUiScale.class)
-            .getFloat(UI_SCALE, 1.0f));
+      return UiScale.getFactor();
    }
 
    @Override
@@ -60,50 +58,49 @@ public final class DefaultApplicationUiScale implements ApplicationUiScale {
     * user profile. To be called whenever another profile becomes current.
     */
    public void applyStoredFactor() {
-      float factor = getFactor();
+      float factor = storedFactor();
       if (factor != UiScale.getFactor()) {
          apply(factor);
       }
    }
 
+   private float storedFactor() {
+      return UiScale.clamp(studio_.profile().getSettings(DefaultApplicationUiScale.class)
+            .getFloat(UI_SCALE, 1.0f));
+   }
+
    // Applies the scale to windows opened from now on and to those that exist.
-   private void apply(float factor) {
+   private void apply(final float factor) {
+      // Measuring windows and changing the look-and-feel's defaults are
+      // both for the EDT only. Wait for it: at startup the windows are built
+      // on the calling thread right after this, and need the new scale.
+      if (!SwingUtilities.isEventDispatchThread()) {
+         try {
+            SwingUtilities.invokeAndWait(() -> apply(factor));
+         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+         } catch (InvocationTargetException e) {
+            ReportingUtils.logError(e, "Failed to apply the UI scale");
+         }
+         return;
+      }
       final float before = UiScale.fontSize(1.0f);
-      // Windows are measured under the old scale, which only the EDT may do.
-      final Map<Window, Dimension[]> sizesBefore = SwingUtilities.isEventDispatchThread()
-            ? UiRescaler.contentSizes() : new HashMap<>();
+      final Map<Window, Dimension[]> sizesBefore = UiRescaler.contentSizes();
       // Only these were built under the old scale; a window created after
       // this point already has the new one and must not be scaled again.
       final Window[] windowsBefore = Window.getWindows();
       UiScale.apply(factor);
-      final float after = UiScale.fontSize(1.0f);
-      final float ratio = after / before;
+      final float ratio = UiScale.fontSize(1.0f) / before;
       SwingUtilities.invokeLater(() -> {
          for (Window w : windowsBefore) {
             UiRescaler.rescale(w, ratio, sizesBefore.get(w));
-         }
-         // Tell those who look after their own sizes; the event bus does
-         // not exist yet during the first part of startup.
-         if (Math.abs(ratio - 1.0f) >= 0.001f && studio_.events() != null) {
-            studio_.events().post(
-                  new DefaultUiScaleChangedEvent(UiScale.getFactor(), after, before));
          }
       });
    }
 
    @Override
-   public float getPixelFactor() {
-      return UiScale.fontSize(1.0f);
-   }
-
-   @Override
    public int scale(int pixels) {
       return UiScale.scale(pixels);
-   }
-
-   @Override
-   public Dimension scale(Dimension size) {
-      return UiScale.scale(size);
    }
 
    @Override
@@ -132,17 +129,12 @@ public final class DefaultApplicationUiScale implements ApplicationUiScale {
    }
 
    @Override
-   public ImageIcon icon(String path, Class<?> context) {
-      return ScaledIcon.get(path, context);
-   }
-
-   @Override
-   public ImageIcon icon(URL url) {
+   public Icon icon(URL url) {
       return ScaledIcon.of(url);
    }
 
    @Override
-   public ImageIcon icon(Image image) {
+   public Icon icon(Image image) {
       return ScaledIcon.of(image);
    }
 

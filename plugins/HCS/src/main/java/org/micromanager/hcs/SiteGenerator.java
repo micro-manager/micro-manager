@@ -410,12 +410,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(visitOrderBetweenWells_, "growx");
 
       final JButton refreshButton = new JButton("Refresh",
-            ui_.icon("/org/micromanager/icons/arrow_refresh.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/arrow_refresh.png")));
       refreshButton.addActionListener((final ActionEvent e) -> regenerate());
       sidebar.add(refreshButton, "growx, gaptop 14");
 
       final JButton calibrateXyButton = new JButton("Calibrate XY...",
-            ui_.icon("/org/micromanager/icons/cog.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/cog.png")));
       calibrateXyButton.addActionListener((final ActionEvent e) -> calibrateXY());
       sidebar.add(calibrateXyButton, "growx");
 
@@ -427,7 +427,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       overWriteMMList_.setSelected(true);
 
       final JButton setPositionListButton = new JButton("Build MM List",
-            ui_.icon("/org/micromanager/icons/table.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/table.png")));
       setPositionListButton.addActionListener((final ActionEvent e) -> {
          if (!isCalibratedXY_) {
             studio_.logs().showMessage("Calibrate XY first");
@@ -445,12 +445,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(chckbxThreePt_, "gaptop 14");
 
       JButton btnMarkPt = new JButton("Mark Point",
-            ui_.icon("/org/micromanager/icons/plus.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/plus.png")));
       btnMarkPt.addActionListener((ActionEvent arg0) -> markOnePoint());
       sidebar.add(btnMarkPt, "growx");
 
       JButton btnSetThreePt = new JButton("Set 3-Point List",
-            ui_.icon("/org/micromanager/icons/asterisk_orange.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/asterisk_orange.png")));
       btnSetThreePt.addActionListener((ActionEvent e) -> setThreePoint());
       sidebar.add(btnSetThreePt, "growx");
       

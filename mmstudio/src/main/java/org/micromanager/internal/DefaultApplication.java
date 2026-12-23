@@ -275,8 +275,9 @@ public class DefaultApplication implements Application {
 
    @Override
    public void showBackgroundWindow(boolean show) {
-      background_.toBack();
-      background_.setVisible(show);
+      if (show != background_.isVisible()) {
+         background_.setVisible(show);
+      }
 
    }
 }

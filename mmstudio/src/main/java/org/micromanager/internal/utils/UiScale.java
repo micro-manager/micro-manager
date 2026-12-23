@@ -40,10 +40,10 @@ public final class UiScale {
    public static final float MIN_FACTOR = 0.5f;
    public static final float MAX_FACTOR = 3.0f;
 
-   private static float factor_ = 1.0f;
+   private static volatile float factor_ = 1.0f;
    private static final Set<Object> overriddenKeys_ = new HashSet<>();
    // Screen pixels per logical pixel; negative when not yet determined.
-   private static float pixelFactor_ = -1.0f;
+   private static volatile float pixelFactor_ = -1.0f;
 
    private UiScale() {
    }

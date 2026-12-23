@@ -1386,7 +1386,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       toolbar.setBackground(DARK_GREY);
 
       JButton zoomInBtn = new JButton(
-            ui_.icon("/org/micromanager/icons/zoom_in.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/zoom_in.png")));
       zoomInBtn.setToolTipText("Zoom in (mouse wheel also works)");
       zoomInBtn.setBackground(Color.WHITE);
       zoomInBtn.addActionListener(new ActionListener() {
@@ -1397,7 +1397,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       });
 
       JButton zoomOutBtn = new JButton(
-            ui_.icon("/org/micromanager/icons/zoom_out.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/zoom_out.png")));
       zoomOutBtn.setToolTipText("Zoom out (mouse wheel also works)");
       zoomOutBtn.setBackground(Color.WHITE);
       zoomOutBtn.addActionListener(new ActionListener() {
@@ -1434,7 +1434,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       gearMenu.add(exportItem);
 
       JButton gearBtn = new JButton(
-            ui_.icon("/org/micromanager/icons/gear.png", Studio.class));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/gear.png")));
       gearBtn.setToolTipText("Image tools");
       gearBtn.addActionListener(new ActionListener() {
          @Override

@@ -24,7 +24,6 @@ import javax.swing.border.TitledBorder;
 import javax.swing.plaf.UIResource;
 import javax.swing.table.TableColumn;
 import javax.swing.text.JTextComponent;
-import org.micromanager.ApplicationUiScale;
 
 /**
  * Adjusts windows that already exist to a change of the UI scale (see
@@ -41,7 +40,14 @@ public final class UiRescaler {
     * Root pane client property; when {@code Boolean.TRUE}, the window is
     * packed after rescaling instead of having its size multiplied.
     */
-   public static final String PACK_ON_RESCALE = ApplicationUiScale.PACK_ON_RESCALE;
+   public static final String PACK_ON_RESCALE = "org.micromanager.packOnRescale";
+
+   /**
+    * Client property for any {@code JComponent}; when {@code Boolean.TRUE},
+    * the fonts and sizes set on the component, and on everything inside it,
+    * are left alone.
+    */
+   public static final String NO_RESCALE = "org.micromanager.noRescale";
 
    // Sizes at or above this are "unlimited" markers, not real lengths.
    private static final int UNLIMITED = 10000;
@@ -126,7 +132,7 @@ public final class UiRescaler {
 
    private static void rescaleTree(Component c, float ratio) {
       if (c instanceof JComponent && Boolean.TRUE.equals(
-            ((JComponent) c).getClientProperty(ApplicationUiScale.NO_RESCALE))) {
+            ((JComponent) c).getClientProperty(NO_RESCALE))) {
          // Opted out, along with everything inside it.
          return;
       }
@@ -227,6 +233,15 @@ public final class UiRescaler {
          Map<Component, Dimension> textSizes) {
       if (containsCanvas(window)) {
          // Image windows size themselves around their image.
+         return;
+      }
+      if (window instanceof Frame
+            && (((Frame) window).getExtendedState() & Frame.MAXIMIZED_BOTH) != 0) {
+         // A maximized window fills its screen whatever the scale; giving
+         // it a size would leave it maximized in name only.
+         if (window.isMinimumSizeSet()) {
+            window.setMinimumSize(scale(window.getMinimumSize(), ratio));
+         }
          return;
       }
       if (window instanceof RootPaneContainer && Boolean.TRUE.equals(((RootPaneContainer) window)

@@ -285,7 +285,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       addButton.setText("Add");
       addButton.setMinimumSize(buttonSize_);
       addButton.setFont(arialSmallFont_);
-      addButton.setIcon(ui_.icon("/org/micromanager/icons/plus.png", Studio.class));
+      addButton.setIcon(ui_.icon(Studio.class.getResource("/org/micromanager/icons/plus.png")));
       addButton.addActionListener(evt -> {
          shadingTableModel_.addRow();
          updateAddAndRemoveButtons(addButton, removeButton);
@@ -296,7 +296,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       removeButton.setText("Remove");
       removeButton.setMinimumSize(buttonSize_);
       removeButton.setFont(arialSmallFont_);
-      removeButton.setIcon(ui_.icon("/org/micromanager/icons/minus.png", Studio.class));
+      removeButton.setIcon(ui_.icon(Studio.class.getResource("/org/micromanager/icons/minus.png")));
       removeButton.addActionListener(evt -> {
          shadingTable.stopCellEditing();
          shadingTableModel_.removeRow(shadingTable.getSelectedRows());

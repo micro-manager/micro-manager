@@ -9,7 +9,7 @@ package com.asiimaging.tirf.ui.components;
 
 import java.awt.Dimension;
 import java.awt.Insets;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JToggleButton;
 import org.micromanager.ApplicationUiScale;
 
@@ -22,11 +22,11 @@ public class ToggleButton extends JToggleButton {
 
    private final String onText;
    private final String offText;
-   private final ImageIcon onImage;
-   private final ImageIcon offImage;
+   private final Icon onImage;
+   private final Icon offImage;
 
    public ToggleButton(final String offText, final String onText,
-                       final ImageIcon offImage, final ImageIcon onImage) {
+                       final Icon offImage, final Icon onImage) {
       this.offText = offText;
       this.onText = onText;
       this.offImage = offImage;
@@ -36,7 +36,7 @@ public class ToggleButton extends JToggleButton {
    }
 
    public ToggleButton(final String offText, final String onText,
-                       final ImageIcon offImage, final ImageIcon onImage,
+                       final Icon offImage, final Icon onImage,
                        final int width, final int height) {
       this.offText = offText;
       this.onText = onText;

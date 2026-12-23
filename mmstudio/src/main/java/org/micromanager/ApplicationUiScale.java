@@ -24,7 +24,7 @@ import java.awt.Font;
 import java.awt.Image;
 import java.awt.Rectangle;
 import java.net.URL;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JTable;
 
 /**
@@ -48,13 +48,12 @@ import javax.swing.JTable;
  * ApplicationUiScale ui = studio.app().uiScale();
  * button.setFont(ui.font(Font.PLAIN, 10));
  * button.setPreferredSize(ui.dim(75, 23));
- * button.setIcon(ui.icon("/org/example/icons/run.png", MyPlugin.class));
+ * button.setIcon(ui.icon(MyPlugin.class.getResource("/org/example/icons/run.png")));
  * }</pre>
  *
  * <p>Request fonts and sizes when building a component; do not keep them in
- * static fields, since the scale may change. Code that draws by itself, or
- * that otherwise needs to know when the scale changes, can subscribe to
- * {@link org.micromanager.events.UiScaleChangedEvent}.
+ * static fields, since the scale may change. Code that draws by itself
+ * should request them each time it draws.
  *
  * <p>Text and graphics that are part of an image (overlays, annotations)
  * should not use this interface: they belong to the image, not to the user
@@ -62,32 +61,9 @@ import javax.swing.JTable;
  */
 public interface ApplicationUiScale {
    /**
-    * Client property for the root pane of a window. When set to
-    * {@code Boolean.TRUE}, the window is packed after a change of the scale,
-    * rather than having its current size multiplied by the change. Suitable
-    * for windows that the user can not resize.
-    *
-    * <pre>{@code
-    * dialog.getRootPane().putClientProperty(
-    *       ApplicationUiScale.PACK_ON_RESCALE, Boolean.TRUE);
-    * }</pre>
-    */
-   String PACK_ON_RESCALE = "org.micromanager.packOnRescale";
-
-   /**
-    * Client property for any {@code JComponent}. When set to
-    * {@code Boolean.TRUE}, a change of the scale leaves the fonts and sizes
-    * that were set explicitly on this component, and on everything inside
-    * it, alone. For components that adjust themselves (see
-    * {@link org.micromanager.events.UiScaleChangedEvent}) or whose size
-    * should not depend on the scale, such as a view on an image.
-    */
-   String NO_RESCALE = "org.micromanager.noRescale";
-
-   /**
-    * Returns the scale factor chosen by the user, as stored in the current
-    * user profile. Use this to show or store the setting; use
-    * {@link #getPixelFactor()} or the conversion methods for sizes.
+    * Returns the scale factor in effect, as chosen by the user. Use this to
+    * show or store the setting; use the conversion methods for sizes, since
+    * those also account for scaling on high resolution screens.
     *
     * @return scale factor; 1.0 is the default size
     */
@@ -96,22 +72,15 @@ public interface ApplicationUiScale {
    /**
     * Sets the scale factor and stores it in the user profile. Windows that
     * are open are adjusted; a window that does not adjust completely will do
-    * so when it is opened again. Posts a
-    * {@link org.micromanager.events.UiScaleChangedEvent}.
+    * so when it is opened again.
+    *
+    * <p>May be called from any thread. The change is made on the Event
+    * Dispatch Thread; open windows may still be adjusting when this method
+    * returns.
     *
     * @param factor scale factor; limited to the range 0.5 to 3.0
     */
    void setFactor(float factor);
-
-   /**
-    * Returns the number of screen pixels that one unscaled pixel is drawn
-    * at. This is not necessarily equal to {@link #getFactor()}: it includes
-    * scaling that the look-and-feel applies on high resolution screens, and
-    * the look-and-feel may round it.
-    *
-    * @return screen pixels per unscaled pixel
-    */
-   float getPixelFactor();
 
    /**
     * Converts a length in unscaled pixels to screen pixels.
@@ -120,14 +89,6 @@ public interface ApplicationUiScale {
     * @return length at the current scale
     */
    int scale(int pixels);
-
-   /**
-    * Converts a size in unscaled pixels to screen pixels.
-    *
-    * @param size unscaled size
-    * @return size at the current scale
-    */
-   Dimension scale(Dimension size);
 
    /**
     * Returns a size, given its unscaled width and height.
@@ -181,24 +142,15 @@ public interface ApplicationUiScale {
 
    /**
     * Returns an icon that draws itself at the current scale, also after the
-    * scale changes. If a resource of twice the size exists next to the given
+    * scale changes. If an image of twice the size exists next to the given
     * one, with {@code @2x} before the extension (e.g. {@code run@2x.png}),
     * it is used when the icon is drawn large.
     *
-    * @param path    resource path, as for {@code Class.getResource()}
-    * @param context class whose class loader finds the resource
-    * @return the icon, or null if there is no such resource
-    */
-   ImageIcon icon(String path, Class<?> context);
-
-   /**
-    * Returns an icon that draws itself at the current scale, also after the
-    * scale changes.
-    *
-    * @param url location of the image
+    * @param url location of the image, such as
+    *            {@code MyPlugin.class.getResource("/org/example/icons/run.png")}
     * @return the icon, or null if the image can not be read
     */
-   ImageIcon icon(URL url);
+   Icon icon(URL url);
 
    /**
     * Returns an icon that draws the given image at the current scale, also
@@ -207,7 +159,7 @@ public interface ApplicationUiScale {
     * @param image image at its unscaled size
     * @return the icon
     */
-   ImageIcon icon(Image image);
+   Icon icon(Image image);
 
    /**
     * Makes the rows of a table high enough for its font. A {@code JTable}

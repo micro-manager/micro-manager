@@ -16,7 +16,7 @@ import java.util.logging.Logger;
 import java.util.prefs.Preferences;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFrame;
@@ -553,10 +553,8 @@ public class PGFocusFrame extends JFrame {
 
    void initSettingsPanel(JPanel settingsPanel) {
       String iconImage = "umass_logo.png";
-      String iconDescription = "University of Massachusetts Medical School";
 
-      final ImageIcon icon = ui_.icon(getClass().getResource(iconImage));
-      icon.setDescription(iconDescription);
+      final Icon icon = ui_.icon(getClass().getResource(iconImage));
 
       GridBagLayout gblSettingsPanel = new GridBagLayout();
       gblSettingsPanel.columnWidths = new int[] {0, 0, 0, 50, 100, 0};
@@ -896,6 +894,8 @@ public class PGFocusFrame extends JFrame {
 
       JLabel lblogo = new JLabel();
       lblogo.setIcon(icon);
+      lblogo.getAccessibleContext().setAccessibleDescription(
+            "University of Massachusetts Medical School");
 
       GridBagConstraints gbcLblogo = new GridBagConstraints();
       gbcLblogo.anchor = GridBagConstraints.EAST;

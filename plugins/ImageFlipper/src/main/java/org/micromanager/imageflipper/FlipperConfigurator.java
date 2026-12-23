@@ -82,7 +82,7 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
    public FlipperConfigurator(Studio studio, PropertyMap settings) {
       studio_ = studio;
       ui_ = studio_.app().uiScale();
-      exampleIcon_ = ui_.icon(EXAMPLE_ICON_PATH, Studio.class);
+      exampleIcon_ = ui_.icon(Studio.class.getResource(EXAMPLE_ICON_PATH));
       defaults_ = studio_.profile().getSettings(this.getClass());
       initComponents();
       selectedCamera_ = settings.getString("camera",
