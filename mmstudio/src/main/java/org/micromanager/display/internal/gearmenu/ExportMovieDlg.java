@@ -24,7 +24,6 @@
 
 package org.micromanager.display.internal.gearmenu;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Toolkit;
@@ -60,6 +59,7 @@ import org.micromanager.display.DisplaySettings;
 import org.micromanager.display.DisplayWindow;
 import org.micromanager.display.ImageExporter;
 import org.micromanager.internal.utils.FileDialogs;
+import org.micromanager.internal.utils.ScaledIcon;
 
 
 /**
@@ -68,9 +68,9 @@ import org.micromanager.internal.utils.FileDialogs;
  */
 public final class ExportMovieDlg extends JDialog implements AxisPanelParent {
    private static final Icon ADD_ICON =
-         IconLoader.getIcon("/org/micromanager/icons/plus_green.png");
+         ScaledIcon.get("/org/micromanager/icons/plus_green.png");
    private static final Icon DELETE_ICON =
-         IconLoader.getIcon("/org/micromanager/icons/minus.png");
+         ScaledIcon.get("/org/micromanager/icons/minus.png");
    private static final String DEFAULT_EXPORT_FORMAT =
          "default format to use for exporting image sequences";
    private static final String DEFAULT_FILENAME_PREFIX =

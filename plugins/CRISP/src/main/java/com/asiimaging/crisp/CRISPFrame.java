@@ -29,6 +29,7 @@ import javax.swing.JLabel;
 import javax.swing.ToolTipManager;
 import mmcorej.CMMCore;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.WindowPositioning;
 
@@ -43,6 +44,7 @@ public class CRISPFrame extends JFrame {
 
    private final CMMCore core;
    private final Studio studio;
+   private final ApplicationUiScale ui_;
 
    private Panel leftPanel;
    private Panel rightPanel;
@@ -65,6 +67,7 @@ public class CRISPFrame extends JFrame {
     */
    public CRISPFrame(final Studio studio) {
       this.studio = Objects.requireNonNull(studio);
+      ui_ = this.studio.app().uiScale();
       this.core = studio.core();
 
       crisp = new CRISP(studio);
@@ -157,15 +160,15 @@ public class CRISPFrame extends JFrame {
 
       // draw the title in bold
       final JLabel lblTitle = new JLabel(CRISPPlugin.menuName + ": Error");
-      lblTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 20));
+      lblTitle.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.BOLD, 20));
 
       final JLabel lblError = new JLabel("This plugin requires an ASI CRISP Autofocus device.");
-      lblError.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+      lblError.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 14));
 
       final JLabel lblHelp = new JLabel("<html>Add the CRISP device from the <b>ASIStage</b> or "
             + "<b>ASITiger</b><br> device adapter in the <u>Hardware Configuration Wizard</u>"
             + ".</html>");
-      lblHelp.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+      lblHelp.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 14));
 
       final Button btnWebsite = new Button("Website", 120, 30);
       final Button btnManual = new Button("Manual", 120, 30);
@@ -208,7 +211,7 @@ public class CRISPFrame extends JFrame {
 
       // draw the title in bold
       final JLabel lblTitle = new JLabel(CRISPPlugin.menuName);
-      lblTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 20));
+      lblTitle.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.BOLD, 20));
 
       Panel.setDefaultMigLayout(
             "",
@@ -224,7 +227,7 @@ public class CRISPFrame extends JFrame {
             "",
             "40[]10[]",
             "[]10[]"
-      ));
+      ), ui_);
 
       plotPanel = new PlotPanel(studio, this, new MigLayout(
             "",

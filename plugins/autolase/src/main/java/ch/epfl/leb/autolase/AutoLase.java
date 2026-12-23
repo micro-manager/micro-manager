@@ -98,7 +98,7 @@ public enum AutoLase {
     */
    public void show() {
       if (dlg == null) {
-         dlg = new AutoLaseDialog(gui.uiManager().frame(), false, this);
+         dlg = new AutoLaseDialog(gui.uiManager().frame(), false, this, gui.app().uiScale());
       }
       dlg.setVisible(true);
    }

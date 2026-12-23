@@ -28,7 +28,6 @@ import ij.gui.Toolbar;
 import ij.plugin.frame.RoiManager;
 import ij.process.FloatPolygon;
 import java.awt.Desktop;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -82,6 +81,7 @@ import javax.swing.text.DefaultFormatter;
 import mmcorej.CMMCore;
 import mmcorej.DeviceType;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.acquisition.AcquisitionEndedEvent;
 import org.micromanager.acquisition.AcquisitionStartedEvent;
@@ -119,6 +119,7 @@ public class ProjectorControlForm extends JFrame {
    private DataViewer pointAndShootViewer_;
    private final CMMCore core_;
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    private final MutablePropertyMapView settings_;
    private final boolean isSLM_;
    private final boolean isASIScanner_;
@@ -195,6 +196,7 @@ public class ProjectorControlForm extends JFrame {
     */
    private ProjectorControlForm(CMMCore core, Studio app) {
       studio_ = app;
+      ui_ = studio_.app().uiScale();
       core_ = app.getCMMCore();
       settings_ = studio_.profile().getSettings(this.getClass());
       dev_ = ProjectorActions.getProjectionDevice(studio_);
@@ -549,9 +551,9 @@ public class ProjectorControlForm extends JFrame {
       studio_.logs().logMessage(report);
       JTextArea textArea = new JTextArea(report);
       textArea.setEditable(false);
-      textArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+      textArea.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 12));
       JScrollPane scrollPane = new JScrollPane(textArea);
-      scrollPane.setPreferredSize(new Dimension(640, 480));
+      scrollPane.setPreferredSize(ui_.dim(640, 480));
       final JDialog dialog = new JDialog(this, "Projector Calibration Check", false);
       JButton saveButton = new JButton("Save...");
       saveButton.addActionListener((ActionEvent evt) -> saveCalibrationCheckReport(dialog,
@@ -1346,9 +1348,9 @@ public class ProjectorControlForm extends JFrame {
 
       // On/Off button in the point and shoot pane
       pointAndShootOnButton.setText("On");
-      pointAndShootOnButton.setMaximumSize(new Dimension(75, 23));
-      pointAndShootOnButton.setMinimumSize(new Dimension(75, 23));
-      pointAndShootOnButton.setPreferredSize(new Dimension(75, 23));
+      pointAndShootOnButton.setMaximumSize(ui_.dim(75, 23));
+      pointAndShootOnButton.setMinimumSize(ui_.dim(75, 23));
+      pointAndShootOnButton.setPreferredSize(ui_.dim(75, 23));
       pointAndShootOnButton.addActionListener((ActionEvent evt) -> {
          try {
             updatePointAndShoot(true);
@@ -1358,7 +1360,7 @@ public class ProjectorControlForm extends JFrame {
          }
       });
       pointAndShootOffButton_.setText("Off");
-      pointAndShootOffButton_.setPreferredSize(new Dimension(75, 23));
+      pointAndShootOffButton_.setPreferredSize(ui_.dim(75, 23));
       pointAndShootOffButton_.addActionListener((ActionEvent evt) -> updatePointAndShoot(false));
 
       photoTargetInstructionsLabel.setText(
@@ -1705,9 +1707,9 @@ public class ProjectorControlForm extends JFrame {
       mainTabbedPane.addTab("Setup", setupTab);
 
       pointAndShootIntervalSpinner_.setModel(new SpinnerNumberModel(500, 1, 1000000000, 1));
-      pointAndShootIntervalSpinner_.setMaximumSize(new Dimension(75, 20));
-      pointAndShootIntervalSpinner_.setMinimumSize(new Dimension(75, 20));
-      pointAndShootIntervalSpinner_.setPreferredSize(new Dimension(75, 20));
+      pointAndShootIntervalSpinner_.setMaximumSize(ui_.dim(75, 20));
+      pointAndShootIntervalSpinner_.setMinimumSize(ui_.dim(75, 20));
+      pointAndShootIntervalSpinner_.setPreferredSize(ui_.dim(75, 20));
       pointAndShootIntervalSpinner_.addChangeListener((ChangeEvent evt) -> updateExposure());
       pointAndShootIntervalSpinner_.addVetoableChangeListener((PropertyChangeEvent evt) ->
             updateExposure());

@@ -71,8 +71,8 @@ public final class ShowFlagsPanel extends JPanel {
    }
 
    public void createComponents() {
-      Font font = new Font("", Font.PLAIN, 10);
-      final Font entryFont = new Font("", Font.PLAIN, 12);
+      Font font = UiScale.font(Font.PLAIN, 10);
+      final Font entryFont = UiScale.font(Font.PLAIN, 12);
 
       JPanel deviceTypePanel = new JPanel(new MigLayout("fill, insets 0, gap -3"));
       deviceTypePanel.setBorder(BorderFactory.createTitledBorder("Device type:"));

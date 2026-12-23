@@ -41,6 +41,7 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.utils.DaytimeNighttime;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Wizard page to define labels for state devices.
@@ -82,7 +83,7 @@ public final class LabelsPage extends PagePanel {
             ltm.setData(model_, devName);
          }
          ltm.fireTableStructureChanged();
-         labelTable_.getColumnModel().getColumn(0).setWidth(40);
+         labelTable_.getColumnModel().getColumn(0).setWidth(UiScale.scale(40));
       }
    }
 

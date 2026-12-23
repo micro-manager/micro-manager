@@ -35,6 +35,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.display.internal.gearmenu.FfmpegLocator;
 import org.micromanager.events.ShutdownCommencingEvent;
@@ -60,6 +61,8 @@ public final class AnimationScriptDlg extends JDialog {
    private static final String TARGET_FFMPEG = "Movie (ffmpeg)";
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
    private volatile CVViewer viewer_;
 
    private final javax.swing.JTextArea scriptArea_;
@@ -91,6 +94,7 @@ public final class AnimationScriptDlg extends JDialog {
       // null owner so the window gets its own Windows taskbar entry.
       super((java.awt.Frame) null, "3D Animation Script — " + viewer.getName(), false);
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       viewer_ = viewer;
 
       java.net.URL iconUrl = getClass()
@@ -123,7 +127,7 @@ public final class AnimationScriptDlg extends JDialog {
       panel.add(scriptAssistantButton, "");
 
       scriptArea_ = new javax.swing.JTextArea(20, 60);
-      scriptArea_.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+      scriptArea_.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 12));
       scriptArea_.setTabSize(4);
       savedScript_ = loadScript();
       scriptArea_.setText(savedScript_);

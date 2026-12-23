@@ -31,6 +31,7 @@ import org.micromanager.internal.utils.PropertyNameCellRenderer;
 import org.micromanager.internal.utils.PropertyValueCellEditor;
 import org.micromanager.internal.utils.PropertyValueCellRenderer;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -256,7 +257,7 @@ public final class DeviceSetupDlg extends JDialog {
       progressDialog_ = new DetectorJDialog(DeviceSetupDlg.this, false);
       progressDialog_.setTitle("\u00B5" + "Manager device detection"); // Micro-Manager
       progressDialog_.setLocationRelativeTo(DeviceSetupDlg.this);
-      progressDialog_.setSize(483, 288);
+      progressDialog_.setSize(UiScale.scale(483), UiScale.scale(288));
       progressDialog_.setVisible(true);
       detectTask_ = new DetectionTask("serial_detect");
       detectTask_.start();
@@ -318,11 +319,11 @@ public final class DeviceSetupDlg extends JDialog {
       PropertyNameCellRenderer propNameRenderer = new PropertyNameCellRenderer(studio_);
       if (propTable_.getColumnCount() == 0) {
          TableColumn column;
-         column = new TableColumn(0, 200, propNameRenderer, null);
+         column = new TableColumn(0, UiScale.scale(200), propNameRenderer, null);
          propTable_.addColumn(column);
-         column = new TableColumn(1, 200, propNameRenderer, null);
+         column = new TableColumn(1, UiScale.scale(200), propNameRenderer, null);
          propTable_.addColumn(column);
-         column = new TableColumn(2, 200, propValueRenderer, propValueEditor);
+         column = new TableColumn(2, UiScale.scale(200), propValueRenderer, propValueEditor);
          propTable_.addColumn(column);
       } else {
          propTable_.getColumnModel().getColumn(2).setCellRenderer(propValueRenderer);
@@ -402,11 +403,11 @@ public final class DeviceSetupDlg extends JDialog {
       PropertyNameCellRenderer propNameRenderer = new PropertyNameCellRenderer(studio_);
       if (comTable_.getColumnCount() == 0) {
          TableColumn column;
-         column = new TableColumn(0, 200, propNameRenderer, null);
+         column = new TableColumn(0, UiScale.scale(200), propNameRenderer, null);
          comTable_.addColumn(column);
-         column = new TableColumn(1, 200, propNameRenderer, null);
+         column = new TableColumn(1, UiScale.scale(200), propNameRenderer, null);
          comTable_.addColumn(column);
-         column = new TableColumn(2, 200, propValueRenderer, propValueEditor);
+         column = new TableColumn(2, UiScale.scale(200), propValueRenderer, propValueEditor);
          comTable_.addColumn(column);
       }
       tm.fireTableStructureChanged();

@@ -23,7 +23,6 @@
 
 package org.micromanager.internal.utils;
 
-import com.bulenkov.iconloader.IconLoader;
 import ij.WindowManager;
 import ij.gui.ImageWindow;
 import java.awt.AWTEvent;
@@ -72,7 +71,14 @@ import javax.swing.table.TableCellEditor;
 
 
 public final class GUIUtils {
-   public static final Font buttonFont = new Font("Arial", Font.PLAIN, 10);
+   /**
+    * Returns the (small) font used for buttons in compact control panels.
+    * Follows the UI scale, so request it when building the component
+    * rather than caching it.
+    */
+   public static Font buttonFont() {
+      return UiScale.font(Font.PLAIN, 10);
+   }
 
    public static void setComboSelection(JComboBox<String> cb, String sel) {
       ActionListener[] listeners = cb.getActionListeners();
@@ -379,7 +385,7 @@ public final class GUIUtils {
       final JMenuItem menuItem = addMenuItem(parentMenu,
             menuItemText, menuItemToolTip, menuActionRunnable);
       menuItem.setIcon(
-            IconLoader.getIcon("/org/micromanager/icons/" + iconFileName));
+            ScaledIcon.get("/org/micromanager/icons/" + iconFileName));
       return menuItem;
    }
 

@@ -8,10 +8,10 @@ import java.util.Collections;
 import java.util.List;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.Icon;
-import javax.swing.ImageIcon;
 import javax.swing.JList;
 import net.imglib2.display.ColorTable8;
 import org.micromanager.internal.utils.ColorMaps;
+import org.micromanager.internal.utils.ScaledIcon;
 
 /**
  * Generates the items in the colorModeComboBox in the top of the
@@ -123,7 +123,7 @@ final class ColorModeCell extends DefaultListCellRenderer {
       BufferedImage image = new BufferedImage(ICON_WIDTH, ICON_HEIGHT,
             BufferedImage.TYPE_INT_ARGB);
       image.setRGB(0, 0, ICON_WIDTH, ICON_HEIGHT, pixels, 0, ICON_WIDTH);
-      return new ImageIcon(image);
+      return ScaledIcon.of(image);
    }
 
    private static final Icon GRAYSCALE_ICON;
@@ -140,7 +140,7 @@ final class ColorModeCell extends DefaultListCellRenderer {
       BufferedImage image = new BufferedImage(ICON_WIDTH, ICON_HEIGHT,
             BufferedImage.TYPE_INT_ARGB);
       image.setRGB(0, 0, ICON_WIDTH, ICON_HEIGHT, pixels, 0, ICON_WIDTH);
-      GRAYSCALE_ICON = new ImageIcon(image);
+      GRAYSCALE_ICON = ScaledIcon.of(image);
 
       for (int y = 0; y < ICON_HEIGHT; ++y) {
          for (int x = 0; x < 2; ++x) {
@@ -153,7 +153,7 @@ final class ColorModeCell extends DefaultListCellRenderer {
       image = new BufferedImage(ICON_WIDTH, ICON_HEIGHT,
             BufferedImage.TYPE_INT_ARGB);
       image.setRGB(0, 0, ICON_WIDTH, ICON_HEIGHT, pixels, 0, ICON_WIDTH);
-      GRAYSCALE_HILO_ICON = new ImageIcon(image);
+      GRAYSCALE_HILO_ICON = ScaledIcon.of(image);
    }
 
    private Icon getColorIcon(int maxColors) {
@@ -192,6 +192,6 @@ final class ColorModeCell extends DefaultListCellRenderer {
       BufferedImage image = new BufferedImage(ICON_WIDTH, ICON_HEIGHT,
             BufferedImage.TYPE_INT_ARGB);
       image.setRGB(0, 0, ICON_WIDTH, ICON_HEIGHT, pixels, 0, ICON_WIDTH);
-      return new ImageIcon(image);
+      return ScaledIcon.of(image);
    }
 }

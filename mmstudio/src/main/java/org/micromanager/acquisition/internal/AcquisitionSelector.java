@@ -17,7 +17,6 @@
 
 package org.micromanager.acquisition.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Component;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
@@ -36,6 +35,7 @@ import javax.swing.ListCellRenderer;
 import org.micromanager.Studio;
 import org.micromanager.internal.pluginmanagement.DefaultPluginManager;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 
 /**
  * This class provides a JButton that accesses the acquisition dialog -- or,
@@ -58,7 +58,7 @@ public final class AcquisitionSelector {
             pluginMan.getAcquisitionDialogPlugins();
       final JButton button = new JButton();
       button.setMargin(new Insets(0, 0, 0, 0));
-      button.setFont(GUIUtils.buttonFont);
+      button.setFont(GUIUtils.buttonFont());
       if (plugins.size() == 1) {
          // Button to activate the single plugin.
          final AcquisitionDialogPlugin plugin = plugins.values().iterator().next();
@@ -74,7 +74,7 @@ public final class AcquisitionSelector {
          // Button to show a popup menu selecting from the available plugins
          button.setText("Acquire data");
          button.setToolTipText("Show various data acquisition dialogs");
-         button.setIcon(IconLoader.getIcon("/org/micromanager/icons/film.png"));
+         button.setIcon(ScaledIcon.get("/org/micromanager/icons/film.png"));
          button.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseReleased(MouseEvent e) {

@@ -16,7 +16,6 @@ package org.micromanager.display.inspector.internal.panels.metadata;
 
 import com.google.common.base.Preconditions;
 import com.google.common.eventbus.Subscribe;
-import java.awt.Dimension;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -42,6 +41,7 @@ import org.micromanager.data.internal.DefaultSummaryMetadata;
 import org.micromanager.data.internal.PropertyKey;
 import org.micromanager.display.DataViewer;
 import org.micromanager.display.inspector.AbstractInspectorPanelController;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * @author Mark A. Tsuchida, in part based on original by Chris Weisiger
@@ -104,9 +104,10 @@ public class SummaryMetadataInspectorPanelController extends AbstractInspectorPa
       panel_.setLayout(new MigLayout(new LC().insets("0").fill()));
 
       table_ = new JTable(tableModel_);
+      UiScale.fitRowHeight(table_);
       table_.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
       table_.setFillsViewportHeight(true);
-      table_.setPreferredScrollableViewportSize(new Dimension(240, 180));
+      table_.setPreferredScrollableViewportSize(UiScale.dim(240, 180));
 
       scrollPane_ = new JScrollPane(table_,
             ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,

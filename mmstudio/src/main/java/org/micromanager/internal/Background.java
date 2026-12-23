@@ -4,10 +4,13 @@ package org.micromanager.internal;
 import java.awt.Frame;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
+import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.Arrays;
 import javax.swing.JFrame;
 import org.micromanager.Studio;
 
@@ -92,6 +95,13 @@ public class Background {
    }
 
    /**
+    * Returns whether the background frames are shown.
+    */
+   public boolean isVisible() {
+      return frames_.length > 0 && frames_[0].isVisible();
+   }
+
+   /**
     * Sets visibility of all background frames.
     *
     * @param visible whether these frames will become visible.
@@ -99,6 +109,30 @@ public class Background {
    public void setVisible(boolean visible) {
       for (JFrame frame : frames_) {
          frame.setVisible(visible);
+      }
+      if (visible) {
+         raiseAboveOtherApplications();
+      }
+   }
+
+   // A frame that can not get the focus is shown wherever it was in the
+   // stacking order, which after toBack() is behind the windows of all other
+   // applications. Bring the frames to the front, and then our own windows
+   // in front of those again.
+   private void raiseAboveOtherApplications() {
+      final Window active =
+            KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+      for (JFrame frame : frames_) {
+         frame.toFront();
+      }
+      for (Window window : Window.getWindows()) {
+         if (window.isShowing() && window != active
+               && !Arrays.asList(frames_).contains(window)) {
+            window.toFront();
+         }
+      }
+      if (active != null) {
+         active.toFront();
       }
    }
 

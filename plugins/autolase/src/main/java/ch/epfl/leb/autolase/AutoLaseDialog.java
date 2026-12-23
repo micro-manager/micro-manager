@@ -24,6 +24,7 @@ import javax.swing.SwingConstants;
 import javax.swing.WindowConstants;
 import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * @author pengo
@@ -41,11 +42,15 @@ public class AutoLaseDialog extends JDialog
    Camera mmcoreCamera;
 
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Creates new form AutoLaseDialog
     */
-   public AutoLaseDialog(java.awt.Frame parent, boolean modal, AutoLase autoLase) {
+   public AutoLaseDialog(java.awt.Frame parent, boolean modal, AutoLase autoLase,
+         final ApplicationUiScale ui) {
       super(parent, modal);
+      ui_ = ui;
       java.net.URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
@@ -153,7 +158,7 @@ public class AutoLaseDialog extends JDialog
          }
       });
 
-      jLabel1.setFont(new java.awt.Font("Times New Roman", 1, 18)); // NOI18N
+      jLabel1.setFont(ui_.font("Times New Roman", 1, 18)); // NOI18N
       jLabel1.setText("AutoLase");
 
       jLabel2.setText("Automated single-molecule density control via laser");

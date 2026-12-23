@@ -33,6 +33,7 @@ import javax.swing.JTextArea;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Subclass of DefaultAlert intended for showing multiple lines of alert texts,
@@ -59,7 +60,7 @@ public final class CategorizedAlert extends DefaultAlert {
          historyPanel_.setVisible(false);
          super.add(historyPanel_, "growx, wrap, hidemode 2");
 
-         showAllButton_.setFont(new Font("Arial", Font.PLAIN, 10));
+         showAllButton_.setFont(UiScale.font(Font.PLAIN, 10));
          showAllButton_.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {

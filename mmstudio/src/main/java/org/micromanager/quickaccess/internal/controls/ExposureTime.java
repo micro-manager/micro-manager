@@ -83,7 +83,7 @@ public final class ExposureTime extends WidgetPlugin implements SciJavaPlugin {
    public JComponent createControl(PropertyMap config) {
       JPanel panel = new JPanel(new MigLayout("flowy, gap 0, insets 0"));
       JLabel label = new JLabel("Exposure (ms):");
-      label.setFont(GUIUtils.buttonFont);
+      label.setFont(GUIUtils.buttonFont());
       panel.add(label);
       final JTextField text = new ExposureField(5);
       // Initialize display with current exposure time.

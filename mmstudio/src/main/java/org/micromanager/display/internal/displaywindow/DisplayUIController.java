@@ -14,7 +14,6 @@
 
 package org.micromanager.display.internal.displaywindow;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.base.Joiner;
 import com.google.common.base.Preconditions;
 import com.google.common.eventbus.Subscribe;
@@ -116,7 +115,9 @@ import org.micromanager.internal.utils.MustCallOnEDT;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.PopupButton;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.ThreadFactoryFactory;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.internal.utils.performance.PerformanceMonitor;
 import org.micromanager.internal.utils.performance.TimeIntervalRunningQuantile;
@@ -183,16 +184,16 @@ public final class DisplayUIController implements Closeable, WindowListener,
    private final List<Map.Entry<String, JButton>> axisLockButtons_ =
          new ArrayList<>();
 
-   private static final Icon PLAY_ICON = IconLoader.getIcon(
+   private static final Icon PLAY_ICON = ScaledIcon.get(
          "/org/micromanager/icons/play.png");
-   private static final Icon PAUSE_ICON = IconLoader.getIcon(
+   private static final Icon PAUSE_ICON = ScaledIcon.get(
          "/org/micromanager/icons/pause.png");
-   private static final Icon UNLOCKED_ICON = IconLoader.getIcon(
+   private static final Icon UNLOCKED_ICON = ScaledIcon.get(
          "/org/micromanager/icons/lock_open.png");
    // TODO: Make Icons same size so that they are not moving around when changing
-   private static final Icon BLACK_LOCKED_ICON = IconLoader.getIcon(
+   private static final Icon BLACK_LOCKED_ICON = ScaledIcon.get(
          "/org/micromanager/icons/lock_locked.png");
-   private static final Icon RED_LOCKED_ICON = IconLoader.getIcon(
+   private static final Icon RED_LOCKED_ICON = ScaledIcon.get(
          "/org/micromanager/icons/lock_super.png");
 
    private final Insets buttonInsets_ = new Insets(0, 5, 0, 5);
@@ -296,7 +297,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
          frame.setIconImage(Toolkit.getDefaultToolkit().getImage(
                getClass().getResource("/org/micromanager/icons/microscope.gif")));
          frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-         frame.setBounds(320, 320, 480, 320);
+         frame.setBounds(320, 320, UiScale.scale(480), UiScale.scale(320));
 
          // TODO Determine initial window bounds using a CascadingWindowPositioner:
          // - (Setting canvas zoom has been handled by DisplayController (ImageJLink))
@@ -506,7 +507,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       final JPanel buttonPanel = new JPanel(new MigLayout("insets 0, gap 1 1"));
 
       fullScreenButton_ = new JButton();
-      fullScreenButton_.setFont(GUIUtils.buttonFont);
+      fullScreenButton_.setFont(GUIUtils.buttonFont());
       fullScreenButton_.addActionListener((ActionEvent e) -> {
          setFullScreenMode(!isFullScreenMode());
       });
@@ -514,7 +515,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       buttonPanel.add(fullScreenButton_);
 
       zoomInButton_ = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_in.png"));
+            ScaledIcon.get("/org/micromanager/icons/zoom_in.png"));
       zoomInButton_.setToolTipText("Zoom in");
       zoomInButton_.addActionListener((ActionEvent e) -> {
          zoomIn();
@@ -523,7 +524,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       buttonPanel.add(zoomInButton_);
 
       zoomOutButton_ = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_out.png"));
+            ScaledIcon.get("/org/micromanager/icons/zoom_out.png"));
       zoomOutButton_.setToolTipText("Zoom out");
       zoomOutButton_.addActionListener((ActionEvent e) -> {
          zoomOut();
@@ -555,22 +556,22 @@ public final class DisplayUIController implements Closeable, WindowListener,
       }
 
       pixelInfoLabel_ = new JLabel(" ");
-      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(10.0f));
-      pixelInfoLabel_.setMinimumSize(new Dimension(0, 10));
+      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
+      pixelInfoLabel_.setMinimumSize(new Dimension(0, UiScale.scale(10)));
       panel.add(pixelInfoLabel_, new CC().split(3));
       imageInfoLabel_ = new JLabel("Image Info here");
-      imageInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(10.0f));
+      imageInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       panel.add(imageInfoLabel_, new CC().growX());
 
       SpinnerModel fpsModel = new FpsSpinnerNumberModel(10.0, 1.0, 1000.0);
       playbackFpsSpinner_ = new JSpinner(fpsModel);
       playbackFpsSpinner_.addChangeListener(this::handlePlaybackFpsSpinner);
       playbackFpsButton_ = PopupButton.create("", playbackFpsSpinner_);
-      playbackFpsButton_.setFont(playbackFpsButton_.getFont().deriveFont(10.0f));
-      int width = 24 + playbackFpsButton_.getFontMetrics(
+      playbackFpsButton_.setFont(playbackFpsButton_.getFont().deriveFont(UiScale.fontSize(10.0f)));
+      int width = UiScale.scale(24) + playbackFpsButton_.getFontMetrics(
             playbackFpsButton_.getFont()).stringWidth("Playback: 9999.0 fps");
       Dimension fpsButtonSize = new Dimension(width,
-            pixelInfoLabel_.getPreferredSize().height + 12);
+            pixelInfoLabel_.getPreferredSize().height + UiScale.scale(12));
       playbackFpsButton_.setMinimumSize(fpsButtonSize);
       playbackFpsButton_.setMaximumSize(fpsButtonSize);
       playbackFpsButton_.setPreferredSize(fpsButtonSize);
@@ -604,14 +605,14 @@ public final class DisplayUIController implements Closeable, WindowListener,
       final JPanel tmp2Panel = new JPanel();
       newImageIndicator_ = new JLabel("NEW IMAGE");
       newImageIndicator_.setFont(newImageIndicator_.getFont()
-            .deriveFont(10.0f).deriveFont(Font.BOLD));
+            .deriveFont(UiScale.fontSize(10.0f)).deriveFont(Font.BOLD));
       newImageIndicator_.setVisible(false);
       tmp2Panel.add(newImageIndicator_, new CC().hideMode(2));
       fpsLabel_ = new JLabel(" ");
-      fpsLabel_.setFont(fpsLabel_.getFont().deriveFont(10.0f));
+      fpsLabel_.setFont(fpsLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       tmp2Panel.add(fpsLabel_, new CC());
       cameraFpsLabel_ = new JLabel(" ");
-      cameraFpsLabel_.setFont(fpsLabel_.getFont().deriveFont(10.0f));
+      cameraFpsLabel_.setFont(fpsLabel_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       tmp2Panel.add(cameraFpsLabel_, new CC());
       panel.add(tmp2Panel, new CC().growX());
 
@@ -623,7 +624,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
       // automatic calculation of minimum size of bottom panel
       // can be misleading because no minimum size for the scrollbars is included.
       // So, help out a bit by setting a reasonable minimum
-      panel.setMinimumSize(new Dimension(400, 55));
+      panel.setMinimumSize(UiScale.dim(400, 55));
 
       return panel;
    }
@@ -642,12 +643,12 @@ public final class DisplayUIController implements Closeable, WindowListener,
       }
       if (animateButton == null) {
          animateButton = new JToggleButton(axis.substring(0, 1));
-         animateButton.setFont(animateButton.getFont().deriveFont(10.0f));
+         animateButton.setFont(animateButton.getFont().deriveFont(UiScale.fontSize(10.0f)));
          int fontWidth = animateButton.getFontMetrics(animateButton.getFont())
                .stringWidth("z");
-         int offset = 28;
+         int offset = UiScale.scale(28);
          if (JavaUtils.isWindows()) {
-            offset = 22;
+            offset = UiScale.scale(22);
             animateButton.setBorderPainted(false);
          }
          int width = offset + PLAY_ICON.getIconWidth() + fontWidth;
@@ -687,13 +688,13 @@ public final class DisplayUIController implements Closeable, WindowListener,
          axisSpinner.addChangeListener((ChangeEvent e) -> {
             handleAxisSpinner(axis, axisSpinner, e);
          });
-         axisSpinner.setFont(axisSpinner.getFont().deriveFont(10.0f));
+         axisSpinner.setFont(axisSpinner.getFont().deriveFont(UiScale.fontSize(10.0f)));
          // setting a minimum size on the spinner does not seem to have any effects
          positionButton = PopupButton.create("", axisSpinner);
-         positionButton.setFont(positionButton.getFont().deriveFont(10.0f));
+         positionButton.setFont(positionButton.getFont().deriveFont(UiScale.fontSize(10.0f)));
          int offset = 0;
          if (JavaUtils.isWindows()) {
-            offset = 10;
+            offset = UiScale.scale(10);
             positionButton.setBorderPainted(false);
          }
          StringBuilder sb = new StringBuilder();
@@ -744,12 +745,11 @@ public final class DisplayUIController implements Closeable, WindowListener,
                displayController_.getLinkManager(),
                displayController_, axis);
          final JPopupMenu linkPopup = new JPopupMenu();
-         linkButton = PopupButton.create(IconLoader.getIcon(
+         linkButton = PopupButton.create(ScaledIcon.get(
                "/org/micromanager/icons/linkflat.png"), linkPopup);
          linkButton.addPopupButtonListener((PopupButton button) -> {
             linker.updatePopupMenu(linkPopup);
          });
-         linkButton.setDisabledIcon(IconLoader.getDisabledIcon(linkButton.getIcon()));
          Dimension size = new Dimension(3 * height / 2, height);
          linkButton.setMinimumSize(size);
          linkButton.setMaximumSize(size);
@@ -1528,7 +1528,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             fullScreenFrame_.addWindowListener(this);
          }
          fullScreenButton_.setText("Exit Full Screen");
-         fullScreenButton_.setIcon(IconLoader.getIcon(
+         fullScreenButton_.setIcon(ScaledIcon.get(
                "/org/micromanager/icons/windowed.png"));
          fullScreenButton_.setToolTipText("Exit full screen mode");
       } else {
@@ -1544,7 +1544,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             fullScreenFrame_ = null;
          }
          fullScreenButton_.setText(null);
-         fullScreenButton_.setIcon(IconLoader.getIcon(
+         fullScreenButton_.setIcon(ScaledIcon.get(
                "/org/micromanager/icons/fullscreen.png"));
          fullScreenButton_.setToolTipText("View in full screen mode");
       }
@@ -2422,7 +2422,7 @@ public final class DisplayUIController implements Closeable, WindowListener,
             e.getXYString(), valuesString));
       if (pixelInfoLabel_.getSize().width > pixelInfoLabel_.getMinimumSize().width) {
          pixelInfoLabel_.setMinimumSize(new Dimension(
-               pixelInfoLabel_.getSize().width, 10));
+               pixelInfoLabel_.getSize().width, UiScale.scale(10)));
       }
    }
 

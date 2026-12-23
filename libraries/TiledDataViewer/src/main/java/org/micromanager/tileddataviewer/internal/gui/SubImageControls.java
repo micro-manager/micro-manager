@@ -126,7 +126,9 @@ class SubImageControls extends JPanel {
       // Status line, mirroring imageInfoLabel_ in the main Micro-Manager viewer:
       // elapsed time and channel name for the position currently displayed.
       imageInfoLabel_ = new JLabel(" ");
-      imageInfoLabel_.setFont(imageInfoLabel_.getFont().deriveFont(10.0f));
+      // 10/12 of the default size, which follows the UI scale.
+      imageInfoLabel_.setFont(imageInfoLabel_.getFont().deriveFont(
+            imageInfoLabel_.getFont().getSize2D() * 10.0f / 12.0f));
       imageInfoLabel_.setMinimumSize(new Dimension(0, 10));
       // Indent to clear the window edge; roughly lines the text up with the scrollbars
       // below, which are preceded by their fixed-width animate icon.
@@ -144,7 +146,8 @@ class SubImageControls extends JPanel {
               new FpsSpinnerNumberModel(initialFps, 1.0, 1000.0));
       playbackFpsSpinner_.addChangeListener(e -> handlePlaybackFpsSpinner());
       playbackFpsButton_ = PopupButton.create("", playbackFpsSpinner_);
-      playbackFpsButton_.setFont(playbackFpsButton_.getFont().deriveFont(10.0f));
+      playbackFpsButton_.setFont(playbackFpsButton_.getFont().deriveFont(
+            playbackFpsButton_.getFont().getSize2D() * 10.0f / 12.0f));
       int width = 24 + playbackFpsButton_.getFontMetrics(
               playbackFpsButton_.getFont()).stringWidth("Playback: 9999.0 fps");
       Dimension fpsButtonSize = new Dimension(width,

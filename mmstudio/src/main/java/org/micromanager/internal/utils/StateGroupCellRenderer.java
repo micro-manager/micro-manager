@@ -39,7 +39,8 @@ public final class StateGroupCellRenderer extends PropertyValueCellRenderer {
 
       JLabel label = new JLabel();
       label.setOpaque(true);
-      label.setFont(new Font("Arial", Font.BOLD, 11));
+      label.setFont(table.getFont().deriveFont(Font.BOLD,
+            table.getFont().getSize2D() * 1.1f));
       label.setText((String) value);
       label.setToolTipText(stateItem_.descr);
       label.setHorizontalAlignment(JLabel.LEFT);

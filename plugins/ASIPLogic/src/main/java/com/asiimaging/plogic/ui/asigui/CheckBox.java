@@ -10,6 +10,7 @@ package com.asiimaging.plogic.ui.asigui;
 import java.awt.Font;
 import javax.swing.JCheckBox;
 import javax.swing.SwingConstants;
+import javax.swing.UIManager;
 
 public class CheckBox extends JCheckBox {
 
@@ -40,7 +41,8 @@ public class CheckBox extends JCheckBox {
          final boolean defaultState,
          final int constant) {
       super(text, defaultState);
-      setFont(new Font(Font.SANS_SERIF, Font.PLAIN, fontSize));
+      setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * fontSize / 12.0f));
       setHorizontalTextPosition(constant);
       setFocusPainted(false);
    }

@@ -50,6 +50,7 @@ import org.micromanager.magellan.internal.export.ExportModeController;
 import org.micromanager.magellan.internal.gui.MagellanMouseListener;
 import org.micromanager.magellan.internal.gui.MagellanOverlayer;
 import org.micromanager.magellan.internal.gui.SurfaceGridPanel;
+import org.micromanager.magellan.internal.main.Magellan;
 import org.micromanager.magellan.internal.misc.Log;
 import org.micromanager.magellan.internal.surfacesandregions.SurfaceGridListener;
 import org.micromanager.magellan.internal.surfacesandregions.SurfaceGridManager;
@@ -239,7 +240,8 @@ public class MagellanAcqUIAndStorage
                  -> AcqEngMetadata.getStageZIntended(tags));
 
          //add overlayer
-         surfaceGridControls_ = new SurfaceGridPanel(this, display_);
+         surfaceGridControls_ = new SurfaceGridPanel(this, display_,
+               Magellan.getStudio().app().uiScale());
 
          //add in custom mouse listener for the canvas
          mouseListener_ = new MagellanMouseListener(display_, surfaceGridControls_, acq_);
@@ -258,7 +260,8 @@ public class MagellanAcqUIAndStorage
 
          if (acq_ instanceof ExploreAcquisition) {
             exploreControlsPanel_ = new ExploreControlsPanel((ExploreAcquisition) acq_,
-                    overlayer_, useZ_, exploreChannels_, acq_.getZAxes());
+                    overlayer_, useZ_, exploreChannels_, acq_.getZAxes(),
+                          Magellan.getStudio().app().uiScale());
             display_.addControlPanel(exploreControlsPanel_);
 
             exportModeController_ = new ExportModeController(display_, overlayer_, mouseListener_,

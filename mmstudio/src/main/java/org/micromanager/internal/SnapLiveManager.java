@@ -14,7 +14,6 @@
 
 package org.micromanager.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Component;
@@ -75,7 +74,9 @@ import org.micromanager.internal.navigation.UiMovesStageManager;
 import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.MustCallOnEDT;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.ThreadFactoryFactory;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.performance.PerformanceMonitor;
 import org.micromanager.quickaccess.internal.QuickAccessFactory;
 
@@ -681,7 +682,7 @@ public final class SnapLiveManager extends DataViewerListener
     */
    private List<Component> createControls() {
       ArrayList<Component> controls = new ArrayList<>();
-      Dimension buttonSize = new Dimension(90, 28);
+      Dimension buttonSize = UiScale.dim(90, 28);
 
       JComponent snapButton = QuickAccessFactory.makeGUI(
             mmStudio_.plugins().getQuickAccessPlugins().get(
@@ -699,12 +700,12 @@ public final class SnapLiveManager extends DataViewerListener
 
       Insets zeroInsets = new Insets(0, 0, 0, 0);
       JButton toAlbumButton = new JButton("Album",
-            IconLoader.getIcon(
+            ScaledIcon.get(
                   "/org/micromanager/icons/camera_plus_arrow.png"));
       toAlbumButton.setToolTipText("Add the current image to the Album collection");
       toAlbumButton.setPreferredSize(buttonSize);
       toAlbumButton.setMinimumSize(buttonSize);
-      toAlbumButton.setFont(GUIUtils.buttonFont);
+      toAlbumButton.setFont(GUIUtils.buttonFont());
       toAlbumButton.setMargin(zeroInsets);
       toAlbumButton.addActionListener((ActionEvent event) -> {      
          // Send all images at current channel to the album.

@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Dimension;
 import java.awt.Frame;
@@ -36,6 +35,7 @@ import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.events.LiveModeEvent;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 import org.scijava.plugin.Plugin;
@@ -75,8 +75,7 @@ public final class LiveButton extends WidgetPlugin implements SciJavaPlugin {
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/camera_go@2x.png"));
+      return ScaledIcon.get("/org/micromanager/icons/camera_go@2x.png");
    }
 
    // Configuration is just used to determine if we use the "big" button size,
@@ -104,7 +103,7 @@ public final class LiveButton extends WidgetPlugin implements SciJavaPlugin {
             studio_.live().setLiveModeOn(!studio_.live().isLiveModeOn());
          }
       });
-      result.setFont(GUIUtils.buttonFont);
+      result.setFont(GUIUtils.buttonFont());
       result.setMargin(new Insets(0, 0, 0, 0));
       // This wrapper a) handles changing the button's state when
       // LiveModeEvents happen, and b) unsubscribes itself from events when
@@ -113,7 +112,7 @@ public final class LiveButton extends WidgetPlugin implements SciJavaPlugin {
          @Subscribe
          public void onLiveMode(LiveModeEvent event) {
             boolean isOn = event.isOn();
-            result.setIcon(IconLoader.getIcon(
+            result.setIcon(ScaledIcon.get(
                   isOn ? "/org/micromanager/icons/cancel.png" :
                         "/org/micromanager/icons/camera_go.png"));
             result.setText(isOn ? "Stop Live" : "Live");
@@ -135,8 +134,8 @@ public final class LiveButton extends WidgetPlugin implements SciJavaPlugin {
          }
       };
       result.setIcon(studio_.live().isLiveModeOn()
-            ? IconLoader.getIcon("/org/micromanager/icons/cancel.png") :
-            IconLoader.getIcon("/org/micromanager/icons/camera_go.png"));
+            ? ScaledIcon.get("/org/micromanager/icons/cancel.png") :
+            ScaledIcon.get("/org/micromanager/icons/camera_go.png"));
       result.addHierarchyListener(wrapper);
       studio_.events().registerForEvents(wrapper);
       return result;

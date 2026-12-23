@@ -99,6 +99,9 @@ public class FileCellEditor extends AbstractCellEditor implements TableCellEdito
       if (temp.exists()) {
          filepicked = temp;
       }
+      // The text field is not part of the window, so it does not follow
+      // changes of the look-and-feel's font by itself.
+      jtfPick.setFont(table.getFont());
       return jtfPick;
    }
 

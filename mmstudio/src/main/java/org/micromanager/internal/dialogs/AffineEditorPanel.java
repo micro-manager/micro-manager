@@ -19,6 +19,7 @@ import org.micromanager.Studio;
 import org.micromanager.internal.pixelcalibrator.PixelCalibratorDialog;
 import org.micromanager.internal.utils.AffineUtils;
 import org.micromanager.internal.utils.DaytimeNighttime;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Generates the Panel for the user to input the affine transform relating
@@ -56,7 +57,7 @@ public class AffineEditorPanel extends JPanel {
       final DoubleVector affineTransform_ = affineTransform;
       final DoubleVector originalAffineTransform = copyDoubleVector(affineTransform);
 
-      final Font plain = new Font("Arial", Font.PLAIN, 12);
+      final Font plain = UiScale.font(Font.PLAIN, 12);
 
       format_ = NumberFormat.getInstance();
       format_.setMaximumFractionDigits(PRECISION);
@@ -78,7 +79,7 @@ public class AffineEditorPanel extends JPanel {
       table.setBorder(BorderFactory.createLineBorder(Color.GRAY, 1));
 
       for (int col = 0; col < table.getColumnModel().getColumnCount(); col++) {
-         table.getColumnModel().getColumn(col).setMaxWidth(75);
+         table.getColumnModel().getColumn(col).setMaxWidth(UiScale.scale(75));
       }
       JLabel affineText = new JLabel("<html>Affine transforms define the relation between <br> "
             + "camera and stage movement</html>");

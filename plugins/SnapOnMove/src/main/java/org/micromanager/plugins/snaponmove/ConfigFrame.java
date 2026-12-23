@@ -32,7 +32,6 @@
 
 package org.micromanager.plugins.snaponmove;
 
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -50,6 +49,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.WindowConstants;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 // Imports for MMStudio internal packages
@@ -73,7 +73,10 @@ final class ConfigFrame extends JFrame {
    private final JButton removeButton_;
    private final JButton editButton_;
 
-   public ConfigFrame(final MainController controller) {
+   private final ApplicationUiScale ui_;
+
+   public ConfigFrame(final MainController controller, final ApplicationUiScale ui) {
+      ui_ = ui;
 
       setTitle("Snap-on-Move");
       setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -149,7 +152,7 @@ final class ConfigFrame extends JFrame {
       final JScrollPane criteriaPane = new JScrollPane(criteriaTable_,
             JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
             JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-      criteriaPane.setPreferredSize(new Dimension(200, 200));
+      criteriaPane.setPreferredSize(ui_.dim(200, 200));
       add(criteriaPane, "span 3, grow");
 
       addButton_ = new JButton("Add...");
@@ -212,7 +215,7 @@ final class ConfigFrame extends JFrame {
       criteriaButtonPanel.add(editButton_);
       add(criteriaButtonPanel, "wrap");
 
-      setMinimumSize(new Dimension(360, 210));
+      setMinimumSize(ui_.dim(360, 210));
       pack();
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(

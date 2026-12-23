@@ -1,6 +1,5 @@
 package org.micromanager.orthogonalviewer;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import ij.ImagePlus;
 import java.awt.BorderLayout;
@@ -38,6 +37,7 @@ import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.data.Coords;
 import org.micromanager.data.DataProvider;
@@ -86,6 +86,8 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    private static final int LABEL_H = 16;
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
    private final DataProvider dataProvider_;
    private final JFrame frame_;
 
@@ -181,6 +183,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    public OrthogonalViewerFrame(Studio studio, DisplayWindow sourceDisplay) {
       super(sourceDisplay.getDisplaySettings());
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       dataProvider_ = sourceDisplay.getDataProvider();
 
       // Probe dimensions
@@ -1383,7 +1386,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       toolbar.setBackground(DARK_GREY);
 
       JButton zoomInBtn = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_in.png"));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/zoom_in.png")));
       zoomInBtn.setToolTipText("Zoom in (mouse wheel also works)");
       zoomInBtn.setBackground(Color.WHITE);
       zoomInBtn.addActionListener(new ActionListener() {
@@ -1394,7 +1397,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       });
 
       JButton zoomOutBtn = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/zoom_out.png"));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/zoom_out.png")));
       zoomOutBtn.setToolTipText("Zoom out (mouse wheel also works)");
       zoomOutBtn.setBackground(Color.WHITE);
       zoomOutBtn.addActionListener(new ActionListener() {
@@ -1410,6 +1413,21 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    }
 
    private JButton buildGearButton() {
+      JButton gearBtn = new JButton(
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/gear.png")));
+      gearBtn.setToolTipText("Image tools");
+      gearBtn.addActionListener(new ActionListener() {
+         @Override
+         public void actionPerformed(ActionEvent e) {
+            // Built when needed: a menu that is kept around is not part of
+            // the window, and would miss changes of the size of the UI.
+            buildGearMenu().show(gearBtn, 0, gearBtn.getHeight());
+         }
+      });
+      return gearBtn;
+   }
+
+   private JPopupMenu buildGearMenu() {
       JPopupMenu gearMenu = new JPopupMenu();
 
       JMenuItem inspectorItem = new JMenuItem("Image Inspector...");
@@ -1429,17 +1447,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
          }
       });
       gearMenu.add(exportItem);
-
-      JButton gearBtn = new JButton(
-            IconLoader.getIcon("/org/micromanager/icons/gear.png"));
-      gearBtn.setToolTipText("Image tools");
-      gearBtn.addActionListener(new ActionListener() {
-         @Override
-         public void actionPerformed(ActionEvent e) {
-            gearMenu.show(gearBtn, 0, gearBtn.getHeight());
-         }
-      });
-      return gearBtn;
+      return gearMenu;
    }
 
    private JPanel makeLabeledPanel(String label, OrthogonalSlicePanel panel) {
@@ -1468,7 +1476,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
       // Pixel info status line
       pixelInfoLabel_ = new JLabel(" ");
       pixelInfoLabel_.setForeground(Color.LIGHT_GRAY);
-      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(10.0f));
+      pixelInfoLabel_.setFont(pixelInfoLabel_.getFont().deriveFont(ui_.fontSize(10.0f)));
       pixelInfoLabel_.setMinimumSize(new Dimension(0, 10));
       panel.add(pixelInfoLabel_, "growx, wrap");
 
@@ -1539,7 +1547,7 @@ public class OrthogonalViewerFrame extends AbstractDataViewer
    private JLabel makePositionLabel(String text) {
       JLabel lbl = new JLabel(text);
       lbl.setForeground(Color.LIGHT_GRAY);
-      lbl.setFont(lbl.getFont().deriveFont(10.0f));
+      lbl.setFont(lbl.getFont().deriveFont(ui_.fontSize(10.0f)));
       return lbl;
    }
 

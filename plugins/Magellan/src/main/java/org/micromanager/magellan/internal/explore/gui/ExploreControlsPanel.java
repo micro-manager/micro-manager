@@ -10,6 +10,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.acqj.internal.ZAxis;
 import org.micromanager.magellan.internal.explore.ChannelGroupSettings;
 import org.micromanager.magellan.internal.explore.ExploreAcquisition;
@@ -28,12 +29,16 @@ public class ExploreControlsPanel extends JPanel implements ControlsPanelInterfa
    private OverlayerPlugin overlayer_;
    private final boolean useZ_;
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Creates new form ExploreChannelsPanel.
     */
    public ExploreControlsPanel(ExploreAcquisition acquisition, OverlayerPlugin overlayer,
                                boolean useZ, ChannelGroupSettings channels,
-                               HashMap<String, ZAxis> zAxes) {
+                               HashMap<String, ZAxis> zAxes,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       channels_ = channels;
       overlayer_ = overlayer;
       acquisition_ = acquisition;
@@ -58,7 +63,8 @@ public class ExploreControlsPanel extends JPanel implements ControlsPanelInterfa
       DefaultTableCellRenderer renderer = new DefaultTableCellRenderer();
       renderer.setHorizontalAlignment(SwingConstants.LEFT); // left justify
       channelsTable_.getColumnModel().getColumn(2).setCellRenderer(renderer);
-      channelsTable_.getColumnModel().getColumn(0).setMaxWidth(30); //Acitve checkbox column
+      //Acitve checkbox column
+      channelsTable_.getColumnModel().getColumn(0).setMaxWidth(ui_.scale(30));
       if (channels_ == null) {
          channelsScrollPane_.setVisible(false);
          selectUseAllButton_.setVisible(false);

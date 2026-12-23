@@ -22,13 +22,11 @@ package org.micromanager.internal;
 
 import com.google.common.eventbus.Subscribe;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JScrollPane;
@@ -49,8 +47,10 @@ import org.micromanager.internal.utils.PropertyTableData;
 import org.micromanager.internal.utils.PropertyValueCellEditor;
 import org.micromanager.internal.utils.PropertyValueCellRenderer;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.ShowFlags;
 import org.micromanager.internal.utils.ShowFlagsPanel;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -93,9 +93,9 @@ public final class PropertyEditor extends JFrame {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 550, 600);
+      super.setBounds(100, 100, UiScale.scale(550), UiScale.scale(600));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
-      setMinimumSize(new Dimension(420, 400));
+      setMinimumSize(UiScale.dim(420, 400));
    }
 
    private void createTable() {
@@ -109,9 +109,9 @@ public final class PropertyEditor extends JFrame {
       table_.setAutoCreateColumnsFromModel(false);
       table_.setModel(data_);
 
-      table_.addColumn(new TableColumn(0, 200,
+      table_.addColumn(new TableColumn(0, UiScale.scale(200),
             new PropertyNameCellRenderer(studio_), null));
-      table_.addColumn(new TableColumn(1, 200,
+      table_.addColumn(new TableColumn(1, UiScale.scale(200),
             new PropertyValueCellRenderer(studio_), new PropertyValueCellEditor(false)));
    }
 
@@ -140,10 +140,9 @@ public final class PropertyEditor extends JFrame {
       setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
       final JButton refreshButton = new JButton("Refresh",
-            new ImageIcon(getClass().getResource(
-                  "/org/micromanager/icons/arrow_refresh.png")));
+            ScaledIcon.get("/org/micromanager/icons/arrow_refresh.png"));
 
-      Font defaultFont = new Font("Arial", Font.PLAIN, 10);
+      Font defaultFont = UiScale.font(Font.PLAIN, 10);
 
       add(new ShowFlagsPanel(data_, flags_, core_,
                   core_.getSystemStateCache()),

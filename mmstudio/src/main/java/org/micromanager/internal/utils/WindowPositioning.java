@@ -274,6 +274,8 @@ public final class WindowPositioning {
       private enum ProfileKey {
          WINDOW_LOCATION,
          WINDOW_BOUNDS,
+         // UI scale factor in effect when WINDOW_BOUNDS was saved
+         BOUNDS_UI_SCALE,
       }
 
       private final Mode mode_;
@@ -343,6 +345,7 @@ public final class WindowPositioning {
          switch (mode_) {
             case MEMORIZE_BOUNDS:
                builder.putRectangle(ProfileKey.WINDOW_BOUNDS.name(), bounds);
+               builder.putFloat(ProfileKey.BOUNDS_UI_SCALE.name(), UiScale.getFactor());
                break;
 
             case MEMORIZE_LOCATION:
@@ -373,8 +376,22 @@ public final class WindowPositioning {
 
          switch (mode_) {
             case MEMORIZE_BOUNDS:
-               window_.setBounds(pmap.getRectangle(
-                     ProfileKey.WINDOW_BOUNDS.name(), window_.getBounds()));
+               Rectangle bounds = pmap.getRectangle(
+                     ProfileKey.WINDOW_BOUNDS.name(), null);
+               if (bounds == null) {
+                  break; // Nothing saved; keep the window's own bounds.
+               }
+               // A size saved under a different UI scale no longer
+               // fits the window's contents; adjust it proportionally.
+               float savedScale = pmap.getFloat(
+                     ProfileKey.BOUNDS_UI_SCALE.name(), 1.0f);
+               float ratio = UiScale.getFactor() / savedScale;
+               if (savedScale > 0.0f && Math.abs(ratio - 1.0f) > 0.01f) {
+                  bounds = new Rectangle(bounds.x, bounds.y,
+                        Math.round(bounds.width * ratio),
+                        Math.round(bounds.height * ratio));
+               }
+               window_.setBounds(bounds);
                break;
 
             case MEMORIZE_LOCATION:

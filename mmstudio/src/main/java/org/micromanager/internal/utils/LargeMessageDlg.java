@@ -33,14 +33,13 @@ import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
-import javax.swing.SpringLayout;
+import net.miginfocom.swing.MigLayout;
 
 /**
  * Dialog box for displaying large error text messages.
  */
 public final class LargeMessageDlg extends JDialog {
    private static final long serialVersionUID = -2477635586817637967L;
-   private SpringLayout springLayout;
    private JScrollPane scrollPane_;
 
    /**
@@ -59,11 +58,10 @@ public final class LargeMessageDlg extends JDialog {
          }
       });
       setResizable(false);
-      springLayout = new SpringLayout();
-      getContentPane().setLayout(springLayout);
+      getContentPane().setLayout(new MigLayout("fill, insets 5", "[grow]", "[grow][]"));
       setTitle(title);
       setModal(true);
-      setBounds(100, 100, 507, 327);
+      setBounds(100, 100, UiScale.scale(507), UiScale.scale(327));
 
       Dimension winSize = getSize();
       Dimension screenSize = Toolkit.getDefaultToolkit().getScreenSize();
@@ -78,29 +76,13 @@ public final class LargeMessageDlg extends JDialog {
          }
       });
       okButton.setText("OK");
-      getContentPane().add(okButton);
-      springLayout
-            .putConstraint(SpringLayout.SOUTH, okButton, 288, SpringLayout.NORTH, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.NORTH, okButton, -30, SpringLayout.SOUTH, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.EAST, okButton, 291, SpringLayout.WEST, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.WEST, okButton, 208, SpringLayout.WEST, getContentPane());
+      getContentPane().add(okButton, "cell 0 1, alignx center, wmin 83");
 
       scrollPane_ = new JScrollPane();
-      getContentPane().add(scrollPane_);
-      springLayout.putConstraint(SpringLayout.SOUTH, scrollPane_, -35, SpringLayout.SOUTH,
-            getContentPane());
-      springLayout.putConstraint(SpringLayout.NORTH, scrollPane_, 5, SpringLayout.NORTH,
-            getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.EAST, scrollPane_, -5, SpringLayout.EAST, getContentPane());
-      springLayout
-            .putConstraint(SpringLayout.WEST, scrollPane_, 5, SpringLayout.WEST, getContentPane());
+      getContentPane().add(scrollPane_, "cell 0 0, grow");
 
       final JTextArea textPane = new JTextArea();
-      textPane.setFont(new Font("Arial", Font.PLAIN, 12));
+      textPane.setFont(UiScale.font(Font.PLAIN, 12));
       textPane.setWrapStyleWord(true);
       textPane.setLineWrap(true);
       textPane.setEditable(false);

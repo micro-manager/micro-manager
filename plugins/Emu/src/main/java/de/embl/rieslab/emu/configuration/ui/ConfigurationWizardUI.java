@@ -32,6 +32,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -66,7 +67,10 @@ public class ConfigurationWizardUI {
    private JTextField configName;
    private MMPropertiesRegistry mmProperties_;
 
-   public ConfigurationWizardUI(ConfigurationController config) {
+   private final ApplicationUiScale ui_;
+
+   public ConfigurationWizardUI(ConfigurationController config, final ApplicationUiScale ui) {
+      ui_ = ui;
       config_ = config;
       pluginName = "";
    }
@@ -102,24 +106,25 @@ public class ConfigurationWizardUI {
          public void run() {
             running_ = true;
 
-            help_ = new HelpWindow("Click on a row to display the description");
+            help_ = new HelpWindow("Click on a row to display the description", ui_);
 
             // Table defining the properties
             propertytable_ =
-                  new PropertiesTable(mainInterface.getUIProperties(), mmProperties, help_);
+                  new PropertiesTable(mainInterface.getUIProperties(), mmProperties, help_, ui_);
             propertytable_.setOpaque(true);
 
             // and parameters
             parametertable_ = new ParametersTable(mainInterface.getUIParameters(),
-                  mainInterface.getUIProperties(), help_);
+                  mainInterface.getUIProperties(), help_, ui_);
             parametertable_.setOpaque(true);
 
             // and plugin settings
-            plugsettingstable_ = new SettingsTable(mainInterface.getDefaultPluginSettings(), help_);
+            plugsettingstable_ = new SettingsTable(mainInterface.getDefaultPluginSettings(),
+                  help_, ui_);
             plugsettingstable_.setOpaque(true);
 
             // and global settings
-            globsettingstable_ = new SettingsTable(config_.getGlobalSettings(), help_);
+            globsettingstable_ = new SettingsTable(config_.getGlobalSettings(), help_, ui_);
             globsettingstable_.setOpaque(true);
 
             frame_ = createFrame(pluginName, propertytable_, parametertable_, plugsettingstable_,
@@ -137,26 +142,26 @@ public class ConfigurationWizardUI {
          public void run() {
             running_ = true;
 
-            help_ = new HelpWindow("Click on a row to display the description");
+            help_ = new HelpWindow("Click on a row to display the description", ui_);
 
             // Table defining the properties using the configuration
             propertytable_ = new PropertiesTable(maininterface.getUIProperties(), mmproperties,
-                  configuration.getCurrentPluginConfiguration().getProperties(), help_);
+                  configuration.getCurrentPluginConfiguration().getProperties(), help_, ui_);
             propertytable_.setOpaque(true);
 
             // now parameters
             parametertable_ = new ParametersTable(maininterface.getUIParameters(),
                   configuration.getCurrentPluginConfiguration().getParameters(),
-                  maininterface.getUIProperties(), help_);
+                  maininterface.getUIProperties(), help_, ui_);
             parametertable_.setOpaque(true);
 
             // now plugin settings
             plugsettingstable_ = new SettingsTable(maininterface.getDefaultPluginSettings(),
-                  configuration.getCurrentPluginConfiguration().getPluginSettings(), help_);
+                  configuration.getCurrentPluginConfiguration().getPluginSettings(), help_, ui_);
             plugsettingstable_.setOpaque(true);
 
             // and global settings from the system controller
-            globsettingstable_ = new SettingsTable(config_.getGlobalSettings(), help_);
+            globsettingstable_ = new SettingsTable(config_.getGlobalSettings(), help_, ui_);
             globsettingstable_.setOpaque(true);
 
             frame_ = createFrame(configuration.getCurrentConfigurationName(), propertytable_,
@@ -318,14 +323,16 @@ public class ConfigurationWizardUI {
             // extracts properties from the table and updates it with the current
             // ConfigurableFrame property list
             HashMap<String, String> prop = propertytable_.getSettings();
-            propertytable_ = new PropertiesTable(mf.getUIProperties(), mmProperties_, prop, help_);
+            propertytable_ = new PropertiesTable(mf.getUIProperties(), mmProperties_, prop, help_,
+                  ui_);
             propertytable_.setOpaque(true);
             propertytable_.setName("Properties");
 
             // same for the parameters
             HashMap<String, String> param = parametertable_.getSettings();
             parametertable_ =
-                  new ParametersTable(mf.getUIParameters(), param, mf.getUIProperties(), help_);
+                  new ParametersTable(mf.getUIParameters(), param, mf.getUIProperties(), help_,
+                        ui_);
             parametertable_.setOpaque(true);
             parametertable_.setName("Parameters");
 

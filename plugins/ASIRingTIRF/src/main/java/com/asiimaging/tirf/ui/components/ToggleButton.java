@@ -9,21 +9,24 @@ package com.asiimaging.tirf.ui.components;
 
 import java.awt.Dimension;
 import java.awt.Insets;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JToggleButton;
+import org.micromanager.ApplicationUiScale;
 
 public class ToggleButton extends JToggleButton {
 
    private static int defaultWidth = 200;
    private static int defaultHeight = 30;
+   // Converts sizes to the current UI scale; null until setUiScale() is called.
+   private static ApplicationUiScale uiScale;
 
    private final String onText;
    private final String offText;
-   private final ImageIcon onImage;
-   private final ImageIcon offImage;
+   private final Icon onImage;
+   private final Icon offImage;
 
    public ToggleButton(final String offText, final String onText,
-                       final ImageIcon offImage, final ImageIcon onImage) {
+                       final Icon offImage, final Icon onImage) {
       this.offText = offText;
       this.onText = onText;
       this.offImage = offImage;
@@ -33,7 +36,7 @@ public class ToggleButton extends JToggleButton {
    }
 
    public ToggleButton(final String offText, final String onText,
-                       final ImageIcon offImage, final ImageIcon onImage,
+                       final Icon offImage, final Icon onImage,
                        final int width, final int height) {
       this.offText = offText;
       this.onText = onText;
@@ -41,6 +44,16 @@ public class ToggleButton extends JToggleButton {
       this.onImage = onImage;
       setSize(width, height);
       init();
+   }
+
+   /**
+    * Sets the UI scale that button sizes are converted with. Call before
+    * creating buttons.
+    *
+    * @param ui the application's UI scale
+    */
+   public static void setUiScale(final ApplicationUiScale ui) {
+      uiScale = ui;
    }
 
    public static void setDefaultSize(final int width, final int height) {
@@ -69,9 +82,11 @@ public class ToggleButton extends JToggleButton {
       setMargin(new Insets(top, left, bottom, right));
    }
 
+   // Width and height are for the default UI scale; text and icon follow the scale.
    @Override
    public void setSize(final int width, final int height) {
-      final Dimension size = new Dimension(width, height);
+      final Dimension size = uiScale == null
+            ? new Dimension(width, height) : uiScale.dim(width, height);
       setPreferredSize(size);
       setMinimumSize(size);
       setMaximumSize(size);

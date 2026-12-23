@@ -49,6 +49,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerModel;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.data.Coords;
 import org.micromanager.data.DataProvider;
 import org.micromanager.data.DataProviderHasNewImageEvent;
@@ -90,8 +91,11 @@ public class ScrollerPanel extends JPanel {
    // draw requests.
    private boolean shouldPostEvents_ = true;
 
+   private final ApplicationUiScale ui_;
+
    @SuppressWarnings("LeakingThisInConstructor")
-   public ScrollerPanel(final DataViewer display) {
+   public ScrollerPanel(final DataViewer display, final ApplicationUiScale ui) {
+      ui_ = ui;
       dataProvider_ = display.getDataProvider();
       display_ = display;
 
@@ -148,7 +152,7 @@ public class ScrollerPanel extends JPanel {
     */
    private void addScroller(final String axis) {
       final ScrollBarAnimateIcon animateIcon = new ScrollBarAnimateIcon(
-            axis, this);
+            axis, this, ui_);
       animateIcon.initialize();
       add(animateIcon, "grow 0");
 
@@ -168,8 +172,8 @@ public class ScrollerPanel extends JPanel {
       final JButton positionButton = new JButton("1");
       //positionButton.setFont(GUIUtils.buttonFont);
       positionButton.setMargin(new java.awt.Insets(0, 0, 0, 0));
-      positionButton.setMinimumSize(new Dimension(30, 18));
-      positionButton.setPreferredSize(new Dimension(30, 18));
+      positionButton.setMinimumSize(ui_.dim(30, 18));
+      positionButton.setPreferredSize(ui_.dim(30, 18));
       positionButton.addActionListener((ActionEvent e) ->
             new PositionPopup(axis, positionButton).show(
               positionButton, 0, positionButton.getHeight()));
@@ -215,7 +219,7 @@ public class ScrollerPanel extends JPanel {
                        animationFPS_);
          });
 
-         fpsButton_.setFont(fpsButton_.getFont().deriveFont(10.0f));
+         fpsButton_.setFont(fpsButton_.getFont().deriveFont(ui_.fontSize(10.0f)));
          int width = 24 + fpsButton_.getFontMetrics(
                  fpsButton_.getFont()).stringWidth("FPS: 100.0");
          fpsButton_.addPopupButtonListener(

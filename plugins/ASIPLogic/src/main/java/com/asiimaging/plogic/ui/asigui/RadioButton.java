@@ -13,6 +13,7 @@ import javax.swing.ButtonGroup;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.SwingConstants;
+import javax.swing.UIManager;
 import net.miginfocom.swing.MigLayout;
 
 public class RadioButton extends JPanel {
@@ -60,7 +61,8 @@ public class RadioButton extends JPanel {
 
    private void addRadioButton(final String text) {
       final JRadioButton button = new JRadioButton(text);
-      final Font font = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
+      final Font font = new Font(Font.SANS_SERIF, Font.PLAIN, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * 12 / 12.0f);
       button.setFocusPainted(false); // remove focus highlight when clicked
       button.setFont(font);
       buttonGroup_.add(button);

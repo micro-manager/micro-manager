@@ -22,8 +22,11 @@
 package org.micromanager.multichannelshading;
 
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.AbstractCellEditor;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
@@ -31,10 +34,12 @@ import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumn;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 
 /**
@@ -44,6 +49,11 @@ import org.micromanager.Studio;
  */
 public class ShadingTable extends JTable {
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
+   private final MultiChannelShadingMigForm form_;
+   // The buttons shown in the cells. They are not part of the window, so
+   // they are not adjusted along with it when the size of the UI changes.
+   private final List<JButton> cellButtons_ = new ArrayList<>();
 
    private static final String BUTTONCELLLAYOUTCONSTRAINTS =
          "insets 0, align center, center";
@@ -53,9 +63,7 @@ public class ShadingTable extends JTable {
       private final JButton button_;
 
       public LoadFileButtonCellRenderer(MultiChannelShadingMigForm form) {
-         button_ = form.mcsButton(form.getButtonDimension(),
-               form.getButtonFont());
-         button_.setText("...");
+         button_ = cellButton(form, "...");
          panel_.setLayout(new MigLayout(BUTTONCELLLAYOUTCONSTRAINTS));
          panel_.add(button_, "gapx push");
       }
@@ -83,9 +91,7 @@ public class ShadingTable extends JTable {
       @SuppressWarnings("LeakingThisInConstructor")
       public LoadFileButtonCellEditor(MultiChannelShadingMigForm form) {
          form_ = form;
-         JButton button = form_.mcsButton(form_.getButtonDimension(),
-               form_.getButtonFont());
-         button.setText("...");
+         JButton button = cellButton(form_, "...");
          row_ = -1;
          panel_.setLayout(new MigLayout(BUTTONCELLLAYOUTCONSTRAINTS));
          panel_.add(button, "gapx push");
@@ -114,14 +120,12 @@ public class ShadingTable extends JTable {
       }
    }
 
-   private static class ShowImageButtonCellRenderer implements TableCellRenderer {
+   private class ShowImageButtonCellRenderer implements TableCellRenderer {
       private final JPanel panel_ = new JPanel();
       private final JButton button_;
 
       public ShowImageButtonCellRenderer(MultiChannelShadingMigForm form) {
-         button_ = form.mcsButton(form.getButtonDimension(),
-               form.getButtonFont());
-         button_.setText("Show");
+         button_ = cellButton(form, "Show");
          panel_.setLayout(new MigLayout(BUTTONCELLLAYOUTCONSTRAINTS));
          panel_.add(button_, "gapx push");
       }
@@ -149,9 +153,7 @@ public class ShadingTable extends JTable {
       @SuppressWarnings("LeakingThisInConstructor")
       public ShowImageButtonCellEditor(MultiChannelShadingMigForm form) {
          form_ = form;
-         JButton button = form_.mcsButton(form_.getButtonDimension(),
-               form_.getButtonFont());
-         button.setText("Show");
+         JButton button = cellButton(form_, "Show");
          row_ = -1;
          panel_.setLayout(new MigLayout(BUTTONCELLLAYOUTCONSTRAINTS));
          panel_.add(button, "gapx push");
@@ -268,6 +270,8 @@ public class ShadingTable extends JTable {
    ShadingTable(Studio gui, ShadingTableModel model, MultiChannelShadingMigForm form) {
       super(model);
       studio_ = gui;
+      ui_ = studio_.app().uiScale();
+      form_ = form;
 
       super.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
       super.setAutoResizeMode(JTable.AUTO_RESIZE_NEXT_COLUMN);
@@ -277,8 +281,8 @@ public class ShadingTable extends JTable {
       TableColumn presetColumn = super.getColumnModel().getColumn(0);
       presetColumn.setCellRenderer(new PresetCellRenderer());
       presetColumn.setCellEditor(presetCellEditor_);
-      presetColumn.setPreferredWidth(120);
-      presetColumn.setMaxWidth(150);
+      presetColumn.setPreferredWidth(ui_.scale(120));
+      presetColumn.setMaxWidth(ui_.scale(150));
 
       // Column 1 (file path) gets remaining space by default
 
@@ -290,19 +294,45 @@ public class ShadingTable extends JTable {
       loadFileButtonCellEditor_ =
             new LoadFileButtonCellEditor(form);
       buttonColumn.setCellEditor(loadFileButtonCellEditor_);
-      buttonColumn.setPreferredWidth(40);
-      buttonColumn.setMaxWidth(40);
+      buttonColumn.setPreferredWidth(ui_.scale(40));
+      buttonColumn.setMaxWidth(ui_.scale(40));
 
       // Renderer and Editor for column 3 (show image button)
       TableColumn showColumn = super.getColumnModel().getColumn(3);
       showColumn.setCellRenderer(new ShowImageButtonCellRenderer(form));
       showImageButtonCellEditor_ = new ShowImageButtonCellEditor(form);
       showColumn.setCellEditor(showImageButtonCellEditor_);
-      showColumn.setPreferredWidth(50);
-      showColumn.setMaxWidth(50);
+      showColumn.setPreferredWidth(ui_.scale(50));
+      showColumn.setMaxWidth(ui_.scale(50));
 
       super.setRowHeight((int) (super.getRowHeight() * 1.5));
 
+   }
+
+   private JButton cellButton(MultiChannelShadingMigForm form, String text) {
+      JButton button = form.mcsButton(form.getButtonDimension(), form.getButtonFont());
+      button.setText(text);
+      cellButtons_.add(button);
+      return button;
+   }
+
+   /**
+    * Called when the look-and-feel or the size of the user interface changes.
+    */
+   @Override
+   public void updateUI() {
+      super.updateUI();
+      if (cellButtons_ == null) {
+         return; // Called by the constructor of JTable
+      }
+      final Dimension size = form_.getButtonDimension();
+      for (JButton button : cellButtons_) {
+         SwingUtilities.updateComponentTreeUI(
+               button.getParent() != null ? button.getParent() : button);
+         button.setFont(form_.getButtonFont());
+         button.setPreferredSize(size);
+         button.setMinimumSize(size);
+      }
    }
 
    public void stopCellEditing() {

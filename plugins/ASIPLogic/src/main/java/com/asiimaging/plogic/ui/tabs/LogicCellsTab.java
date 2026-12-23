@@ -37,7 +37,7 @@ public class LogicCellsTab extends Panel {
    private void createUserInterface() {
       // initialize logic cell array
       for (int i = 0; i < MAX_LOGIC_CELLS; i++) {
-         cells_[i] = new LogicCell(model_, i + 1);
+         cells_[i] = new LogicCell(model_, i + 1, model_.studio().app().uiScale());
       }
       updateCellTypeComboBoxes();
       refreshTab();

@@ -2,7 +2,6 @@ package org.micromanager.internal.utils;
 
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Font;
 import java.text.ParseException;
 import javax.swing.JLabel;
 import javax.swing.JTable;
@@ -58,7 +57,7 @@ public final class StatePresetCellRenderer implements TableCellRenderer {
       } else {
          JLabel label = new JLabel();
          label.setOpaque(true);
-         label.setFont(new Font("Arial", Font.PLAIN, 10));
+         label.setFont(table.getFont());
          label.setText(stateItem_.config);
          label.setToolTipText(stateItem_.descr);
          label.setHorizontalAlignment(JLabel.LEFT);
