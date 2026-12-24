@@ -171,6 +171,10 @@ public class DuplicatorExecutor extends SwingWorker<Void, Void> {
             tmpStore = studio_.data().createMultipageTIFFDatastore(filePath_, true, true);
          } else if (saveMode_ == Datastore.SaveMode.ND_TIFF) {
             tmpStore = studio_.data().createNDTIFFDatastore(filePath_);
+         } else if (saveMode_ == Datastore.SaveMode.OME_ZARR) {
+            tmpStore = studio_.data().createOMEZarrDatastore(filePath_);
+         } else if (saveMode_ == Datastore.SaveMode.OME_BIGTIFF) {
+            tmpStore = studio_.data().createOMEBigTiffDatastore(filePath_);
          }
       } catch (IOException ioe) {
          studio_.logs().showError(ioe, "Failed to open new datastore on disk");
