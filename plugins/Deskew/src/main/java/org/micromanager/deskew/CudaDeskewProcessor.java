@@ -39,7 +39,7 @@ public class CudaDeskewProcessor implements Processor {
    private final boolean keepOriginals_;
    private final DeskewAcqManager deskewAcqManager_;
    private final PropertyMap settings_;
-   private final Map<Coords, Object[]> stacks_ = new HashMap<>();
+   private final Map<Coords, InputStack> stacks_ = new HashMap<>();
    private CudaDeskew cuda_;
    private Datastore fullVolumeStore_;
    private Datastore xyProjectionStore_;
@@ -106,17 +106,29 @@ public class CudaDeskewProcessor implements Processor {
          final int z = image.getCoords().getZ();
          final int nrZ = inputSummaryMetadata_.getIntendedDimensions().getZ();
          if (z == 0) {
-            stacks_.put(coordsNoZPossiblyNoT, new Object[nrZ]);
+            // a stack with these coordinates that was never completed
+            InputStack old = stacks_.remove(coordsNoZPossiblyNoT);
+            if (old != null) {
+               release(old);
+            }
+            InputStack fresh = startStack(image, nrZ);
+            if (fresh != null) {
+               stacks_.put(coordsNoZPossiblyNoT, fresh);
+            }
          }
-         Object[] stack = stacks_.get(coordsNoZPossiblyNoT);
-         if (stack != null && z >= 0 && z < nrZ) {
-            stack[z] = image.getRawPixels();
-            if (z == nrZ - 1) {
+         InputStack stack = stacks_.get(coordsNoZPossiblyNoT);
+         if (stack != null && z >= 0 && z < stack.received_.length) {
+            // Slices go to the GPU as they arrive, so that this work is done during the
+            // acquisition of the stack rather than after its last slice.
+            uploadSlice(stack, image, z);
+            if (z == stack.received_.length - 1) {
                stacks_.remove(coordsNoZPossiblyNoT);
                try {
                   processStack(stack, image, coordsNoZPossiblyNoT);
                } catch (IOException e) {
                   studio_.logs().showError(e, "Deskewing with CUDA failed.");
+               } finally {
+                  release(stack);
                }
             }
          }
@@ -132,6 +144,9 @@ public class CudaDeskewProcessor implements Processor {
       freezeAndCloseIfEmpty(fullVolumeStore_);
       freezeAndCloseIfEmpty(xyProjectionStore_);
       freezeAndCloseIfEmpty(orthogonalStore_);
+      for (InputStack stack : stacks_.values()) {
+         release(stack);
+      }
       stacks_.clear();
       if (cuda_ != null) {
          cuda_.close();
@@ -160,6 +175,87 @@ public class CudaDeskewProcessor implements Processor {
       }
    }
 
+   /**
+    * A z stack that is uploaded to the GPU while its slices arrive.
+    */
+   private static final class InputStack {
+      private final int width_;
+      private final int height_;
+      private final int bytesPerPixel_;
+      private final boolean[] received_;
+      private long gpuPointer_; // 0 once released
+      private long uploadNs_ = 0; // time spent allocating and uploading, for the log
+
+      InputStack(long gpuPointer, int width, int height, int bytesPerPixel, int nrSlices) {
+         gpuPointer_ = gpuPointer;
+         width_ = width;
+         height_ = height;
+         bytesPerPixel_ = bytesPerPixel;
+         received_ = new boolean[nrSlices];
+      }
+
+      long sliceBytes() {
+         return (long) width_ * height_ * bytesPerPixel_;
+      }
+   }
+
+   /**
+    * Allocates memory on the GPU for a stack of which the first slice just arrived.
+    *
+    * @param image first image of the stack
+    * @param nrSlices number of slices the stack will have
+    * @return the stack, or null when the memory could not be allocated
+    */
+   private InputStack startStack(Image image, int nrSlices) {
+      if (nrSlices < 1) {
+         return null;
+      }
+      final long bytes = (long) image.getWidth() * image.getHeight()
+               * image.getBytesPerPixel() * nrSlices;
+      try {
+         final long t = System.nanoTime();
+         InputStack stack = new InputStack(cuda_.alloc(bytes), image.getWidth(),
+                  image.getHeight(), image.getBytesPerPixel(), nrSlices);
+         stack.uploadNs_ = System.nanoTime() - t;
+         return stack;
+      } catch (IOException e) {
+         studio_.logs().showError(e, "Deskew: can not allocate "
+                  + humanReadableBytes(bytes) + " for the input stack on GPU "
+                  + cuda_.deviceName() + ", this stack will not be deskewed.");
+         return null;
+      }
+   }
+
+   /**
+    * Copies one slice to its place in the stack on the GPU.  Slices that do not fit the
+    * stack, or fail to upload, are not marked as received, so that the stack is skipped.
+    */
+   private void uploadSlice(InputStack stack, Image image, int z) {
+      if (stack.gpuPointer_ == 0 || image.getWidth() != stack.width_
+               || image.getHeight() != stack.height_
+               || image.getBytesPerPixel() != stack.bytesPerPixel_) {
+         return;
+      }
+      try {
+         final long t = System.nanoTime();
+         cuda_.upload(stack.gpuPointer_, z * stack.sliceBytes(), image.getRawPixels());
+         stack.uploadNs_ += System.nanoTime() - t;
+         stack.received_[z] = true;
+      } catch (IOException e) {
+         studio_.logs().logError(e, "Deskew: failed to copy slice " + z + " to the GPU.");
+      }
+   }
+
+   /**
+    * Frees the GPU memory of the stack.  Can be called more than once.
+    */
+   private void release(InputStack stack) {
+      if (cuda_ != null) {
+         cuda_.free(stack.gpuPointer_);
+      }
+      stack.gpuPointer_ = 0;
+   }
+
    private boolean isSupported(Image image) {
       boolean supported = image.getNumComponents() == 1
                && (image.getBytesPerPixel() == 1 || image.getBytesPerPixel() == 2)
@@ -176,13 +272,15 @@ public class CudaDeskewProcessor implements Processor {
    /**
     * Deskews one complete stack and stores the requested outputs.
     *
-    * @param stack raw pixels (byte[] or short[]) for each z slice
+    * @param stack the input stack, already on the GPU.  Its GPU memory is released as soon
+    *              as it is no longer needed.
     * @param image last image of the stack, used for sizes and metadata
     * @param coords coordinates (without z) of the output
     */
-   private void processStack(Object[] stack, Image image, Coords coords) throws IOException {
-      for (Object slice : stack) {
-         if (slice == null) {
+   private void processStack(InputStack stack, Image image, Coords coords)
+            throws IOException {
+      for (boolean received : stack.received_) {
+         if (!received) {
             studio_.logs().logError("Deskew: incomplete z stack at " + coords + ", skipping.");
             return;
          }
@@ -193,7 +291,7 @@ public class CudaDeskewProcessor implements Processor {
 
       // Geometry: identical to CliJDeskewProcessor
       // calculate deskew step size
-      final int imDepth = stack.length;
+      final int imDepth = stack.received_.length;
       double pxStep = inputSummaryMetadata_.getZStepUm();
       double pxSize = image.getMetadata().getPixelSizeUm();
       double pxDepth = pxStep * Math.sin(theta_);
@@ -220,19 +318,17 @@ public class CudaDeskewProcessor implements Processor {
          return;
       }
 
-      // check if everything fits into GPU memory
-      final long sliceBytes = (long) width * height * bytesPerPixel;
-      final long inputBytes = sliceBytes * imDepth;
+      // check if the output fits into GPU memory (the input is already there)
       final long newSliceBytes = (long) newWidth * newHeight * bytesPerPixel;
       final long outputBytes = newSliceBytes * newDepth;
       final long projectionBytes = ((long) newWidth * newHeight + (long) newWidth * newDepth
                + (long) newDepth * newHeight) * bytesPerPixel;
-      final long needed = inputBytes + outputBytes + projectionBytes;
+      final long needed = outputBytes + projectionBytes;
       final long available = cuda_.freeMemory();
       if (needed > available) {
-         studio_.logs().showError("Input and deskewed image need "
+         studio_.logs().showError("Deskewed image needs "
                   + humanReadableBytes(needed)
-                  + " and exceed the free GPU memory of "
+                  + " and exceeds the free GPU memory of "
                   + humanReadableBytes(available)
                   + " on GPU " + cuda_.deviceName() + ".\n"
                   + "Please choose a different GPU with more memory or reduce the image size.");
@@ -242,7 +338,6 @@ public class CudaDeskewProcessor implements Processor {
       final float[] matrix = transformMatrix(deskewStep, xyScale, depthScale, theta_,
                newHeight, newDepth);
 
-      long gpuInput = 0;
       long gpuOutput = 0;
       // timing (in ns) of the various steps, logged for each stack
       long projectNs = 0; // projections on the GPU, including their download
@@ -251,18 +346,11 @@ public class CudaDeskewProcessor implements Processor {
       long t;
       final long startNs = System.nanoTime();
       try {
-         gpuInput = cuda_.alloc(inputBytes);
-         for (int z = 0; z < imDepth; z++) {
-            cuda_.upload(gpuInput, z * sliceBytes, stack[z]);
-            stack[z] = null; // no longer needed, let the garbage collector have it
-         }
-         final long uploadNs = System.nanoTime() - startNs;
          t = System.nanoTime();
          gpuOutput = cuda_.alloc(outputBytes);
-         cuda_.affineTransform(bytesPerPixel, gpuInput, width, height, imDepth,
+         cuda_.affineTransform(bytesPerPixel, stack.gpuPointer_, width, height, imDepth,
                   gpuOutput, newWidth, newHeight, newDepth, matrix);
-         cuda_.free(gpuInput);
-         gpuInput = 0;
+         release(stack);
          final long transformNs = System.nanoTime() - t;
 
          // xy projection, kept so that the orthogonal view can reuse it (when the modes match)
@@ -376,15 +464,15 @@ public class CudaDeskewProcessor implements Processor {
          // only shows in the log when debug logging is enabled (Tools > Options)
          studio_.logs().logDebugMessage(String.format(
                   "Deskew CUDA timing for %s: %d x %d x %d -> %d x %d x %d (%s), "
-                  + "upload %d ms, transform %d ms, projections %d ms, "
+                  + "upload %d ms (while slices arrived), after last slice: "
+                  + "transform %d ms, projections %d ms, "
                   + "volume download %d ms, storing %d ms, total %d ms",
                   coords, width, height, imDepth, newWidth, newHeight, newDepth,
                   humanReadableBytes(outputBytes),
-                  uploadNs / 1000000, transformNs / 1000000, projectNs / 1000000,
+                  stack.uploadNs_ / 1000000, transformNs / 1000000, projectNs / 1000000,
                   downloadNs / 1000000, storeNs / 1000000,
                   (System.nanoTime() - startNs) / 1000000));
       } finally {
-         cuda_.free(gpuInput);
          cuda_.free(gpuOutput);
       }
    }
