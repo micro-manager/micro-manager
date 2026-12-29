@@ -481,6 +481,18 @@ public final class StorageMultipageTiff implements Storage {
          finished_ = true;
          return;
       }
+      if (omeMetadata_ == null) {
+         // No image was ever written (for instance, because a pipeline
+         // processor consumed all images without passing them on), so there
+         // are no files to finish. Remove the directory we created in the
+         // constructor. File.delete() only succeeds if it is still empty.
+         boolean removed = new File(directory_).delete();
+         ReportingUtils.logMessage("No images were written to " + directory_
+               + (removed ? "; removed the empty directory." : "; nothing to finish."));
+         store_.unregisterForEvents(this);
+         finished_ = true;
+         return;
+      }
       ProgressBar progressBar = null;
       if (!GraphicsEnvironment.isHeadless()) {
          progressBar = new ProgressBar(parent_,
@@ -488,10 +500,6 @@ public final class StorageMultipageTiff implements Storage {
                  0, positionToFileSet_.size());
       }
       try {
-         // This can happen if no writing task has been submitted yet
-         if (omeMetadata_ == null) {
-            throw new IOException("omeMetadata is null. No writing task submitted before closing");
-         }
          int count = 0;
          if (progressBar != null) {
             progressBar.setProgress(count);
@@ -950,11 +958,14 @@ public final class StorageMultipageTiff implements Storage {
    @Override
    public List<Image> getImagesIgnoringAxes(Coords coords, String... ignoreTheseAxes)
          throws IOException {
-      HashSet<Image> result = new HashSet<>();
+      // Keyed by Coords: an image that is still being written is present both
+      // in coordsToPendingImage_ and in coordsToReader_.  Those are different
+      // Image objects, so without this the same image would be returned twice.
+      Map<Coords, Image> result = new HashMap<>();
       synchronized (coordsToPendingImage_) {
          for (Coords imageCoords : coordsToPendingImage_.keySet()) {
             if (coords.equals(imageCoords.copyRemovingAxes(ignoreTheseAxes))) {
-               result.add(coordsToPendingImage_.get(imageCoords));
+               result.put(imageCoords, coordsToPendingImage_.get(imageCoords));
             }
          }
       }
@@ -971,7 +982,9 @@ public final class StorageMultipageTiff implements Storage {
          }
       }
       if (!haveIgnoredAxes) {
-         result.add(coordsToReader_.get(coords).readImage(coords));
+         if (!result.containsKey(coords)) {
+            result.put(coords, coordsToReader_.get(coords).readImage(coords));
+         }
       } else {
          // special case: if the ignored axis is C, use a special index to find the Coords
          // otherwise, the search will be very expensive (which will  be the case for other
@@ -979,7 +992,10 @@ public final class StorageMultipageTiff implements Storage {
          if (ignoreTheseAxes[0].equals(Coords.CHANNEL)
                && coordsIndexedMissingC_.containsKey(coords)) {
             for (Coords tmpCoords : coordsIndexedMissingC_.get(coords)) {
-               result.add(coordsToReader_.get(tmpCoords).readImage(tmpCoords));
+               if (!result.containsKey(tmpCoords)) {
+                  result.put(tmpCoords,
+                        coordsToReader_.get(tmpCoords).readImage(tmpCoords));
+               }
             }
          } else {
             // Brute force it.  This will be slow with large data sets
@@ -988,9 +1004,11 @@ public final class StorageMultipageTiff implements Storage {
             // of a lock that could slow down insertions
             try {
                for (Coords imageCoords : coordsToReader_.keySet()) {
-                  if (coords.equals(imageCoords.copyRemovingAxes(ignoreTheseAxes))) {
+                  if (!result.containsKey(imageCoords)
+                        && coords.equals(imageCoords.copyRemovingAxes(ignoreTheseAxes))) {
                      try {
-                        result.add(coordsToReader_.get(imageCoords).readImage(imageCoords));
+                        result.put(imageCoords,
+                              coordsToReader_.get(imageCoords).readImage(imageCoords));
                      } catch (IOException ex) {
                         ReportingUtils.logError("Failed to read image at " + imageCoords);
                      }
@@ -1001,7 +1019,7 @@ public final class StorageMultipageTiff implements Storage {
             }
          }
       }
-      return new ArrayList<>(result);
+      return new ArrayList<>(result.values());
    }
 
 
