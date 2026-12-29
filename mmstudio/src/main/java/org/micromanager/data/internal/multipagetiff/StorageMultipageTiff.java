@@ -481,6 +481,18 @@ public final class StorageMultipageTiff implements Storage {
          finished_ = true;
          return;
       }
+      if (omeMetadata_ == null) {
+         // No image was ever written (for instance, because a pipeline
+         // processor consumed all images without passing them on), so there
+         // are no files to finish. Remove the directory we created in the
+         // constructor. File.delete() only succeeds if it is still empty.
+         boolean removed = new File(directory_).delete();
+         ReportingUtils.logMessage("No images were written to " + directory_
+               + (removed ? "; removed the empty directory." : "; nothing to finish."));
+         store_.unregisterForEvents(this);
+         finished_ = true;
+         return;
+      }
       ProgressBar progressBar = null;
       if (!GraphicsEnvironment.isHeadless()) {
          progressBar = new ProgressBar(parent_,
@@ -488,10 +500,6 @@ public final class StorageMultipageTiff implements Storage {
                  0, positionToFileSet_.size());
       }
       try {
-         // This can happen if no writing task has been submitted yet
-         if (omeMetadata_ == null) {
-            throw new IOException("omeMetadata is null. No writing task submitted before closing");
-         }
          int count = 0;
          if (progressBar != null) {
             progressBar.setProgress(count);

@@ -437,7 +437,10 @@ public final class MMAcquisition extends DataViewerListener {
       }
       if (show_ && display_ != null) {
          if (display_.getDisplaySettings() instanceof DefaultDisplaySettings) {
-            if (store_.getSavePath() != null) {
+            // Do not write display settings for a dataset without images
+            // (e.g., when a pipeline processor consumed all of them); the
+            // storage may have removed its empty directory.
+            if (store_.getSavePath() != null && store_.getNumImages() > 0) {
                ((DefaultDisplaySettings) display_.getDisplaySettings())
                      .save(store_.getSavePath());
             }
