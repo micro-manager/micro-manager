@@ -22,6 +22,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Runs the deskew kernels (affine transform and projections) on an NVIDIA GPU using the
@@ -52,6 +53,7 @@ final class CudaDeskew implements AutoCloseable {
       "project_z_u8", "project_z_u16"};
 
    private static boolean probed_ = false;
+   private static boolean unusable_ = false; // see markUnusable()
    private static CudaLibrary lib_;
    private static String unavailableReason_ = "";
    private static List<String> deviceNames_ = Collections.emptyList();
@@ -64,7 +66,8 @@ final class CudaDeskew implements AutoCloseable {
    private int users_ = 0;
    private boolean closeWhenUnused_ = false;
    // Output volume that is kept between uses, see retainedOutput()
-   private final Object outputLock_ = new Object();
+   private final ReentrantLock outputLock_ = new ReentrantLock();
+   private volatile boolean releaseOutputWhenIdle_ = false;
    private long retained_ = 0;
    private long retainedBytes_ = 0;
    private final String deviceName_;
@@ -86,7 +89,7 @@ final class CudaDeskew implements AutoCloseable {
     */
    static synchronized boolean isAvailable() {
       probe();
-      return lib_ != null;
+      return lib_ != null && !unusable_;
    }
 
    /**
@@ -272,8 +275,40 @@ final class CudaDeskew implements AutoCloseable {
             instance.close();
          } else {
             instance.closeWhenUnused_ = true;
+            // The output volume is by far the largest amount of memory that is held.
+            // Do not make its release depend on all users releasing the instance.
+            instance.requestOutputRelease();
          }
       }
+   }
+
+   /**
+    * Takes a shared instance out of use because its CUDA context no longer works after an
+    * error.  The instance is closed right away, also when it still has users (their calls
+    * then fail with an IOException, see {@link #isClosed()}).  The next call to
+    * {@link #acquire(int)} tries to create a new instance.
+    *
+    * <p>Note that this does not help after errors in a kernel (such as "illegal address"):
+    * the NVIDIA driver then refuses all further CUDA work in this process, including the
+    * creation of a new context.  See {@link #markUnusable(String)}.
+    */
+   static synchronized void retire(CudaDeskew instance) {
+      if (instance == null) {
+         return;
+      }
+      shared_.remove(instance.deviceIndex_, instance);
+      instance.close();
+   }
+
+   /**
+    * Declares CUDA unusable until the application is restarted: {@link #isAvailable()}
+    * returns false from now on, with the given reason.  For problems that will not go
+    * away, such as a driver that does not accept our kernels, or a driver that refuses to
+    * work after an error in a kernel.
+    */
+   static synchronized void markUnusable(String reason) {
+      unusable_ = true;
+      unavailableReason_ = reason;
    }
 
    // ------------------------------------------------------------------------------------
@@ -308,9 +343,15 @@ final class CudaDeskew implements AutoCloseable {
          PointerByReference module = new PointerByReference();
          int result = lib_.cuModuleLoadData(module, readPtx());
          if (result != 0) {
-            throw new IOException("The CUDA deskew kernels can not be loaded on "
+            final String message = "The CUDA deskew kernels can not be loaded on "
                      + deviceName_ + " (" + errorName(result) + ").  The NVIDIA driver may "
-                     + "be too old for these kernels.");
+                     + "be too old for these kernels.";
+            if (result == 200 || result == 218 || result == 222) {
+               // The driver does not accept our kernels.  That will not change, so do
+               // no longer offer CUDA (isAvailable() returns false from now on).
+               markUnusable(message);
+            }
+            throw new CudaException(message, result);
          }
          module_ = module.getValue();
          for (String name : FUNCTION_NAMES) {
@@ -331,6 +372,14 @@ final class CudaDeskew implements AutoCloseable {
 
    String deviceName() {
       return deviceName_;
+   }
+
+   /**
+    * Whether this instance was closed.  All calls that need the GPU then throw an
+    * IOException.
+    */
+   synchronized boolean isClosed() {
+      return context_ == null;
    }
 
    /**
@@ -379,11 +428,48 @@ final class CudaDeskew implements AutoCloseable {
    }
 
    /**
-    * Lock to hold for as long as the memory returned by {@link #retainedOutput(long)} is
-    * in use, since that memory is shared by all users of this instance.
+    * Call before using the memory returned by {@link #retainedOutput(long)}, since that
+    * memory is shared by all users of this instance.  Blocks while another thread uses
+    * it.  Must be followed by {@link #unlockOutput()}.
     */
-   Object outputLock() {
-      return outputLock_;
+   void lockOutput() {
+      outputLock_.lock();
+   }
+
+   /**
+    * Call when done with the memory returned by {@link #retainedOutput(long)}.
+    */
+   void unlockOutput() {
+      try {
+         if (releaseOutputWhenIdle_) {
+            releaseOutputWhenIdle_ = false;
+            releaseRetainedOutput();
+         }
+      } finally {
+         outputLock_.unlock();
+      }
+      if (releaseOutputWhenIdle_) {
+         // requested between our check and the unlock
+         requestOutputRelease();
+      }
+   }
+
+   /**
+    * Frees the memory held for {@link #retainedOutput(long)}: right away when it is not in
+    * use, otherwise as soon as its current user is done with it.  Never blocks on that user.
+    */
+   void requestOutputRelease() {
+      releaseOutputWhenIdle_ = true;
+      if (outputLock_.tryLock()) {
+         try {
+            if (releaseOutputWhenIdle_) {
+               releaseOutputWhenIdle_ = false;
+               releaseRetainedOutput();
+            }
+         } finally {
+            outputLock_.unlock();
+         }
+      }
    }
 
    /**
@@ -391,7 +477,8 @@ final class CudaDeskew implements AutoCloseable {
     * The first use of newly allocated GPU memory is slow (more than 100 ms for a few GB),
     * so that reusing the output volume saves that time for every stack.
     * When the size differs from the previous call, the memory is reallocated.
-    * Callers must hold {@link #outputLock()} while using the memory, and must not free it.
+    * Callers must call {@link #lockOutput()} before and {@link #unlockOutput()} after using
+    * the memory, and must not free it.
     *
     * @param bytes number of bytes
     * @return device pointer
@@ -735,7 +822,36 @@ final class CudaDeskew implements AutoCloseable {
 
    private static void check(String what, int result) throws IOException {
       if (result != 0) {
-         throw new IOException("CUDA error in " + what + ": " + errorName(result));
+         throw new CudaException("CUDA error in " + what + ": " + errorName(result), result);
+      }
+   }
+
+   /**
+    * A failed call into the CUDA driver.
+    */
+   static final class CudaException extends IOException {
+      private static final long serialVersionUID = 1L;
+      private static final int OUT_OF_MEMORY = 2;
+      private final int code_;
+
+      CudaException(String message, int code) {
+         super(message);
+         code_ = code;
+      }
+
+      /**
+       * The CUresult returned by the driver.
+       */
+      int code() {
+         return code_;
+      }
+
+      /**
+       * Whether the CUDA context can still be used.  That is only certain when memory
+       * could not be allocated; after errors in a kernel the context is lost for good.
+       */
+      boolean contextStillUsable() {
+         return code_ == OUT_OF_MEMORY;
       }
    }
 
