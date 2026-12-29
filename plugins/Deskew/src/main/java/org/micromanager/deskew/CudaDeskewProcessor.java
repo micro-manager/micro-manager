@@ -265,10 +265,13 @@ public class CudaDeskewProcessor implements Processor {
          gpuInput = 0;
          final long transformNs = System.nanoTime() - t;
 
+         // xy projection, kept so that the orthogonal view can reuse it (when the modes match)
+         Object xyProjection = null;
          if (doXYProjections_) {
             t = System.nanoTime();
             Object xy = project(CudaDeskew.AXIS_Z, bytesPerPixel, gpuOutput,
                      newWidth, newHeight, newDepth, xyProjectionMode_.equals(DeskewFrame.MAX));
+            xyProjection = xy;
             projectNs += System.nanoTime() - t;
             t = System.nanoTime();
             Image projection = new DefaultImage(xy, format(newWidth, newHeight, bytesPerPixel),
@@ -294,8 +297,13 @@ public class CudaDeskewProcessor implements Processor {
          if (doOrthogonalProjections_) {
             final boolean max = orthogonalProjectionsMode_.equals(DeskewFrame.MAX);
             t = System.nanoTime();
-            Object xy = project(CudaDeskew.AXIS_Z, bytesPerPixel, gpuOutput,
-                     newWidth, newHeight, newDepth, max);
+            // the pixels are only read (copied into the orthogonal view) below, so the
+            // array that was already handed to the xy projection store can be shared
+            Object xy = xyProjection != null
+                     && xyProjectionMode_.equals(orthogonalProjectionsMode_)
+                     ? xyProjection
+                     : project(CudaDeskew.AXIS_Z, bytesPerPixel, gpuOutput,
+                              newWidth, newHeight, newDepth, max);
             Object xz = project(CudaDeskew.AXIS_Y, bytesPerPixel, gpuOutput,
                      newWidth, newHeight, newDepth, max);
             Object yz = project(CudaDeskew.AXIS_X, bytesPerPixel, gpuOutput,
