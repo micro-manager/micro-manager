@@ -108,10 +108,13 @@ public class CliJDeskewProcessor implements Processor {
          try {
             ClearCLBuffer fullVolumeGPU = deskewAndRotateOnGPU(
                      stacks_.get(coordsNoZPossiblyNoT), image);
+            stacks_.remove(coordsNoZPossiblyNoT);
             if (fullVolumeGPU == null) {
+               if (keepOriginals_) {
+                  context.outputImage(image);
+               }
                return;
             }
-            stacks_.remove(coordsNoZPossiblyNoT);
             if (doXYProjections_) {
                ClearCLBuffer xy = projectXYOnGPU(fullVolumeGPU);
                ImagePlus resultImage = clij2_.pull(xy);
@@ -293,6 +296,17 @@ public class CliJDeskewProcessor implements Processor {
          return null;
       }
 
+      // CLIJ's OpenCL kernels index buffers with 32-bit ints, so volumes with more
+      // than 2^31 - 1 voxels result in out-of-bounds access on the GPU
+      long nrVoxels = (long) newWidth * (long) newHeight * (long) newDepth;
+      if (nrVoxels > Integer.MAX_VALUE) {
+         studio_.logs().showError("Deskewed volume (" + newWidth + " x " + newHeight + " x "
+                  + newDepth + " = " + nrVoxels + " voxels) exceeds the maximum of "
+                  + Integer.MAX_VALUE + " voxels that CLIJ can handle.\n"
+                  + "Please reduce the image size.");
+         return null;
+      }
+
       // do the clij stuff
       ImagePlus imp = new ImagePlus("test", stack);
       ClearCLBuffer gpuInputImage = null;
@@ -312,6 +326,8 @@ public class CliJDeskewProcessor implements Processor {
          studio_.logs().showError(oe.getMessage());
          if (gpuOutputImage != null) {
             clij2_.release(gpuOutputImage);
+            // do not hand a released buffer back to the caller
+            gpuOutputImage = null;
          }
       }  finally {
          if (gpuInputImage != null) {
