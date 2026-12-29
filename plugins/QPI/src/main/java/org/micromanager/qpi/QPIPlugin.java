@@ -1,0 +1,86 @@
+package org.micromanager.qpi;
+
+import org.micromanager.PropertyMap;
+import org.micromanager.Studio;
+import org.micromanager.data.ProcessorConfigurator;
+import org.micromanager.data.ProcessorFactory;
+import org.micromanager.data.ProcessorPlugin;
+import org.scijava.plugin.Plugin;
+import org.scijava.plugin.SciJavaPlugin;
+
+/**
+ * On-the-fly processor that reconstructs quantitative phase from brightfield
+ * defocus (z) stacks.  The raw images pass through unchanged; one phase image
+ * per z-stack is written to a separate datastore.
+ *
+ * <p>The reconstruction is a Java port of the 2D phase-from-defocus model of
+ * waveorder (https://github.com/mehta-lab/waveorder).</p>
+ */
+@Plugin(type = ProcessorPlugin.class)
+public class QPIPlugin implements ProcessorPlugin, SciJavaPlugin {
+   // Settings keys.
+   static final String WAVELENGTH_NM = "wavelengthNm";
+   static final String NA_OBJECTIVE = "naObjective";
+   static final String NA_CONDENSER = "naCondenser";
+   static final String REFRACTIVE_INDEX = "refractiveIndex";
+   /** Pixel size in micrometers; 0 means: use the image metadata. */
+   static final String PIXEL_SIZE_UM = "pixelSizeUm";
+   /** Z step in micrometers; 0 means: use the acquisition settings. */
+   static final String Z_STEP_UM = "zStepUm";
+   static final String Z_FOCUS_OFFSET = "zFocusOffset";
+   static final String INVERT_PHASE_CONTRAST = "invertPhaseContrast";
+   static final String REGULARIZATION = "regularizationStrength";
+   static final String APODIZATION_ROLLOFF = "apodizationRolloff";
+   /** Name of the channel to process; empty means all channels. */
+   static final String CHANNEL = "channel";
+   static final String OUTPUT_OPTION = "outputOption";
+   static final String OUTPUT_PATH = "outputPath";
+   static final String SHOW = "show";
+
+   static final String OPTION_RAM = "In RAM";
+   static final String OPTION_MULTI_TIFF = "Image Stack File";
+
+   // Defaults: a 20x / 0.55 air objective with green light.
+   static final double DEFAULT_WAVELENGTH_NM = 532.0;
+   static final double DEFAULT_NA_OBJECTIVE = 0.55;
+   static final double DEFAULT_NA_CONDENSER = 0.4;
+   static final double DEFAULT_REFRACTIVE_INDEX = 1.0;
+   static final double DEFAULT_REGULARIZATION = 1e-3;
+
+   private Studio studio_;
+
+   @Override
+   public void setContext(Studio studio) {
+      studio_ = studio;
+   }
+
+   @Override
+   public ProcessorConfigurator createConfigurator(PropertyMap settings) {
+      return new QPIConfigurator(settings, studio_);
+   }
+
+   @Override
+   public ProcessorFactory createFactory(PropertyMap settings) {
+      return new QPIFactory(settings, studio_);
+   }
+
+   @Override
+   public String getName() {
+      return "Quantitative Phase (QPI)";
+   }
+
+   @Override
+   public String getHelpText() {
+      return "Reconstructs quantitative phase from brightfield z-stacks (phase from defocus)";
+   }
+
+   @Override
+   public String getVersion() {
+      return "0.1";
+   }
+
+   @Override
+   public String getCopyright() {
+      return "Regents of the University of California, 2026";
+   }
+}

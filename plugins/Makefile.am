@@ -40,6 +40,7 @@ nobase_mmplugin_DATA = \
 	PipelineSaver.jar \
 	PointAndShootAnalysis.jar \
 	ProjectorPlugin.jar \
+	QPI.jar \
 	RTIntensities.jar \
 	RandomizePositionNames.jar \
 	RatioImaging.jar \
