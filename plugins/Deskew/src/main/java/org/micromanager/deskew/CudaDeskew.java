@@ -43,7 +43,7 @@ final class CudaDeskew implements AutoCloseable {
    private static final Set<String> V2_FUNCTIONS = new HashSet<>(Arrays.asList(
             "cuDeviceTotalMem", "cuCtxCreate", "cuCtxDestroy", "cuCtxPushCurrent",
             "cuCtxPopCurrent", "cuMemGetInfo", "cuMemAlloc", "cuMemFree", "cuMemcpyHtoD",
-            "cuMemcpyDtoH"));
+            "cuMemcpyDtoH", "cuMemAllocHost"));
    private static final String[] FUNCTION_NAMES = {
       "affine_transform_3d_u8", "affine_transform_3d_u16",
       "project_x_u8", "project_x_u16",
@@ -59,6 +59,10 @@ final class CudaDeskew implements AutoCloseable {
    private final Map<String, Pointer> functions_ = new HashMap<>();
    private Pointer context_;
    private Pointer module_;
+   // page-locked host memory used as staging area for uploads and downloads
+   private Pointer pinned_;
+   private long pinnedBytes_;
+   private boolean pinnedFailed_ = false;
 
    // ------------------------------------------------------------------------------------
    // Static part: detection of CUDA
@@ -295,11 +299,26 @@ final class CudaDeskew implements AutoCloseable {
       try {
          if (pixels instanceof byte[]) {
             byte[] p = (byte[]) pixels;
-            check("cuMemcpyHtoD", lib_.cuMemcpyHtoD(devicePointer + byteOffset, p, p.length));
+            Pointer host = pinned(p.length);
+            if (host != null) {
+               host.write(0, p, 0, p.length);
+               check("cuMemcpyHtoD",
+                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, host, p.length));
+            } else {
+               check("cuMemcpyHtoD",
+                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, p, p.length));
+            }
          } else if (pixels instanceof short[]) {
             short[] p = (short[]) pixels;
-            check("cuMemcpyHtoD",
-                     lib_.cuMemcpyHtoD(devicePointer + byteOffset, p, 2L * p.length));
+            Pointer host = pinned(2L * p.length);
+            if (host != null) {
+               host.write(0, p, 0, p.length);
+               check("cuMemcpyHtoD",
+                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, host, 2L * p.length));
+            } else {
+               check("cuMemcpyHtoD",
+                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, p, 2L * p.length));
+            }
          } else {
             throw new IOException("Unsupported pixel type for CUDA");
          }
@@ -321,11 +340,26 @@ final class CudaDeskew implements AutoCloseable {
       try {
          if (pixels instanceof byte[]) {
             byte[] p = (byte[]) pixels;
-            check("cuMemcpyDtoH", lib_.cuMemcpyDtoH(p, devicePointer + byteOffset, p.length));
+            Pointer host = pinned(p.length);
+            if (host != null) {
+               check("cuMemcpyDtoH",
+                        lib_.cuMemcpyDtoH(host, devicePointer + byteOffset, p.length));
+               host.read(0, p, 0, p.length);
+            } else {
+               check("cuMemcpyDtoH",
+                        lib_.cuMemcpyDtoH(p, devicePointer + byteOffset, p.length));
+            }
          } else if (pixels instanceof short[]) {
             short[] p = (short[]) pixels;
-            check("cuMemcpyDtoH",
-                     lib_.cuMemcpyDtoH(p, devicePointer + byteOffset, 2L * p.length));
+            Pointer host = pinned(2L * p.length);
+            if (host != null) {
+               check("cuMemcpyDtoH",
+                        lib_.cuMemcpyDtoH(host, devicePointer + byteOffset, 2L * p.length));
+               host.read(0, p, 0, p.length);
+            } else {
+               check("cuMemcpyDtoH",
+                        lib_.cuMemcpyDtoH(p, devicePointer + byteOffset, 2L * p.length));
+            }
          } else {
             throw new IOException("Unsupported pixel type for CUDA");
          }
@@ -428,11 +462,16 @@ final class CudaDeskew implements AutoCloseable {
             if (module_ != null) {
                lib_.cuModuleUnload(module_);
             }
+            if (pinned_ != null) {
+               lib_.cuMemFreeHost(pinned_);
+            }
             lib_.cuCtxPopCurrent(new PointerByReference());
          }
          lib_.cuCtxDestroy(context_);
          context_ = null;
          module_ = null;
+         pinned_ = null;
+         pinnedBytes_ = 0;
          functions_.clear();
       }
    }
@@ -446,6 +485,40 @@ final class CudaDeskew implements AutoCloseable {
          throw new IOException("CUDA context was closed");
       }
       check("cuCtxPushCurrent", lib_.cuCtxPushCurrent(context_));
+   }
+
+   /**
+    * Returns page-locked host memory of at least the given size, to be used as staging
+    * area for a transfer.  The buffer is kept and reused until close().  The context must
+    * be current.
+    *
+    * @return the buffer, or null when page-locked memory can not be allocated (callers
+    *         then transfer directly from/to the Java array, which is slower)
+    */
+   private Pointer pinned(long bytes) {
+      if (pinned_ != null && pinnedBytes_ >= bytes) {
+         return pinned_;
+      }
+      if (pinnedFailed_) {
+         return null;
+      }
+      if (pinned_ != null) {
+         lib_.cuMemFreeHost(pinned_);
+         pinned_ = null;
+         pinnedBytes_ = 0;
+      }
+      try {
+         PointerByReference pointer = new PointerByReference();
+         if (lib_.cuMemAllocHost(pointer, bytes) == 0 && pointer.getValue() != null) {
+            pinned_ = pointer.getValue();
+            pinnedBytes_ = bytes;
+            return pinned_;
+         }
+      } catch (UnsatisfiedLinkError e) {
+         // function not exported by this driver, use the slow path
+      }
+      pinnedFailed_ = true;
+      return null;
    }
 
    private void pop() {

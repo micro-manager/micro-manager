@@ -244,21 +244,33 @@ public class CudaDeskewProcessor implements Processor {
 
       long gpuInput = 0;
       long gpuOutput = 0;
+      // timing (in ns) of the various steps, logged for each stack
+      long projectNs = 0; // projections on the GPU, including their download
+      long downloadNs = 0; // download of the full volume
+      long storeNs = 0; // handing results to the datastores (includes creating them)
+      long t;
+      final long startNs = System.nanoTime();
       try {
          gpuInput = cuda_.alloc(inputBytes);
          for (int z = 0; z < imDepth; z++) {
             cuda_.upload(gpuInput, z * sliceBytes, stack[z]);
             stack[z] = null; // no longer needed, let the garbage collector have it
          }
+         final long uploadNs = System.nanoTime() - startNs;
+         t = System.nanoTime();
          gpuOutput = cuda_.alloc(outputBytes);
          cuda_.affineTransform(bytesPerPixel, gpuInput, width, height, imDepth,
                   gpuOutput, newWidth, newHeight, newDepth, matrix);
          cuda_.free(gpuInput);
          gpuInput = 0;
+         final long transformNs = System.nanoTime() - t;
 
          if (doXYProjections_) {
+            t = System.nanoTime();
             Object xy = project(CudaDeskew.AXIS_Z, bytesPerPixel, gpuOutput,
                      newWidth, newHeight, newDepth, xyProjectionMode_.equals(DeskewFrame.MAX));
+            projectNs += System.nanoTime() - t;
+            t = System.nanoTime();
             Image projection = new DefaultImage(xy, format(newWidth, newHeight, bytesPerPixel),
                      coords, image.getMetadata().copyBuilderWithNewUUID().build());
             if (xyProjectionStore_ == null) {
@@ -276,16 +288,20 @@ public class CudaDeskewProcessor implements Processor {
                         null);
             }
             xyProjectionStore_.putImage(projection);
+            storeNs += System.nanoTime() - t;
          }
 
          if (doOrthogonalProjections_) {
             final boolean max = orthogonalProjectionsMode_.equals(DeskewFrame.MAX);
+            t = System.nanoTime();
             Object xy = project(CudaDeskew.AXIS_Z, bytesPerPixel, gpuOutput,
                      newWidth, newHeight, newDepth, max);
             Object xz = project(CudaDeskew.AXIS_Y, bytesPerPixel, gpuOutput,
                      newWidth, newHeight, newDepth, max);
             Object yz = project(CudaDeskew.AXIS_X, bytesPerPixel, gpuOutput,
                      newWidth, newHeight, newDepth, max);
+            projectNs += System.nanoTime() - t;
+            t = System.nanoTime();
             // Same layout as the OpenCL version: xy top left, xz below it, yz to the right
             final int orthoWidth = newWidth + newDepth;
             final int orthoHeight = newHeight + newDepth;
@@ -316,9 +332,11 @@ public class CudaDeskewProcessor implements Processor {
                         null);
             }
             orthogonalStore_.putImage(projection);
+            storeNs += System.nanoTime() - t;
          }
 
          if (doFullVolume_) {
+            t = System.nanoTime();
             if (fullVolumeStore_ == null) {
                String newPrefix = prefix() + "-Full-Volume-CUDA";
                fullVolumeStore_ = deskewAcqManager_.createStoreAndDisplay(studio_,
@@ -331,17 +349,32 @@ public class CudaDeskewProcessor implements Processor {
                         newDepth,
                         newZSizeUm);
             }
+            storeNs += System.nanoTime() - t;
             final PropertyMap format = format(newWidth, newHeight, bytesPerPixel);
             for (int i = 0; i < newDepth; i++) {
+               t = System.nanoTime();
                Object pixels = newPixels(bytesPerPixel, newWidth * newHeight);
                cuda_.download(gpuOutput, i * newSliceBytes, pixels);
+               downloadNs += System.nanoTime() - t;
+               t = System.nanoTime();
                Image slice = new DefaultImage(pixels, format,
                         coords.copyBuilder().z(i).build(),
                         image.getMetadata().copyBuilderWithNewUUID()
                                  .zPositionUm(i * newZSizeUm).build());
                fullVolumeStore_.putImage(slice);
+               storeNs += System.nanoTime() - t;
             }
          }
+         // only shows in the log when debug logging is enabled (Tools > Options)
+         studio_.logs().logDebugMessage(String.format(
+                  "Deskew CUDA timing for %s: %d x %d x %d -> %d x %d x %d (%s), "
+                  + "upload %d ms, transform %d ms, projections %d ms, "
+                  + "volume download %d ms, storing %d ms, total %d ms",
+                  coords, width, height, imDepth, newWidth, newHeight, newDepth,
+                  humanReadableBytes(outputBytes),
+                  uploadNs / 1000000, transformNs / 1000000, projectNs / 1000000,
+                  downloadNs / 1000000, storeNs / 1000000,
+                  (System.nanoTime() - startNs) / 1000000));
       } finally {
          cuda_.free(gpuInput);
          cuda_.free(gpuOutput);
