@@ -42,6 +42,8 @@ public class DeskewFactory implements ProcessorFactory {
                      + CudaDeskew.unavailableReason() + "), using OpenCL instead.");
             return new CliJDeskewProcessor(studio_, deskewAcqManager_, settings_);
          }
+         // CUDA is not (or no longer) used: release the memory that is held on the GPU
+         CudaDeskew.closeShared();
          if (mode.equals(DeskewFrame.QUALITY)) {
             return new CliJDeskewProcessor(studio_, deskewAcqManager_, settings_);
          }

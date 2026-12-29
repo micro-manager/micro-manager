@@ -1,10 +1,12 @@
 package org.micromanager.deskew;
 
+import com.google.common.eventbus.Subscribe;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
 import org.micromanager.data.ProcessorConfigurator;
 import org.micromanager.data.ProcessorFactory;
 import org.micromanager.data.ProcessorPlugin;
+import org.micromanager.events.ShutdownCommencingEvent;
 import org.scijava.plugin.Plugin;
 import org.scijava.plugin.SciJavaPlugin;
 
@@ -23,6 +25,18 @@ public class Deskew implements ProcessorPlugin, SciJavaPlugin {
    public void setContext(Studio studio) {
       studio_ = studio;
       deskewFactory_ = new DeskewFactory(studio_);
+      studio_.events().registerForEvents(this);
+   }
+
+   /**
+    * Releases the memory that the CUDA deskew code holds on the GPU when the application
+    * exits.
+    */
+   @Subscribe
+   public void onShutdownCommencing(ShutdownCommencingEvent event) {
+      if (!event.isCanceled()) {
+         CudaDeskew.closeShared();
+      }
    }
 
    @Override

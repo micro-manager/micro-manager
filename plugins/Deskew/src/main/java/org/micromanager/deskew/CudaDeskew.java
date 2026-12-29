@@ -18,6 +18,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,17 @@ final class CudaDeskew implements AutoCloseable {
    private static String unavailableReason_ = "";
    private static List<String> deviceNames_ = Collections.emptyList();
 
+   // Long-lived instances (one per device) that are shared by all users, see acquire().
+   // Guarded by the lock on CudaDeskew.class, as are users_ and closeWhenUnused_.
+   private static final Map<Integer, CudaDeskew> shared_ = new HashMap<>();
+
+   private final int deviceIndex_;
+   private int users_ = 0;
+   private boolean closeWhenUnused_ = false;
+   // Output volume that is kept between uses, see retainedOutput()
+   private final Object outputLock_ = new Object();
+   private long retained_ = 0;
+   private long retainedBytes_ = 0;
    private final String deviceName_;
    private final Map<String, Pointer> functions_ = new HashMap<>();
    private Pointer context_;
@@ -186,6 +198,85 @@ final class CudaDeskew implements AutoCloseable {
    }
 
    // ------------------------------------------------------------------------------------
+   // Shared, long-lived instances
+   // ------------------------------------------------------------------------------------
+
+   /**
+    * Returns the shared instance for the given device, creating it when needed.  Shared
+    * instances (and the GPU memory they hold on to, see {@link #retainedOutput(long)})
+    * stay alive after {@link #release(CudaDeskew)}, until {@link #closeShared()} is called
+    * or an instance for another device is requested.
+    *
+    * <p>Every call must be matched by a call to {@link #release(CudaDeskew)}.  Do not call
+    * close() on the instance that is returned.
+    *
+    * @param deviceIndex index of the CUDA device, see {@link #deviceIndex(String)}
+    * @throws IOException when CUDA is not available, or the context or kernels can not
+    *                     be created
+    */
+   static synchronized CudaDeskew acquire(int deviceIndex) throws IOException {
+      if (!isAvailable()) {
+         throw new IOException(unavailableReason());
+      }
+      if (deviceIndex < 0 || deviceIndex >= deviceNames().size()) {
+         deviceIndex = 0;
+      }
+      // another device was selected: let go of what is held on the other device(s)
+      closeSharedExcept(deviceIndex);
+      CudaDeskew instance = shared_.get(deviceIndex);
+      if (instance == null) {
+         instance = new CudaDeskew(deviceIndex);
+         shared_.put(deviceIndex, instance);
+      }
+      instance.closeWhenUnused_ = false;
+      instance.users_++;
+      return instance;
+   }
+
+   /**
+    * Signals that the caller of {@link #acquire(int)} no longer uses the instance.
+    * The instance itself stays alive, unless it was asked to be closed in the meantime.
+    */
+   static synchronized void release(CudaDeskew instance) {
+      if (instance == null) {
+         return;
+      }
+      if (instance.users_ > 0) {
+         instance.users_--;
+      }
+      if (instance.users_ == 0 && instance.closeWhenUnused_) {
+         shared_.remove(instance.deviceIndex_, instance);
+         instance.close();
+      }
+   }
+
+   /**
+    * Closes the shared instances, which releases all GPU memory they hold.  Instances that
+    * are in use are closed as soon as their last user releases them.  Does nothing when
+    * there are no shared instances.
+    */
+   static synchronized void closeShared() {
+      closeSharedExcept(-1);
+   }
+
+   private static void closeSharedExcept(int deviceIndexToKeep) {
+      Iterator<Map.Entry<Integer, CudaDeskew>> it = shared_.entrySet().iterator();
+      while (it.hasNext()) {
+         Map.Entry<Integer, CudaDeskew> entry = it.next();
+         if (entry.getKey() == deviceIndexToKeep) {
+            continue;
+         }
+         CudaDeskew instance = entry.getValue();
+         if (instance.users_ == 0) {
+            it.remove();
+            instance.close();
+         } else {
+            instance.closeWhenUnused_ = true;
+         }
+      }
+   }
+
+   // ------------------------------------------------------------------------------------
    // Instance: one context on one device
    // ------------------------------------------------------------------------------------
 
@@ -204,6 +295,7 @@ final class CudaDeskew implements AutoCloseable {
       if (deviceIndex < 0 || deviceIndex >= names.size()) {
          deviceIndex = 0;
       }
+      deviceIndex_ = deviceIndex;
       deviceName_ = names.get(deviceIndex);
       IntByReference device = new IntByReference();
       check("cuDeviceGet", lib_.cuDeviceGet(device, deviceIndex));
@@ -284,6 +376,51 @@ final class CudaDeskew implements AutoCloseable {
          lib_.cuMemFree(devicePointer);
          lib_.cuCtxPopCurrent(new PointerByReference());
       }
+   }
+
+   /**
+    * Lock to hold for as long as the memory returned by {@link #retainedOutput(long)} is
+    * in use, since that memory is shared by all users of this instance.
+    */
+   Object outputLock() {
+      return outputLock_;
+   }
+
+   /**
+    * Returns GPU memory of exactly the given size that stays allocated between calls.
+    * The first use of newly allocated GPU memory is slow (more than 100 ms for a few GB),
+    * so that reusing the output volume saves that time for every stack.
+    * When the size differs from the previous call, the memory is reallocated.
+    * Callers must hold {@link #outputLock()} while using the memory, and must not free it.
+    *
+    * @param bytes number of bytes
+    * @return device pointer
+    */
+   synchronized long retainedOutput(long bytes) throws IOException {
+      if (retained_ != 0 && retainedBytes_ == bytes) {
+         return retained_;
+      }
+      releaseRetainedOutput();
+      retained_ = alloc(bytes);
+      retainedBytes_ = bytes;
+      return retained_;
+   }
+
+   /**
+    * Size in bytes of the memory that is currently held for {@link #retainedOutput(long)},
+    * 0 if none.
+    */
+   synchronized long retainedOutputBytes() {
+      return retained_ == 0 ? 0 : retainedBytes_;
+   }
+
+   /**
+    * Frees the memory held for {@link #retainedOutput(long)}.
+    */
+   synchronized void releaseRetainedOutput() {
+      free(retained_);
+      retained_ = 0;
+      retainedBytes_ = 0;
    }
 
    /**
@@ -472,6 +609,8 @@ final class CudaDeskew implements AutoCloseable {
          module_ = null;
          pinned_ = null;
          pinnedBytes_ = 0;
+         retained_ = 0;
+         retainedBytes_ = 0;
          functions_.clear();
       }
    }

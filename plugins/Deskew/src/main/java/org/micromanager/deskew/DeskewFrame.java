@@ -188,9 +188,16 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
 
       JRadioButton fastButton = new JRadioButton("CPU (Fast)");
       fastButton.setSelected(settings_.getString(MODE, FAST).equals(FAST));
-      fastButton.addActionListener(e -> settings_.putString(MODE, FAST));
+      // Selecting another mode than CUDA releases the memory that is held on the GPU
+      fastButton.addActionListener(e -> {
+         settings_.putString(MODE, FAST);
+         CudaDeskew.closeShared();
+      });
       JRadioButton qualityButton = new JRadioButton("GPU (Quality)");
-      qualityButton.addActionListener(e -> settings_.putString(MODE, QUALITY));
+      qualityButton.addActionListener(e -> {
+         settings_.putString(MODE, QUALITY);
+         CudaDeskew.closeShared();
+      });
       final ButtonGroup bg = new ButtonGroup();
       bg.add(fastButton);
       bg.add(qualityButton);

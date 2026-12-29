@@ -77,7 +77,8 @@ public class CudaDeskewProcessor implements Processor {
       deskewAcqManager_ = deskewAcqManager;
 
       try {
-         cuda_ = new CudaDeskew(CudaDeskew.deviceIndex(
+         // shared instance, that keeps the output volume on the GPU between acquisitions
+         cuda_ = CudaDeskew.acquire(CudaDeskew.deviceIndex(
                   settings_.getString(DeskewFrame.CUDA_DEVICE, null)));
          studio_.logs().logMessage("Deskew: using CUDA on " + cuda_.deviceName());
       } catch (IOException e) {
@@ -123,8 +124,11 @@ public class CudaDeskewProcessor implements Processor {
             uploadSlice(stack, image, z);
             if (z == stack.received_.length - 1) {
                stacks_.remove(coordsNoZPossiblyNoT);
+               // the output volume on the GPU is shared with other users of cuda_
                try {
-                  processStack(stack, image, coordsNoZPossiblyNoT);
+                  synchronized (cuda_.outputLock()) {
+                     processStack(stack, image, coordsNoZPossiblyNoT);
+                  }
                } catch (IOException e) {
                   studio_.logs().showError(e, "Deskewing with CUDA failed.");
                } finally {
@@ -149,7 +153,9 @@ public class CudaDeskewProcessor implements Processor {
       }
       stacks_.clear();
       if (cuda_ != null) {
-         cuda_.close();
+         // The CUDA context and the output volume on the GPU are deliberately kept, see
+         // CudaDeskew.acquire().
+         CudaDeskew.release(cuda_);
          cuda_ = null;
       }
    }
@@ -246,6 +252,7 @@ public class CudaDeskewProcessor implements Processor {
       }
    }
 
+
    /**
     * Frees the GPU memory of the stack.  Can be called more than once.
     */
@@ -296,7 +303,7 @@ public class CudaDeskewProcessor implements Processor {
       double pxSize = image.getMetadata().getPixelSizeUm();
       double pxDepth = pxStep * Math.sin(theta_);
       double pxDeskew = Math.sqrt(Math.pow(pxStep, 2) - Math.pow(pxDepth, 2));
-      double deskewStep = pxDeskew / pxSize; // how many pixels to shear each slice by
+      final double deskewStep = pxDeskew / pxSize; // how many pixels to shear each slice by
 
       // calculate scaling factors
       double pxMin = Math.min(pxDepth, pxSize); // smallest pixel dimension
@@ -323,7 +330,12 @@ public class CudaDeskewProcessor implements Processor {
       final long outputBytes = newSliceBytes * newDepth;
       final long projectionBytes = ((long) newWidth * newHeight + (long) newWidth * newDepth
                + (long) newDepth * newHeight) * bytesPerPixel;
-      final long needed = outputBytes + projectionBytes;
+      if (cuda_.retainedOutputBytes() != outputBytes) {
+         // size changed, the output volume of the previous stack can not be reused
+         cuda_.releaseRetainedOutput();
+      }
+      final long needed = (cuda_.retainedOutputBytes() == outputBytes ? 0 : outputBytes)
+               + projectionBytes;
       final long available = cuda_.freeMemory();
       if (needed > available) {
          studio_.logs().showError("Deskewed image needs "
@@ -338,7 +350,6 @@ public class CudaDeskewProcessor implements Processor {
       final float[] matrix = transformMatrix(deskewStep, xyScale, depthScale, theta_,
                newHeight, newDepth);
 
-      long gpuOutput = 0;
       // timing (in ns) of the various steps, logged for each stack
       long projectNs = 0; // projections on the GPU, including their download
       long downloadNs = 0; // download of the full volume
@@ -347,7 +358,9 @@ public class CudaDeskewProcessor implements Processor {
       final long startNs = System.nanoTime();
       try {
          t = System.nanoTime();
-         gpuOutput = cuda_.alloc(outputBytes);
+         // Kept on the GPU between stacks and acquisitions.  The kernel writes every voxel,
+         // so there is no need to clear it.
+         final long gpuOutput = cuda_.retainedOutput(outputBytes);
          cuda_.affineTransform(bytesPerPixel, stack.gpuPointer_, width, height, imDepth,
                   gpuOutput, newWidth, newHeight, newDepth, matrix);
          release(stack);
@@ -472,8 +485,10 @@ public class CudaDeskewProcessor implements Processor {
                   stack.uploadNs_ / 1000000, transformNs / 1000000, projectNs / 1000000,
                   downloadNs / 1000000, storeNs / 1000000,
                   (System.nanoTime() - startNs) / 1000000));
-      } finally {
-         cuda_.free(gpuOutput);
+      } catch (IOException e) {
+         // do not trust the output volume after a failure
+         cuda_.releaseRetainedOutput();
+         throw e;
       }
    }
 

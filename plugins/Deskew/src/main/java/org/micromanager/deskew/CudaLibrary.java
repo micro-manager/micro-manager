@@ -61,9 +61,13 @@ interface CudaLibrary extends Library {
 
    int cuMemcpyHtoD(long dstDevice, float[] srcHost, long byteCount);
 
+   int cuMemcpyHtoD(long dstDevice, Pointer srcHost, long byteCount);
+
    int cuMemcpyDtoH(byte[] dstHost, long srcDevice, long byteCount);
 
    int cuMemcpyDtoH(short[] dstHost, long srcDevice, long byteCount);
+
+   int cuMemcpyDtoH(Pointer dstHost, long srcDevice, long byteCount);
 
    /**
     * Allocates page-locked ("pinned") host memory.  Transfers between such memory and the
@@ -72,10 +76,6 @@ interface CudaLibrary extends Library {
    int cuMemAllocHost(PointerByReference hostPointer, long byteSize);
 
    int cuMemFreeHost(Pointer hostPointer);
-
-   int cuMemcpyHtoD(long dstDevice, Pointer srcHost, long byteCount);
-
-   int cuMemcpyDtoH(Pointer dstHost, long srcDevice, long byteCount);
 
    int cuLaunchKernel(Pointer function,
                       int gridDimX, int gridDimY, int gridDimZ,

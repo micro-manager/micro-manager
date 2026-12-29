@@ -343,7 +343,7 @@ public class DeskewProcessor implements Processor {
             formatBuilder.putString(PropertyKey.PIXEL_TYPE.key(), PixelType.GRAY16.toString());
             PropertyMap format = formatBuilder.build();
             try {
-               short[] yxProjection = xyProjectionResamplers_.get(
+               final short[] yxProjection = xyProjectionResamplers_.get(
                         coordsNoZ).getYXProjection();
                finishNs += System.nanoTime() - t;
                outputSize += " projection " + width + " x " + height;
