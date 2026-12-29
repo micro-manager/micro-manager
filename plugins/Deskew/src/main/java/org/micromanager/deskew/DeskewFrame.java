@@ -84,6 +84,8 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
    static final String MODE = "Mode";
    static final String FAST = "Fast";
    static final String QUALITY = "Quality";
+   static final String CUDA = "CUDA";
+   static final String CUDA_DEVICE = "CudaDevice";
    static final String NR_THREADS = "NrThreads";
    static final String OUTPUT_OPTION = "Output Option";
    static final String OPTION_SINGLE_TIFF = "Option Single";
@@ -174,11 +176,28 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
       setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
       setLayout(new MigLayout("flowx"));
 
+      // CUDA is only offered when an NVIDIA GPU, driver and our kernels are present
+      final boolean cudaAvailable = CudaDeskew.isAvailable();
+      if (!cudaAvailable) {
+         studio_.logs().logMessage("Deskew: CUDA not available: "
+                  + CudaDeskew.unavailableReason());
+         if (settings_.getString(MODE, FAST).equals(CUDA)) {
+            settings_.putString(MODE, QUALITY);
+         }
+      }
+
       JRadioButton fastButton = new JRadioButton("CPU (Fast)");
       fastButton.setSelected(settings_.getString(MODE, FAST).equals(FAST));
-      fastButton.addActionListener(e -> settings_.putString(MODE, FAST));
+      // Selecting another mode than CUDA releases the memory that is held on the GPU
+      fastButton.addActionListener(e -> {
+         settings_.putString(MODE, FAST);
+         CudaDeskew.closeShared();
+      });
       JRadioButton qualityButton = new JRadioButton("GPU (Quality)");
-      qualityButton.addActionListener(e -> settings_.putString(MODE, QUALITY));
+      qualityButton.addActionListener(e -> {
+         settings_.putString(MODE, QUALITY);
+         CudaDeskew.closeShared();
+      });
       final ButtonGroup bg = new ButtonGroup();
       bg.add(fastButton);
       bg.add(qualityButton);
@@ -220,6 +239,36 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
       add(qualityButton, "span 4, split 3, push");
       add(new JLabel("GPU:"), "align right");
       add(gpuComboBox, "wrap");
+
+      JRadioButton cudaButton = new JRadioButton("GPU (CUDA)");
+      cudaButton.addActionListener(e -> settings_.putString(MODE, CUDA));
+      bg.add(cudaButton);
+      JComboBox<String> cudaComboBox = new JComboBox<>();
+      for (String device : CudaDeskew.deviceNames()) {
+         cudaComboBox.addItem(device);
+      }
+      if (cudaAvailable) {
+         cudaButton.setSelected(settings_.getString(MODE, FAST).equals(CUDA));
+         cudaButton.setToolTipText("Same deskew as GPU (Quality), using NVIDIA CUDA");
+         String savedDevice = settings_.getString(CUDA_DEVICE, "");
+         if (CudaDeskew.deviceNames().contains(savedDevice)) {
+            cudaComboBox.setSelectedItem(savedDevice);
+         }
+         if (cudaComboBox.getSelectedItem() != null) {
+            settings_.putString(CUDA_DEVICE, (String) cudaComboBox.getSelectedItem());
+         }
+         cudaComboBox.addActionListener(e -> {
+            settings_.putString(CUDA_DEVICE, (String) cudaComboBox.getSelectedItem());
+         });
+      } else {
+         cudaButton.setEnabled(false);
+         cudaComboBox.setEnabled(false);
+         cudaButton.setToolTipText(CudaDeskew.unavailableReason());
+         cudaComboBox.setToolTipText(CudaDeskew.unavailableReason());
+      }
+      add(cudaButton, "span 4, split 3, push");
+      add(new JLabel("GPU:"), "align right");
+      add(cudaComboBox, "wrap");
       add(new JSeparator(), "span 4, growx, wrap");
 
       add(new JLabel("Sheet angle dy/dz (_\\) in degrees:"), "alignx left");

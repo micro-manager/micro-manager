@@ -35,6 +35,10 @@ import org.micromanager.lightsheet.StackResampler;
  * Deskews data using the Deskew code in PycroManager.
  */
 public class DeskewProcessor implements Processor {
+   // steps that are timed, for the debug log
+   private static final String FINISHING = "finishing"; // waiting for the resamplers
+   private static final String STORING = "storing"; // handing results to the datastores
+
    private SummaryMetadata inputSummaryMetadata_;
    private final Studio studio_;
    private final double theta_;
@@ -61,6 +65,8 @@ public class DeskewProcessor implements Processor {
    private Datastore fullVolumeStore_;
    private Datastore xyProjectionStore_;
    private Datastore orthogonalStore_;
+   // time (System.nanoTime) at which the first slice of a stack arrived, for timing
+   private final Map<Coords, Long> stackStartNs_ = new HashMap<>();
 
    /**
     * Bit of an awkard way to translate user's desires to the
@@ -117,6 +123,7 @@ public class DeskewProcessor implements Processor {
          inputSummaryMetadata_ = context.getSummaryMetadata();
       }
       if (image.getCoords().getZ() == 0) {
+         stackStartNs_.put(coordsNoZ, System.nanoTime());
          try {
             if (doFullVolume_) {
                if (fullVolumeResamplers_.get(coordsNoZ) == null) {
@@ -269,6 +276,10 @@ public class DeskewProcessor implements Processor {
       }
 
       if (image.getCoords().getZ() == inputSummaryMetadata_.getIntendedDimensions().getZ() - 1) {
+         // Timing of the work done after the last slice arrived, for the debug log.  Note
+         // that most of the resampling happens on other threads while the slices come in.
+         final DeskewTimer timer = new DeskewTimer(FINISHING, STORING);
+         String outputSize = ""; // sizes of the outputs, for the log
          if (fullVolumeResamplers_.get(coordsNoZ) != null) {
             Future<?> future = fullVolumeFutures_.getOrDefault(coordsNoZ, null);
             if (future != null) {
@@ -296,12 +307,16 @@ public class DeskewProcessor implements Processor {
                         .getReconstructedVolumeZYX();
                double newZStep = fullVolumeResamplers_.get(
                         coordsNoZ).getReconstructionVoxelSizeUm();
+               timer.lap(FINISHING);
+               outputSize += " volume " + width + " x " + height + " x "
+                        + reconstructedVolume.length;
                for (int z = 0; z < reconstructedVolume.length; z++) {
                   Image img = new DefaultImage(reconstructedVolume[z], format, cb.z(z).build(),
                            image.getMetadata().copyBuilderWithNewUUID()
                                     .zPositionUm(z * newZStep).build());
                   fullVolumeStore_.putImage(img);
                }
+               timer.lap(STORING);
             } catch (IOException e) {
                throw new RuntimeException(e);
             }
@@ -326,11 +341,14 @@ public class DeskewProcessor implements Processor {
             formatBuilder.putString(PropertyKey.PIXEL_TYPE.key(), PixelType.GRAY16.toString());
             PropertyMap format = formatBuilder.build();
             try {
-               short[] yxProjection = xyProjectionResamplers_.get(
+               final short[] yxProjection = xyProjectionResamplers_.get(
                         coordsNoZ).getYXProjection();
+               timer.lap(FINISHING);
+               outputSize += " projection " + width + " x " + height;
                Image img = new DefaultImage(yxProjection, format, coordsNoZPossiblyNoT,
                         image.getMetadata().copyBuilderWithNewUUID().build());
                xyProjectionStore_.putImage(img);
+               timer.lap(STORING);
             } catch (IOException e) {
                throw new RuntimeException(e);
             }
@@ -384,9 +402,12 @@ public class DeskewProcessor implements Processor {
                            width);
                }
 
+               timer.lap(FINISHING);
+               outputSize += " orthogonal " + newWidth + " x " + newHeight;
                Image img = new DefaultImage(orthogonalView, format, coordsNoZPossiblyNoT,
                         image.getMetadata().copyBuilderWithNewUUID().build());
                orthogonalStore_.putImage(img);
+               timer.lap(STORING);
                freeOrthogonalProjectionResamplers_.add(orthogonalProjectionResamplers_
                         .get(coordsNoZ));
                orthogonalProjectionResamplers_.remove(coordsNoZ);
@@ -394,6 +415,14 @@ public class DeskewProcessor implements Processor {
                throw new RuntimeException(e);
             }
          }
+         final Long startNs = stackStartNs_.remove(coordsNoZ);
+         // only shows in the log when debug logging is enabled (Tools > Options)
+         studio_.logs().logDebugMessage("Deskew CPU timing for " + coordsNoZ + ": "
+                  + image.getWidth() + " x " + image.getHeight() + " x "
+                  + inputSummaryMetadata_.getIntendedDimensions().getZ() + " ->" + outputSize
+                  + ", after last slice: " + timer.summary() + "; since first slice "
+                  + (startNs == null ? -1 : (System.nanoTime() - startNs) / 1000000)
+                  + " ms");
       }
 
       if (keepOriginals_) {

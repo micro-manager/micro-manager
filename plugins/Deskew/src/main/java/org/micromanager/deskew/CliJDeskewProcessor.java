@@ -6,7 +6,9 @@ import ij.process.ImageProcessor;
 import java.io.IOException;
 import java.text.ParseException;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import javax.swing.SwingUtilities;
 import net.haesleinhuepf.clij.clearcl.ClearCLBuffer;
 import net.haesleinhuepf.clij.clearcl.exceptions.OpenCLException;
@@ -44,6 +46,8 @@ public class CliJDeskewProcessor implements Processor {
    private final PropertyMap settings_;
    private Integer newDepth_;
    private Double newZSizeUm_;
+   // kinds of errors that were already shown to the user, see reportError()
+   private final Set<String> reportedErrors_ = new HashSet<>();
 
    /**
     * Implements deskewing using CliJ on the GPU.
@@ -108,10 +112,13 @@ public class CliJDeskewProcessor implements Processor {
          try {
             ClearCLBuffer fullVolumeGPU = deskewAndRotateOnGPU(
                      stacks_.get(coordsNoZPossiblyNoT), image);
+            stacks_.remove(coordsNoZPossiblyNoT);
             if (fullVolumeGPU == null) {
+               if (keepOriginals_) {
+                  context.outputImage(image);
+               }
                return;
             }
-            stacks_.remove(coordsNoZPossiblyNoT);
             if (doXYProjections_) {
                ClearCLBuffer xy = projectXYOnGPU(fullVolumeGPU);
                ImagePlus resultImage = clij2_.pull(xy);
@@ -284,12 +291,26 @@ public class CliJDeskewProcessor implements Processor {
       long inputImageSize = (long) image.getHeight() * image.getWidth() * image.getBytesPerPixel()
                * imDepth;
       if ((estimatedSize + (2 * inputImageSize)) > maxClijImageSize) {
-         studio_.logs().showError("Deskewed image plus 2 input images are "
+         reportError("memory", "Deskewed image plus 2 input images are "
                   + humanReadableBytes(estimatedSize + (2 * inputImageSize))
                   + " bytes and exceed maximum GPU memory allocation size of "
                   + humanReadableBytes(maxClijImageSize)
                   + " bytes on GPU " + clij2_.getCLIJ().getGPUName() + ".\n"
                   + "Please choose a different GPU with more memory or reduce the image size.");
+         return null;
+      }
+
+      // CLIJ's OpenCL kernels calculate the position in a buffer as a 32-bit int (see
+      // write_buffer3d in preamble.cl of clij-clearcl: "int pos_in_buffer = pos.x
+      // + pos.y * width + pos.z * width * height"), which overflows for volumes with more
+      // than 2^31 - 1 voxels.  The kernel then writes outside of the buffer, and the GPU
+      // driver reports CL_INVALID_COMMAND_QUEUE.
+      long nrVoxels = (long) newWidth * (long) newHeight * (long) newDepth;
+      if (nrVoxels > Integer.MAX_VALUE) {
+         reportError("voxels", "Deskewed volume (" + newWidth + " x " + newHeight + " x "
+                  + newDepth + " = " + nrVoxels + " voxels) exceeds the maximum of "
+                  + Integer.MAX_VALUE + " voxels that CLIJ can handle.\n"
+                  + "Please reduce the image size.");
          return null;
       }
 
@@ -301,17 +322,15 @@ public class CliJDeskewProcessor implements Processor {
          gpuInputImage = clij2_.push(imp);
          gpuOutputImage = clij2_.create(new long[]{newWidth, newHeight, newDepth},
                  gpuInputImage.getNativeType());
-         String transform = "shearYZ=-" + deskewStep + " scaleX=" + xyScale
-                 + " scaleY=" + xyScale + " scaleZ=" + depthScale
-                 + " rotateX=-" + Math.toDegrees(theta_)
-                 + " translateZ=-" + newDepth
-                 + " rotateX=180 translateZ=-" + newDepth + " translateY=-" + newHeight;
-
+         String transform = transformString(deskewStep, xyScale, depthScale, theta_,
+                  newHeight, newDepth);
          clij2_.affineTransform3D(gpuInputImage, gpuOutputImage, transform);
       }  catch (OpenCLException oe) {
-         studio_.logs().showError(oe.getMessage());
+         reportError("opencl", "Deskewing with OpenCL failed: " + oe.getMessage());
          if (gpuOutputImage != null) {
             clij2_.release(gpuOutputImage);
+            // do not hand a released buffer back to the caller
+            gpuOutputImage = null;
          }
       }  finally {
          if (gpuInputImage != null) {
@@ -320,6 +339,26 @@ public class CliJDeskewProcessor implements Processor {
       }
 
       return gpuOutputImage;
+   }
+
+   /**
+    * The transform that deskews a stack, in the notation of CLIJ2's affineTransform3D.
+    * {@link CudaDeskewProcessor#transformMatrix} calculates the same transform as a matrix.
+    *
+    * @param deskewStep how many pixels to shear each slice by
+    * @param xyScale scale factor in x and y
+    * @param depthScale scale factor in z
+    * @param theta angle of the light sheet in radians
+    * @param newHeight height of the deskewed volume in pixels
+    * @param newDepth depth of the deskewed volume in pixels
+    */
+   static String transformString(double deskewStep, double xyScale, double depthScale,
+                                 double theta, int newHeight, int newDepth) {
+      return "shearYZ=-" + deskewStep + " scaleX=" + xyScale
+               + " scaleY=" + xyScale + " scaleZ=" + depthScale
+               + " rotateX=-" + Math.toDegrees(theta)
+               + " translateZ=-" + newDepth
+               + " rotateX=180 translateZ=-" + newDepth + " translateY=-" + newHeight;
    }
 
    ClearCLBuffer projectXYOnGPU(ClearCLBuffer input) {
@@ -353,6 +392,23 @@ public class CliJDeskewProcessor implements Processor {
       clij2_.release(yz);
       clij2_.release(xyXz);
       return xyXzYz;
+   }
+
+   /**
+    * Shows an error to the user the first time that it occurs, and only logs it after that.
+    * Without this, a problem that repeats for every stack results in a dialog for every
+    * time point of a time-lapse.
+    *
+    * @param kind identifies the kind of error
+    * @param message what to tell the user
+    */
+   private void reportError(String kind, String message) {
+      if (reportedErrors_.add(kind)) {
+         studio_.logs().showError(message
+                  + "\n(If this happens again, it will only be written to the log.)");
+      } else {
+         studio_.logs().logError(message);
+      }
    }
 
    private String humanReadableBytes(double numBytes) {
