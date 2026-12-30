@@ -28,7 +28,7 @@ import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.ImageIcon;
+import javax.swing.Icon;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
@@ -210,7 +210,7 @@ public abstract class ConfigurableMainFrame extends JFrame implements Configurab
       });
       refresh.setToolTipText("Updates all UIProperties to the current value.");
       URL iconURL = getClass().getResource("/images/refresh16.png");
-      ImageIcon icon = getUiScale().icon(iconURL);
+      Icon icon = getUiScale().icon(iconURL);
       refresh.setIcon(icon);
 
       // to start the configuration wizard
