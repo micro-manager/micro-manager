@@ -103,7 +103,8 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
    private final Studio studio_;
    private final DeskewFactory deskewFactory_;
    private final MutablePropertyMapView settings_;
-   private final CLIJ2 clij2_;
+   private final List<String> openCLDevices_;
+   private String openCLUnavailableReason_ = "";
    private final DeskewExploreManager exploreManager_;
    private JComboBox<String> input_;
    private JRadioButton outputSingleplane_;
@@ -129,9 +130,7 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
       studio_ = studio;
       deskewFactory_ = deskewFactory;
       settings_ = studio_.profile().getSettings(this.getClass());
-      clij2_ = CLIJ2.getInstance();
-      studio_.logs().logMessage(CLIJ2.clinfo());
-      studio_.logs().logMessage(clij2_.getGPUName());
+      openCLDevices_ = openCLDevices();
       exploreManager_ = new DeskewExploreManager(studio, this, deskewFactory);
 
       initComponents();
@@ -185,6 +184,11 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
             settings_.putString(MODE, QUALITY);
          }
       }
+      // OpenCL needs the OpenCL loader library and at least one driver (ICD)
+      final boolean openCLAvailable = !openCLDevices_.isEmpty();
+      if (!openCLAvailable && settings_.getString(MODE, FAST).equals(QUALITY)) {
+         settings_.putString(MODE, FAST);
+      }
 
       JRadioButton fastButton = new JRadioButton("CPU (Fast)");
       fastButton.setSelected(settings_.getString(MODE, FAST).equals(FAST));
@@ -213,8 +217,14 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
       });
       add(threadsSpinner, "wrap");
       JComboBox<String> gpuComboBox = new JComboBox<>();
-      for (String device : openCLDevices()) {
+      for (String device : openCLDevices_) {
          gpuComboBox.addItem(device);
+      }
+      if (!openCLAvailable) {
+         qualityButton.setEnabled(false);
+         gpuComboBox.setEnabled(false);
+         qualityButton.setToolTipText(openCLUnavailableReason_);
+         gpuComboBox.setToolTipText(openCLUnavailableReason_);
       }
       String selectedGPU = "";
       if (gpuComboBox.getItemCount() > 0) {
@@ -672,12 +682,35 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
 
    }
 
+   /**
+    * Lists the OpenCL devices.  Returns an empty list, and sets
+    * openCLUnavailableReason_, when OpenCL can not be used on this computer (for
+    * instance when the OpenCL library or an OpenCL driver is not installed).
+    */
    private List<String> openCLDevices() {
       List<String> result = new ArrayList<>();
-      ClearCLBackendInterface lClearCLBackend = ClearCLBackends.getBestBackend();
-      ClearCL lClearCL = new ClearCL(lClearCLBackend);
-      for (ClearCLDevice lDevice : lClearCL.getAllDevices()) {
-         result.add(lDevice.getName());
+      try {
+         ClearCLBackendInterface lClearCLBackend = ClearCLBackends.getBestBackend();
+         ClearCL lClearCL = new ClearCL(lClearCLBackend);
+         for (ClearCLDevice lDevice : lClearCL.getAllDevices()) {
+            result.add(lDevice.getName());
+         }
+         if (result.isEmpty()) {
+            openCLUnavailableReason_ = "No OpenCL devices found (is an OpenCL driver installed?)";
+         } else {
+            studio_.logs().logMessage(CLIJ2.clinfo());
+            studio_.logs().logMessage("Deskew: default OpenCL device: "
+                     + CLIJ2.getInstance().getGPUName());
+         }
+      } catch (Throwable t) {
+         // UnsatisfiedLinkError when the OpenCL library can not be loaded,
+         // NoClassDefFoundError on later attempts, ...
+         result.clear();
+         openCLUnavailableReason_ = "OpenCL not usable: " + t;
+      }
+      if (result.isEmpty()) {
+         studio_.logs().logMessage("Deskew: OpenCL not available: "
+                  + openCLUnavailableReason_);
       }
       return result;
    }

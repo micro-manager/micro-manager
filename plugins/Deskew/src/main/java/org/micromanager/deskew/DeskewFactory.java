@@ -15,6 +15,7 @@ public class DeskewFactory implements ProcessorFactory {
    private final DeskewAcqManager deskewAcqManager_;
    private PropertyMap settings_;
    private boolean cudaFailureShown_ = false;
+   private boolean openCLFailureShown_ = false;
 
    public DeskewFactory(Studio studio) {
       studio_ = studio;
@@ -56,12 +57,12 @@ public class DeskewFactory implements ProcessorFactory {
                studio_.logs().logMessage("Deskew: CUDA is not available ("
                         + CudaDeskew.unavailableReason() + "), using OpenCL instead.");
             }
-            return new CliJDeskewProcessor(studio_, deskewAcqManager_, settings_);
+            return createOpenCLProcessor();
          }
          // CUDA is not (or no longer) used: release the memory that is held on the GPU
          CudaDeskew.closeShared();
          if (mode.equals(DeskewFrame.QUALITY)) {
-            return new CliJDeskewProcessor(studio_, deskewAcqManager_, settings_);
+            return createOpenCLProcessor();
          }
          return new DeskewProcessor(studio_, deskewAcqManager_, settings_);
       } catch (ParseException e) {
@@ -70,5 +71,25 @@ public class DeskewFactory implements ProcessorFactory {
       }
    }
 
+   /**
+    * Creates the OpenCL (CLIJ) processor, falling back to the CPU processor when
+    * OpenCL can not be used on this computer.
+    */
+   private Processor createOpenCLProcessor() throws ParseException {
+      try {
+         return new CliJDeskewProcessor(studio_, deskewAcqManager_, settings_);
+      } catch (LinkageError | RuntimeException e) {
+         // e.g. OpenCL library or driver not installed, or settings from another computer
+         final String message = "Deskew: OpenCL can not be used (" + e
+                  + "), using CPU (Fast) instead.";
+         if (openCLFailureShown_) {
+            studio_.logs().logError(message);
+         } else {
+            openCLFailureShown_ = true;
+            studio_.logs().showError(message);
+         }
+         return new DeskewProcessor(studio_, deskewAcqManager_, settings_);
+      }
+   }
 
 }
