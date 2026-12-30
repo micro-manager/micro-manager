@@ -595,7 +595,7 @@ public class AutoLaseDialog extends JDialog
          java.awt.event.ActionEvent evt) {
       // Open configuration dialog
       if (alg == null) {
-         alg = new AutoLaseOptionsDialog(autoLase.config, null, true);
+         alg = new AutoLaseOptionsDialog(autoLase.config, this, true);
       }
 
       alg.setVisible(true);

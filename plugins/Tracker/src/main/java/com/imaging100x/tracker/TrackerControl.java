@@ -475,7 +475,7 @@ public class TrackerControl extends JFrame {
       }
       display_ = app_.displays().createDisplay(store_);
       xySeries_ = new XYSeries("Track", false);
-      TrackerUtils.plotData("Cell Track: " + acqName_, xySeries_, "X (micron)",
+      TrackerUtils.plotData(this, "Cell Track: " + acqName_, xySeries_, "X (micron)",
             "Y (micron)", 100, 100);
       timer_.start();
    }

@@ -15,7 +15,7 @@ public class AutoLaseOptionsDialog extends javax.swing.JDialog {
 
    LaserConfig lc;
 
-   public AutoLaseOptionsDialog(LaserConfig lc, java.awt.Frame parent, boolean modal) {
+   public AutoLaseOptionsDialog(LaserConfig lc, java.awt.Window parent, boolean modal) {
       this(parent, modal);
 
       this.lc = lc;
@@ -33,8 +33,8 @@ public class AutoLaseOptionsDialog extends javax.swing.JDialog {
    /**
     * Creates new form AutoLaseOptionsDialog
     */
-   public AutoLaseOptionsDialog(java.awt.Frame parent, boolean modal) {
-      super(parent, modal);
+   public AutoLaseOptionsDialog(java.awt.Window parent, boolean modal) {
+      super(parent, modal ? ModalityType.APPLICATION_MODAL : ModalityType.MODELESS);
       initComponents();
    }
 
