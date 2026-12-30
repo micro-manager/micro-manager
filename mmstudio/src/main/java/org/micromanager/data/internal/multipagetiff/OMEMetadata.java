@@ -289,14 +289,15 @@ public final class OMEMetadata {
          // Make something up to have a valid string.
          axisOrder += "CZT";
       }
-      //Last one is samples per pixel
+      // RGB pixels have padding, so the sample size is not bytes per pixel.
+      // Last one is samples per pixel.
       MetadataTools.populateMetadata(metadata_, seriesIndex, baseFileName,
             MultipageTiffWriter.BYTE_ORDER.equals(ByteOrder.LITTLE_ENDIAN),
             axisOrder,
-            "uint" + repImage.getBytesPerPixel() * 8,
+            "uint" + repImage.getBytesPerComponent() * 8,
             repImage.getWidth(), repImage.getHeight(),
             numSlices_, numChannels_,
-            mptStorage_.getIntendedSize(Coords.T), 1);
+            mptStorage_.getIntendedSize(Coords.T), repImage.getNumComponents());
 
       Metadata repMetadata = repImage.getMetadata();
       if (repMetadata.getPixelSizeUm() != null) {

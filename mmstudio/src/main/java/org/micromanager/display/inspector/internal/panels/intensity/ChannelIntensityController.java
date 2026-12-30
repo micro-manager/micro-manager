@@ -890,8 +890,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
    /**
     * Highest sample value of the image's pixel format, matching
-    * AbstractColorModeStrategy.getSampleMax(): 255 for 8-bit gray and RGB,
-    * 65535 for 16-bit gray, and no cap otherwise (float).
+    * AbstractColorModeStrategy.getSampleMax(): 255 for 8-bit gray and RGB32,
+    * 65535 for 16-bit gray and RGB64, and no cap otherwise (float).
     */
    private static long sampleMaxOf(Image image) {
       // Bytes per component excludes pixel padding (RGB32: 3 components in 4 bytes).

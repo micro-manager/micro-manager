@@ -17,6 +17,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.micromanager.data.internal.Rgb64ColorProcessor;
+import org.micromanager.display.internal.RgbScaling;
 
 /**
  * @author mark
@@ -27,7 +29,8 @@ class RGBColorModeStrategy implements ColorModeStrategy {
    private final List<Integer> minima_;
    private final List<Integer> maxima_;
 
-   private final int[][] rgbLUTs_ = new int[3][]; // 256-element each
+   private final int[][] rgbLUTs_ = new int[3][]; // componentMax_ + 1 elements each
+   private int componentMax_ = RgbScaling.COMPONENT_MAX;
    private ImageProcessor unscaledRGBImage_;
 
    static ColorModeStrategy create() {
@@ -36,7 +39,8 @@ class RGBColorModeStrategy implements ColorModeStrategy {
 
    private RGBColorModeStrategy() {
       minima_ = new ArrayList<Integer>(Collections.nCopies(3, 0));
-      maxima_ = new ArrayList<Integer>(Collections.nCopies(3, 255));
+      maxima_ = new ArrayList<Integer>(
+            Collections.nCopies(3, RgbScaling.COMPONENT_MAX_16));
    }
 
    private int[][] getRGBLUTs() {
@@ -44,10 +48,13 @@ class RGBColorModeStrategy implements ColorModeStrategy {
          if (rgbLUTs_[c] != null) {
             continue;
          }
-         int[] lut = new int[256];
-         float min = minima_.get(c);
-         float max = Math.min(255, maxima_.get(c));
-         for (int k = 0; k < 256; ++k) {
+         int[] lut = new int[componentMax_ + 1];
+         int[] limits = RgbScaling.effectiveLimits(
+               minima_.get(c), maxima_.get(c), componentMax_);
+         // A minimum of 0 is kept as is (effectiveLimits() returns at least 1)
+         float min = Math.min(minima_.get(c), limits[0]);
+         float max = limits[1];
+         for (int k = 0; k < lut.length; ++k) {
             float f = (float) Math.max(Math.min(1.0, (k - min) / (max - min)), 0.0);
             lut[k] = Math.round(255.0f * f);
          }
@@ -65,6 +72,12 @@ class RGBColorModeStrategy implements ColorModeStrategy {
       if (unscaledRGBImage_ == null) {
          unscaledRGBImage_ = imagePlus_.getProcessor();
       }
+      int componentMax = unscaledRGBImage_ instanceof Rgb64ColorProcessor
+            ? RgbScaling.COMPONENT_MAX_16 : RgbScaling.COMPONENT_MAX;
+      if (componentMax != componentMax_) {
+         componentMax_ = componentMax;
+         Arrays.fill(rgbLUTs_, null);
+      }
       // setProcessor will set the stack to null when stacksize == 1
       // so store a reference and reset the stack if needed
       ImageStack stack = imagePlus_.getStack();
@@ -74,7 +87,31 @@ class RGBColorModeStrategy implements ColorModeStrategy {
       if (stack.size() <= 1) {
          imagePlus_.setStack(stack);
       }
-      applyLUTs((ColorProcessor) imagePlus_.getProcessor(), getRGBLUTs());
+      ColorProcessor proc = (ColorProcessor) imagePlus_.getProcessor();
+      if (unscaledRGBImage_ instanceof Rgb64ColorProcessor) {
+         applyLUTsToSamples(((Rgb64ColorProcessor) unscaledRGBImage_).getSamples(),
+               proc, getRGBLUTs());
+      } else {
+         applyLUTs(proc, getRGBLUTs());
+      }
+   }
+
+   // Scales the 16-bit samples (B-G-R-pad order) into the 8-bit pixels of proc
+   private static void applyLUTsToSamples(short[] samples, ColorProcessor proc,
+                                          int[][] rgbLUTs) {
+      int[] rLUT = rgbLUTs[0];
+      int[] gLUT = rgbLUTs[1];
+      int[] bLUT = rgbLUTs[2];
+      int[] pixelsARGB = (int[]) proc.getPixels();
+      int n = Math.min(pixelsARGB.length,
+            samples.length / Rgb64ColorProcessor.SAMPLES_PER_PIXEL);
+      for (int i = 0; i < n; i++) {
+         int s = i * Rgb64ColorProcessor.SAMPLES_PER_PIXEL;
+         int b = bLUT[samples[s] & 0xffff];
+         int g = gLUT[samples[s + 1] & 0xffff];
+         int r = rLUT[samples[s + 2] & 0xffff];
+         pixelsARGB[i] = (((r << 8) | g) << 8) | b;
+      }
    }
 
    private static void applyLUTs(ColorProcessor proc, int[][] rgbLUTs) {
@@ -115,8 +152,9 @@ class RGBColorModeStrategy implements ColorModeStrategy {
 
    @Override
    public void applyFloatScaling(int component, double min, double max, boolean defer) {
-      // RGBColorModeStrategy operates on byte (0-255) pixel values — clamp to that range.
-      applyScaling(component, (int) Math.max(0, min), (int) Math.min(255, max), defer);
+      // RGB components are integers; getRGBLUTs() narrows this to the image's range
+      applyScaling(component, (int) Math.max(0, min),
+            (int) Math.min(RgbScaling.COMPONENT_MAX_16, max), defer);
    }
 
    @Override

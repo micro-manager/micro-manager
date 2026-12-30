@@ -69,8 +69,42 @@ public final class DefaultImageJConverter implements ImageJConverter {
          return new ShortProcessor(width, height, (short[]) pixels, null);
       } else if (bytesPerPixel == 4 && numComponents == 1) {
          return new FloatProcessor(width, height, (float[]) pixels, null);
+      } else if (bytesPerPixel == 8 && numComponents == 3
+            && pixels instanceof short[]) {
+         // ImageJ has no 16-bit RGB type: downscale to 8 bits for the
+         // ColorProcessor, which also carries the samples for the display.
+         Integer bitDepth = image.getMetadata() == null ? null
+               : image.getMetadata().getBitDepth();
+         short[] samples = (short[]) pixels;
+         return new Rgb64ColorProcessor(width, height,
+               convertRGB64ToArgb(samples, bitDepth == null ? 16 : bitDepth),
+               samples);
       }
       return null;
+   }
+
+   /**
+    * Converts RGB64 pixels to ImageJ's packed 0xRRGGBB int array.
+    *
+    * <p>Input holds four 16-bit samples per pixel in B-G-R-pad order. Each
+    * sample is downscaled from the given bit depth to 8 bits; values beyond
+    * the bit depth saturate. The pad sample is ignored.
+    *
+    * @param pixels four samples per pixel (B, G, R, pad)
+    * @param bitDepth number of valid bits per sample
+    * @return one packed 0xRRGGBB int per pixel
+    */
+   private static int[] convertRGB64ToArgb(short[] pixels, int bitDepth) {
+      int shift = Math.max(0, Math.min(16, bitDepth) - 8);
+      int numPixels = pixels.length / 4;
+      int[] out = new int[numPixels];
+      for (int i = 0; i < numPixels; i++) {
+         int blue = Math.min(255, (pixels[4 * i] & 0xFFFF) >> shift);
+         int green = Math.min(255, (pixels[4 * i + 1] & 0xFFFF) >> shift);
+         int red = Math.min(255, (pixels[4 * i + 2] & 0xFFFF) >> shift);
+         out[i] = (red << 16) | (green << 8) | blue;
+      }
+      return out;
    }
 
    /**
@@ -94,6 +128,8 @@ public final class DefaultImageJConverter implements ImageJConverter {
          return new ShortProcessor(width, height);
       } else if (bytesPerPixel == 4 && numComponents == 1) {
          return new FloatProcessor(width, height);
+      } else if (bytesPerPixel == 8 && numComponents == 3) {
+         return new ColorProcessor(width, height);
       }
       return null;
    }

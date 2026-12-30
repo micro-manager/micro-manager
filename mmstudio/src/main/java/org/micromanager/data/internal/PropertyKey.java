@@ -1072,7 +1072,7 @@ public enum PropertyKey {
    PIXEL_TYPE("PixelType", Image.class) {
       @Override
       public String getDescription() {
-         return "The pixel format of the image (GRAY8, GRAY16, GRAY32, or RGB32)";
+         return "The pixel format of the image (GRAY8, GRAY16, GRAY32, RGB32, or RGB64)";
       }
 
       @Override

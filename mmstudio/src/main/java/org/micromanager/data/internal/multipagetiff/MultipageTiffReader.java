@@ -625,6 +625,19 @@ public final class MultipageTiffReader {
                img = new DefaultImage(pixelsARGB, formatPmap, coords, metadata);
                break;
             }
+            case RGB64: {
+               // TIFF stores RGB as 3 shorts/pixel (R, G, B).
+               // Expand to 4 shorts/pixel (B, G, R, 0) to match PixelType.RGB64.
+               int nPixels = (int) (data.bytesPerImage / 6);
+               short[] pixelsBGR = new short[nPixels * 4];
+               for (int px = 0; px < nPixels; px++) {
+                  pixelsBGR[px * 4] = pixelBuffer.getShort(px * 6 + 4);     // B
+                  pixelsBGR[px * 4 + 1] = pixelBuffer.getShort(px * 6 + 2); // G
+                  pixelsBGR[px * 4 + 2] = pixelBuffer.getShort(px * 6);     // R
+               }
+               img = new DefaultImage(pixelsBGR, formatPmap, coords, metadata);
+               break;
+            }
             case GRAY32: {
                pixelBuffer.rewind();
                java.nio.FloatBuffer fb = pixelBuffer.order(byteOrder_).asFloatBuffer();

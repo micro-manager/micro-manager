@@ -30,7 +30,6 @@ import net.imglib2.IterableInterval;
 import net.imglib2.RandomAccessibleInterval;
 import net.imglib2.histogram.BinMapper1d;
 import net.imglib2.histogram.Histogram1d;
-import net.imglib2.img.Img;
 import net.imglib2.img.array.ArrayImgs;
 import net.imglib2.transform.integer.MixedTransform;
 import net.imglib2.type.numeric.IntegerType;
@@ -196,9 +195,19 @@ public final class ImageStatsProcessor {
                nComponents, boxedBitDepth, bitDepth, binCountPowerOf2,
                useROI, index);
       } else if (bytesPerSample == 2) {
-         Img<UnsignedShortType> img =
-               ArrayImgs.unsignedShorts((short[]) image.getRawPixels(),
-                     nComponents, image.getWidth(), image.getHeight());
+         RandomAccessibleInterval<UnsignedShortType> img;
+         if (nComponents == 3) {
+            // RGB64 has a 4th pad sample per pixel; view only B, G, R
+            img = ArrayImgs.unsignedShorts((short[]) image.getRawPixels(),
+                    4, width, height);
+            img = Views.interval(img,
+                    Intervals.createMinSize(
+                            0, 0, 0,
+                            3, width, height));
+         } else {
+            img = ArrayImgs.unsignedShorts((short[]) image.getRawPixels(),
+                    nComponents, width, height);
+         }
          result = compute(
                clipToRect(img, nComponents, statsBounds),
                mask,

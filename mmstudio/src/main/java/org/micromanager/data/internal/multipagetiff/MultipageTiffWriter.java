@@ -56,6 +56,7 @@ import org.micromanager.data.internal.DefaultMetadata;
 import org.micromanager.data.internal.DefaultSummaryMetadata;
 import org.micromanager.data.internal.PropertyKey;
 import org.micromanager.display.ChannelDisplaySettings;
+import org.micromanager.display.ComponentDisplaySettings;
 import org.micromanager.display.DisplaySettings;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.display.internal.RememberedDisplaySettings;
@@ -73,6 +74,7 @@ import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 public final class MultipageTiffWriter {
 
    private static final long BYTES_PER_GIG = 1073741824;
+   private static final Color[] RGB48_COLORS = {Color.RED, Color.GREEN, Color.BLUE};
    private static final long MAX_FILE_SIZE = 4 * BYTES_PER_GIG;
    public static final int DISPLAY_SETTINGS_BYTES_PER_CHANNEL = 256;
    //1 MB for now...might have to increase
@@ -167,7 +169,7 @@ public final class MultipageTiffWriter {
       orderedAxes_ = masterStorage_.getSummaryMetadata().getOrderedAxes();
       imageWidth_ = repImage.getWidth();
       imageHeight_ = repImage.getHeight();
-      byteDepth_ = repImage.getBytesPerPixel() / repImage.getNumComponents();
+      byteDepth_ = repImage.getBytesPerComponent();
       bytesPerImagePixels_ = imageHeight_ * imageWidth_ * byteDepth_ * repImage.getNumComponents();
       // Tiff resolution tag values
       double cmPerPixel = 0.0001;
@@ -824,7 +826,11 @@ public final class MultipageTiffWriter {
     * writes channel LUTs and display ranges for composite mode. Could also be
     * expanded to write ROIs, file info, slice labels, and overlays.
     */
-   private void writeImageJMetadata(int numChannels, String summaryComment) {
+   private void writeImageJMetadata(int numMMChannels, String summaryComment) {
+      // ImageJ opens each 16-bit RGB image as three 16-bit channels (R, G, B)
+      final boolean rgb48 = rgb_ && byteDepth_ == 2;
+      final int numComponents = rgb48 ? 3 : 1;
+      final int numChannels = numMMChannels * numComponents;
       String infoString = masterStorage_.getSummaryMetadataString();
       if (summaryComment != null && summaryComment.length() > 0) {
          infoString = "Acquisition comments: \n" + summaryComment + "\n\n\n" + infoString;
@@ -919,28 +925,24 @@ public final class MultipageTiffWriter {
       MMStudio studio = MMStudio.getInstance();
       if (ds != null) {
          for (int ch = 0; ch < numChannels; ch++) {
-            ChannelDisplaySettings cs = ds.getChannelSettings(ch);
+            ChannelDisplaySettings cs = ds.getChannelSettings(ch / numComponents);
+            ComponentDisplaySettings comp = cs.getComponentSettings(ch % numComponents);
             // Display Ranges: For each channel, write min then max
-            // TODO: doesn't handle multi-component images.
-            mdBuffer.putDouble(bufferPosition,
-                  cs.getComponentSettings(0).getEffectiveScalingMinimum());
+            mdBuffer.putDouble(bufferPosition, comp.getEffectiveScalingMinimum());
             bufferPosition += 8;
-            mdBuffer.putDouble(bufferPosition,
-                  cs.getComponentSettings(0).getEffectiveScalingMaximum());
+            mdBuffer.putDouble(bufferPosition, comp.getEffectiveScalingMaximum());
             bufferPosition += 8;
          }
       } else if (studio != null) {
          for (int ch = 0; ch < numChannels; ch++) {
-            String name = summary.getSafeChannelName(ch);
+            String name = summary.getSafeChannelName(ch / numComponents);
             ChannelDisplaySettings cds = RememberedDisplaySettings.loadChannel(
                   studio, channelGroup, name, null);
+            ComponentDisplaySettings comp = cds.getComponentSettings(ch % numComponents);
             // Display Ranges: For each channel, write min then max
-            // TODO: doesn't handle multi-component images.
-            mdBuffer.putDouble(bufferPosition,
-                  cds.getComponentSettings(0).getEffectiveScalingMinimum());
+            mdBuffer.putDouble(bufferPosition, comp.getEffectiveScalingMinimum());
             bufferPosition += 8;
-            mdBuffer.putDouble(bufferPosition,
-                  cds.getComponentSettings(0).getEffectiveScalingMaximum());
+            mdBuffer.putDouble(bufferPosition, comp.getEffectiveScalingMaximum());
             bufferPosition += 8;
          }
       } else {
@@ -956,7 +958,9 @@ public final class MultipageTiffWriter {
       // Store LUTs for each channel.
       for (int ch = 0; ch < numChannels; ++ch) {
          Color color;
-         if (ds != null) {
+         if (rgb48) {
+            color = RGB48_COLORS[ch % numComponents];
+         } else if (ds != null) {
             color = ds.getChannelColor(ch);
          } else if (studio != null) {
             String name = summary.getSafeChannelName(ch);

@@ -30,14 +30,18 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.stream.JsonReader;
+import ij.CompositeImage;
 import ij.ImagePlus;
+import ij.ImageStack;
 import ij.io.FileSaver;
 import ij.io.Opener;
 import ij.process.ByteProcessor;
 import ij.process.ColorProcessor;
 import ij.process.FloatProcessor;
 import ij.process.ImageProcessor;
+import ij.process.LUT;
 import ij.process.ShortProcessor;
+import java.awt.Color;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
@@ -69,6 +73,7 @@ import org.micromanager.internal.propertymap.NonPropertyMapJSONFormats;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.TextUtils;
+import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 
 
 /**
@@ -77,6 +82,8 @@ import org.micromanager.internal.utils.TextUtils;
  * TaggedImageStorageDiskDefault class.
  */
 public final class StorageSinglePlaneTiffSeries implements Storage {
+   private static final String[] RGB64_SLICE_LABELS = {"Red", "Green", "Blue"};
+   private static final Color[] RGB64_COLORS = {Color.RED, Color.GREEN, Color.BLUE};
    private static final HashSet<String> ALLOWED_AXES = new HashSet<>(
          Arrays.asList(Coords.CHANNEL, Coords.T, Coords.Z,
                Coords.STAGE_POSITION));
@@ -292,6 +299,16 @@ public final class StorageSinglePlaneTiffSeries implements Storage {
          int height = proc.getHeight();
          int bytesPerPixel;
          int numComponents;
+         if (proc instanceof ShortProcessor && imp.getStackSize() == 3) {
+            // 16-bit RGB, saved as a stack of the R, G and B planes
+            ImageStack stack = imp.getStack();
+            short[][] planes = new short[3][];
+            for (int c = 0; c < 3; c++) {
+               planes[c] = (short[]) stack.getPixels(c + 1);
+            }
+            return new DefaultImage(ImageUtils.getRGB64PixelsFromColorPlanes(planes),
+                  width, height, 8, 3, coords, metadata);
+         }
          if (proc instanceof ByteProcessor) {
             bytesPerPixel = 1;
             numComponents = 1;
@@ -557,6 +574,31 @@ public final class StorageSinglePlaneTiffSeries implements Storage {
                rgbPixels[i] |= (rawPixels[4 * i] & 0xFF);
             }
             ((ColorProcessor) proc).setPixels(rgbPixels);
+         } else if (numComponents == 3 && bytesPerPixel == 8) {
+            // 16-bit RGB: ImageJ has no such processor, so save its own
+            // equivalent, a stack of the R, G and B planes.
+            ImageStack stack = new ImageStack(width, height);
+            for (int c = 0; c < numComponents; c++) {
+               stack.addSlice(RGB64_SLICE_LABELS[c], new ShortProcessor(width, height,
+                     (short[]) image.getRawPixelsForComponent(c), null));
+            }
+            ImagePlus planes = new ImagePlus(path + "/" + tiffFileName, stack);
+            planes.setDimensions(numComponents, 1, 1);
+            // Saved as a composite so that ImageJ shows colors, not a z stack.
+            // One shared range for all channels keeps the white balance.
+            CompositeImage imp = new CompositeImage(planes, CompositeImage.COMPOSITE);
+            Integer bitDepth = image.getMetadata().getBitDepth();
+            double displayMax = (1 << (bitDepth == null ? 16 : Math.min(16, bitDepth))) - 1;
+            for (int c = 0; c < numComponents; c++) {
+               LUT lut = LUT.createLutFromColor(RGB64_COLORS[c]);
+               lut.min = 0;
+               lut.max = displayMax;
+               imp.setChannelLut(lut, c + 1);
+            }
+            applyPixelSizeCalibration(imp, image.getMetadata());
+            imp.setProperty("Info", metadataJSON);
+            new FileSaver(imp).saveAsTiffStack(path + "/" + tiffFileName);
+            return;
          } else if (numComponents == 1 && bytesPerPixel == 1) {
             // Byte
             proc = new ByteProcessor(width, height);

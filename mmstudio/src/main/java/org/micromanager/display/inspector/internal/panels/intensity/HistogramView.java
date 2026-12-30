@@ -890,7 +890,7 @@ public final class HistogramView extends JPanel {
             // One row per component, red on top
             for (int c = 0; c < 3; ++c) {
                ComponentState s = componentStates_.get(c);
-               int out = Math.round(255.0f * rgbDisplayFraction(v, s));
+               int out = Math.round(255.0f * rgbDisplayFraction(v, s, sampleMax_));
                g2d.setColor(new Color(out << (8 * (2 - c))));
                g2d.fillRect(x, rect.y + c * RGB_COLOR_BAR_ROW_HEIGHT,
                      1, RGB_COLOR_BAR_ROW_HEIGHT);
@@ -919,12 +919,18 @@ public final class HistogramView extends JPanel {
     * stored settings), not the histogram handle limits, which are clamped to the
     * histogram axis. The arithmetic mirrors RGBColorModeStrategy.getRGBLUTs().
     */
-   private static float rgbDisplayFraction(double value, ComponentState state) {
+   private static float rgbDisplayFraction(double value, ComponentState state,
+                                           long sampleMax) {
+      // An unknown sample maximum means 8-bit components, the common case
+      int componentMax = sampleMax > RgbScaling.COMPONENT_MAX_16
+            ? RgbScaling.COMPONENT_MAX : (int) sampleMax;
       int[] limits = state.hasRawScaling_
-            ? RgbScaling.effectiveLimits(state.rawScalingMin_, state.rawScalingMax_)
-            : RgbScaling.effectiveLimits(state.scalingMin_, state.scalingMax_);
+            ? RgbScaling.effectiveLimits(state.rawScalingMin_, state.rawScalingMax_,
+                  componentMax)
+            : RgbScaling.effectiveLimits(state.scalingMin_, state.scalingMax_,
+                  componentMax);
       float fMin = limits[0];
-      float fMax = Math.min(RgbScaling.COMPONENT_MAX, limits[1]);
+      float fMax = limits[1];
       return (float) Math.max(Math.min(1.0, (value - fMin) / (fMax - fMin)), 0.0);
    }
 
