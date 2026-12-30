@@ -2,6 +2,8 @@ package org.micromanager.tileddataprovider;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.HashMap;
 import org.micromanager.ndtiffstorage.NDTiffStorage;
 
@@ -35,6 +37,18 @@ public final class DatasetPathUtils {
 
    /** Subdirectory holding the full-resolution level of a multi-resolution NDTiff dataset. */
    private static final String FULL_RESOLUTION_DIR = "Full resolution";
+
+   /**
+    * Key of the custom metadata entry that Micro-Manager's Datastore storage writes into the
+    * OME-Zarr and OME-BigTIFF datasets it creates. Mirrors
+    * {@code OMEStorageAdapter.DATASTORE_MARKER_KEY} in mmstudio; duplicated here so this
+    * library does not have to depend on mmstudio.
+    */
+   private static final String DATASTORE_MARKER_KEY = "MicroManagerDatastoreStorage";
+
+   private static final String ZARR_DESCRIPTOR_FILE = "zarr.json";
+
+   private static final String BIGTIFF_DESCRIPTOR_FILE = "mm-bigtiff.json";
 
    private DatasetPathUtils() {
    }
@@ -91,10 +105,12 @@ public final class DatasetPathUtils {
    /**
     * Returns true if {@code dir} holds a dataset that should be shown in a tiled viewer.
     *
-    * <p>OME-Zarr and OME-BigTIFF are always tiled formats. NDTiff is not: the same container is
-    * used for ordinary acquisitions, which belong in the standard display window. Only NDTiff
-    * datasets that actually carry tile axes or a resolution pyramid are claimed here, so that
-    * plain NDTiff data keeps opening the way it always has.
+    * <p>None of the formats is exclusively tiled: the same containers are used for ordinary
+    * acquisitions, which belong in the standard display window. OME-Zarr and OME-BigTIFF
+    * datasets are claimed here unless they were written by Micro-Manager's Datastore storage
+    * (see {@link #isDatastoreDataset}). Only NDTiff datasets that actually carry tile axes or a
+    * resolution pyramid are claimed, so that plain NDTiff data keeps opening the way it always
+    * has.
     *
     * @param dir directory to probe; may be null or a file, in which case false is returned
     * @return true if this dataset should be opened in a tiled viewer
@@ -103,11 +119,56 @@ public final class DatasetPathUtils {
       if (dir == null || !new File(dir).isDirectory()) {
          return false;
       }
+      if (isDatastoreDataset(dir)) {
+         return false;
+      }
       // Both OME probes are a single file-existence check, so they are tried before the NDTiff
       // probe, which has to open the dataset.
       return OMEZarrMultiresStorage.isOMEZarrDataset(dir)
             || OMEBigTiffMultiresStorage.isOMEBigTiffDataset(dir)
             || isTiledNDTiffDataset(dir);
+   }
+
+   /**
+    * Returns true if {@code dir} holds an OME-Zarr or OME-BigTIFF dataset that was written by
+    * Micro-Manager's Datastore storage (for instance by a Multi-Dimensional Acquisition), rather
+    * than by one of the tiled-data backends.
+    *
+    * <p>Such a dataset opens as a Datastore in the standard display window. It is recognized by
+    * a marker in the dataset descriptor, which is looked for in the text of the descriptor so
+    * that the dataset does not have to be opened.
+    *
+    * @param dir directory to probe; may be null or a file, in which case false is returned
+    * @return true if the marker of the Datastore storage was found
+    */
+   public static boolean isDatastoreDataset(String dir) {
+      if (dir == null || !new File(dir).isDirectory()) {
+         return false;
+      }
+      File root = new File(dir).getAbsoluteFile();
+      if (new File(root, BIGTIFF_DESCRIPTOR_FILE).isFile()) {
+         return containsDatastoreMarker(new File(root, BIGTIFF_DESCRIPTOR_FILE));
+      }
+      if (!new File(root, ZARR_DESCRIPTOR_FILE).isFile()) {
+         return false;
+      }
+      // Every group and array inside an OME-Zarr dataset has its own zarr.json; the marker is
+      // in that of the root, which is the outermost directory that has one.
+      File parent = root.getParentFile();
+      while (parent != null && new File(parent, ZARR_DESCRIPTOR_FILE).isFile()) {
+         root = parent;
+         parent = root.getParentFile();
+      }
+      return containsDatastoreMarker(new File(root, ZARR_DESCRIPTOR_FILE));
+   }
+
+   private static boolean containsDatastoreMarker(File descriptor) {
+      try {
+         return new String(Files.readAllBytes(descriptor.toPath()), StandardCharsets.UTF_8)
+               .contains("\"" + DATASTORE_MARKER_KEY + "\"");
+      } catch (IOException e) {
+         return false;
+      }
    }
 
    /**

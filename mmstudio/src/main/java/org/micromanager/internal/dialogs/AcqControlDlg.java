@@ -53,7 +53,6 @@ import java.util.Enumeration;
 import java.util.Objects;
 import javax.swing.AbstractCellEditor;
 import javax.swing.BorderFactory;
-import javax.swing.ButtonGroup;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -65,7 +64,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTable;
@@ -150,6 +148,45 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
    private static final String SHOULD_CHECK_EXPOSURE_SANITY =
          "whether to prompt the user if their exposure times seem excessively long";
    private static final String BUTTON_SIZE = "width 80!, height 22!";
+
+   /**
+    * The file formats offered for saving an acquisition, as shown in the dialog.
+    */
+   private enum SaveFormat {
+      SINGLEPLANE_TIFF_SERIES("Separate image files",
+            Datastore.SaveMode.SINGLEPLANE_TIFF_SERIES),
+      MULTIPAGE_TIFF("Image stack file", Datastore.SaveMode.MULTIPAGE_TIFF),
+      ND_TIFF("NDTiff", Datastore.SaveMode.ND_TIFF),
+      OME_ZARR("OME-Zarr", Datastore.SaveMode.OME_ZARR),
+      OME_BIGTIFF("OME-BigTIFF", Datastore.SaveMode.OME_BIGTIFF);
+
+      private final String label_;
+      private final Datastore.SaveMode mode_;
+
+      SaveFormat(String label, Datastore.SaveMode mode) {
+         label_ = label;
+         mode_ = mode;
+      }
+
+      Datastore.SaveMode mode() {
+         return mode_;
+      }
+
+      static SaveFormat forMode(Datastore.SaveMode mode) {
+         for (SaveFormat format : values()) {
+            if (format.mode_ == mode) {
+               return format;
+            }
+         }
+         return null;
+      }
+
+      @Override
+      public String toString() {
+         return label_;
+      }
+   }
+
    private static final String PANEL_CONSTRAINT = "fillx, gap 2, insets 2";
    private static final String MDA_DLG_OPEN = "MDA_DLG_OPEN";
 
@@ -186,9 +223,7 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
    private final MMStudio mmStudio_;
    private final MutablePropertyMapView settings_;
    private final NumberFormat numberFormat_;
-   private JRadioButton singleButton_;
-   private JRadioButton multiButton_;
-   private JRadioButton ndtiffButton_;
+   private JComboBox<SaveFormat> saveFormatCombo_;
    private JCheckBox stackKeepShutterOpenCheckBox_;
    private JCheckBox chanKeepShutterOpenCheckBox_;
    private AcqOrderMode[] acqOrderModes_;
@@ -1164,33 +1199,22 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       saveTypeLabel.setFont(DEFAULT_FONT);
       savePanel_.add(saveTypeLabel, "alignx label");
 
-      singleButton_ = new JRadioButton("Separate image files");
-      singleButton_.setFont(DEFAULT_FONT);
-      singleButton_.addActionListener(e -> {
+      saveFormatCombo_ = new JComboBox<>(SaveFormat.values());
+      saveFormatCombo_.setFont(DEFAULT_FONT);
+      SaveFormat format = SaveFormat.forMode(mmStudio_.data().getPreferredSaveMode());
+      if (format != null) {
+         saveFormatCombo_.setSelectedItem(format);
+      } else {
+         ReportingUtils.logError("Unrecognized save mode "
+               + mmStudio_.data().getPreferredSaveMode());
+      }
+      // Added after the selection is made, so that it only reacts to the user.
+      saveFormatCombo_.addActionListener(e -> {
          DefaultDatastore.setPreferredSaveMode(mmStudio_,
-               Datastore.SaveMode.SINGLEPLANE_TIFF_SERIES);
+               ((SaveFormat) saveFormatCombo_.getSelectedItem()).mode());
          applySettingsFromGUI();
       });
-      savePanel_.add(singleButton_, "spanx, split");
-
-      multiButton_ = new JRadioButton("Image stack file");
-      multiButton_.setFont(DEFAULT_FONT);
-      multiButton_.addActionListener(e -> {
-         DefaultDatastore.setPreferredSaveMode(mmStudio_,
-               Datastore.SaveMode.MULTIPAGE_TIFF);
-         applySettingsFromGUI();
-      });
-      savePanel_.add(multiButton_, "spanx, split");
-
-
-      ndtiffButton_ = new JRadioButton("NDTiff");
-      ndtiffButton_.setFont(DEFAULT_FONT);
-      ndtiffButton_.addActionListener(e -> {
-         DefaultDatastore.setPreferredSaveMode(mmStudio_,
-                 Datastore.SaveMode.ND_TIFF);
-         applySettingsFromGUI();
-      });
-      savePanel_.add(ndtiffButton_, "spanx, split");
+      savePanel_.add(saveFormatCombo_, "spanx, split, growx 0");
 
       JButton helpButton = new JButton();
       helpButton.setText("<HTML><font color=\"#70A3CC\" size = \"3\">Which to use?</font></HTML>");
@@ -1218,22 +1242,6 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
          }
       });
       savePanel_.add(helpButton, "gapafter push");
-
-      ButtonGroup buttonGroup = new ButtonGroup();
-      buttonGroup.add(singleButton_);
-      buttonGroup.add(multiButton_);
-      buttonGroup.add(ndtiffButton_);
-
-      Datastore.SaveMode mode = mmStudio_.data().getPreferredSaveMode();
-      if (mode == Datastore.SaveMode.SINGLEPLANE_TIFF_SERIES) {
-         singleButton_.setSelected(true);
-      } else if (mode == Datastore.SaveMode.MULTIPAGE_TIFF) {
-         multiButton_.setSelected(true);
-      } else if (mode == Datastore.SaveMode.ND_TIFF) {
-         ndtiffButton_.setSelected(true);
-      } else {
-         ReportingUtils.logError("Unrecognized save mode " + mode);
-      }
 
       savePanel_.addActionListener((final ActionEvent e) -> applySettingsFromGUI());
       return savePanel_;
@@ -1627,12 +1635,9 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
          commentTextArea_.setText(sequenceSettings.comment());
 
          DefaultDatastore.setPreferredSaveMode(mmStudio_, sequenceSettings.saveMode());
-         if (sequenceSettings.saveMode() == Datastore.SaveMode.SINGLEPLANE_TIFF_SERIES) {
-            singleButton_.setSelected(true);
-         } else if (sequenceSettings.saveMode() == Datastore.SaveMode.MULTIPAGE_TIFF) {
-            multiButton_.setSelected(true);
-         } else if (sequenceSettings.saveMode() == Datastore.SaveMode.ND_TIFF) {
-            ndtiffButton_.setSelected(true);
+         SaveFormat saveFormat = SaveFormat.forMode(sequenceSettings.saveMode());
+         if (saveFormat != null) {
+            saveFormatCombo_.setSelectedItem(saveFormat);
          }
 
          // update summary
@@ -2262,17 +2267,11 @@ public final class AcqControlDlg extends JFrame implements PropertyChangeListene
       ssb.shouldDisplayImages(!getShouldHideMDADisplay());
 
       // Save preferred save mode.
-      if (singleButton_.isSelected()) {
-         DefaultDatastore.setPreferredSaveMode(mmStudio_,
-               Datastore.SaveMode.SINGLEPLANE_TIFF_SERIES);
-      } else if (multiButton_.isSelected()) {
-         DefaultDatastore.setPreferredSaveMode(mmStudio_,
-                 Datastore.SaveMode.MULTIPAGE_TIFF);
-      } else if (ndtiffButton_.isSelected()) {
-         DefaultDatastore.setPreferredSaveMode(mmStudio_, Datastore.SaveMode.ND_TIFF);
+      SaveFormat selectedFormat = (SaveFormat) saveFormatCombo_.getSelectedItem();
+      if (selectedFormat != null) {
+         DefaultDatastore.setPreferredSaveMode(mmStudio_, selectedFormat.mode());
       } else {
-         ReportingUtils.logError(
-               "Unknown save mode button or no save mode buttons selected");
+         ReportingUtils.logError("No saving format selected");
       }
       ssb.saveMode(DefaultDatastore.getPreferredSaveMode(mmStudio_));
       ssb.cameraTimeout(getAcquisitionEngine().getSequenceSettings().cameraTimeout());

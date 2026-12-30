@@ -727,10 +727,13 @@ public final class SequenceSettings {
     * File format to be used to save this acquisition when {@link #save()} is set.
     * Formats are defined in {@link org.micromanager.data.Datastore.SaveMode}.
     * Currently:
-    * 0 - {@link org.micromanager.data.Datastore.SaveMode#SINGLEPLANE_TIFF_SERIES}
-    * 1 - {@link org.micromanager.data.Datastore.SaveMode#MULTIPAGE_TIFF}
+    * {@link org.micromanager.data.Datastore.SaveMode#SINGLEPLANE_TIFF_SERIES},
+    * {@link org.micromanager.data.Datastore.SaveMode#MULTIPAGE_TIFF},
+    * {@link org.micromanager.data.Datastore.SaveMode#ND_TIFF},
+    * {@link org.micromanager.data.Datastore.SaveMode#OME_ZARR} and
+    * {@link org.micromanager.data.Datastore.SaveMode#OME_BIGTIFF}.
     *
-    * @return integer representing {@link org.micromanager.data.Datastore.SaveMode}
+    * @return the {@link org.micromanager.data.Datastore.SaveMode}
     */
    public Datastore.SaveMode saveMode() {
       return saveMode;

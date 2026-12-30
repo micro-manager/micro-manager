@@ -16,6 +16,8 @@ import org.micromanager.data.Storage;
 import org.micromanager.data.SummaryMetadata;
 import org.micromanager.data.internal.multipagetiff.StorageMultipageTiff;
 import org.micromanager.data.internal.ndtiff.NDTiffAdapter;
+import org.micromanager.data.internal.omestorage.OMEBigTiffAdapter;
+import org.micromanager.data.internal.omestorage.OMEZarrAdapter;
 
 /**
  * TODO: Not sure if Swingworker is the best implementation.
@@ -64,6 +66,10 @@ public class DefaultDataSaver extends SwingWorker<Void, Void> {
          ((NDTiffAdapter) saver_).setSummaryMetadata(store.getSummaryMetadata());
       } else if (mode == Datastore.SaveMode.SINGLEPLANE_TIFF_SERIES) {
          saver_ = new StorageSinglePlaneTiffSeries(duplicate_, path_, true);
+      } else if (mode == Datastore.SaveMode.OME_ZARR) {
+         saver_ = new OMEZarrAdapter(duplicate_, path_, true);
+      } else if (mode == Datastore.SaveMode.OME_BIGTIFF) {
+         saver_ = new OMEBigTiffAdapter(duplicate_, path_, true);
       } else {
          throw new IllegalArgumentException("Unrecognized mode parameter "
                + mode);

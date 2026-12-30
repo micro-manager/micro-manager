@@ -48,6 +48,8 @@ import org.micromanager.data.SummaryMetadata;
 import org.micromanager.data.internal.multipagetiff.MultipageTiffReader;
 import org.micromanager.data.internal.multipagetiff.StorageMultipageTiff;
 import org.micromanager.data.internal.ndtiff.NDTiffAdapter;
+import org.micromanager.data.internal.omestorage.OMEBigTiffAdapter;
+import org.micromanager.data.internal.omestorage.OMEZarrAdapter;
 import org.micromanager.data.internal.pipeline.DefaultPipeline;
 import org.micromanager.internal.MMStudio;
 import org.micromanager.internal.UserCancelledException;
@@ -126,6 +128,20 @@ public final class DefaultDataManager implements DataManager {
    public Datastore createNDTIFFDatastore(Datastore storeToCopy,
                                                  String directory) throws IOException {
       throw new UnsupportedOperationException();
+   }
+
+   @Override
+   public Datastore createOMEZarrDatastore(String directory) throws IOException {
+      DefaultDatastore result = new DefaultDatastore(studio_);
+      result.setStorage(new OMEZarrAdapter(result, directory, true));
+      return result;
+   }
+
+   @Override
+   public Datastore createOMEBigTiffDatastore(String directory) throws IOException {
+      DefaultDatastore result = new DefaultDatastore(studio_);
+      result.setStorage(new OMEBigTiffAdapter(result, directory, true));
+      return result;
    }
 
    @Override
@@ -225,21 +241,30 @@ public final class DefaultDataManager implements DataManager {
       }
 
       DefaultDatastore result = new DefaultDatastore(studio_);
-      // TODO: future additional file formats will need to be handled here.
-      // For now we just choose between StorageMultipageTiff and
-      // StorageSinglePlaneTiffSeries.
-      boolean isMultipageTiff = MultipageTiffReader.isMMMultipageTiff(directory);
-      boolean isNDTiff = NDTiffAdapter.isNDTiffDataSet(directory); // TODO: add check
-      if (isNDTiff && isMultipageTiff) {
-         throw new RuntimeException("Cannot be both NDTiff and MultipageTiff");
-      }
-      if (isNDTiff) {
-         result.setStorage(new NDTiffAdapter(result, directory, false));
-      } else if (isMultipageTiff) {
-         result.setStorage(new StorageMultipageTiff(parent, result, directory, false));
+      // The OME formats are checked first: isMMMultipageTiff() throws when it is given a
+      // directory without TIFF files (which is what an OME-Zarr dataset looks like), and
+      // would mistake the files of an OME-BigTIFF dataset for something it can read.
+      if (OMEZarrAdapter.isOMEZarrDataSet(directory)) {
+         result.setStorage(new OMEZarrAdapter(result, directory, false));
+         // The Storage finds the root of the dataset, which need not be the selection.
+         directory = result.getSavePath();
+      } else if (OMEBigTiffAdapter.isOMEBigTiffDataSet(directory)) {
+         result.setStorage(new OMEBigTiffAdapter(result, directory, false));
+         directory = result.getSavePath();
       } else {
-         result.setStorage(new StorageSinglePlaneTiffSeries(result, directory,
-               false));
+         boolean isMultipageTiff = MultipageTiffReader.isMMMultipageTiff(directory);
+         boolean isNDTiff = NDTiffAdapter.isNDTiffDataSet(directory); // TODO: add check
+         if (isNDTiff && isMultipageTiff) {
+            throw new RuntimeException("Cannot be both NDTiff and MultipageTiff");
+         }
+         if (isNDTiff) {
+            result.setStorage(new NDTiffAdapter(result, directory, false));
+         } else if (isMultipageTiff) {
+            result.setStorage(new StorageMultipageTiff(parent, result, directory, false));
+         } else {
+            result.setStorage(new StorageSinglePlaneTiffSeries(result, directory,
+                  false));
+         }
       }
 
 
