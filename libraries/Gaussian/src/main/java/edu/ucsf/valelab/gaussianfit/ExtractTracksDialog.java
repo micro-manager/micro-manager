@@ -69,6 +69,10 @@ public class ExtractTracksDialog {
    ExtractTracksDialog(final Studio studio, final RowData rowData, final Point p) {
       final JFrame jf = new JFrame();
       jf.setTitle("Extract Tracks");
+      java.net.URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
+      if (iconUrl != null) {
+         jf.setIconImage(java.awt.Toolkit.getDefaultToolkit().getImage(iconUrl));
+      }
 
       jf.getContentPane().setLayout(new MigLayout("insets 20", "[fill]5[]", ""));
 

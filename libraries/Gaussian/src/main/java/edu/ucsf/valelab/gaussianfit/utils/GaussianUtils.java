@@ -86,6 +86,14 @@ public class GaussianUtils {
 
    // private static final double ONEOVER2PI = 1.0 / (2.0 * Math.PI);
 
+   private static void setMMIcon(java.awt.Frame frame) {
+      java.net.URL iconUrl = GaussianUtils.class.getResource(
+            "/org/micromanager/icons/microscope.gif");
+      if (iconUrl != null) {
+         frame.setIconImage(java.awt.Toolkit.getDefaultToolkit().getImage(iconUrl));
+      }
+   }
+
    /**
     * Create a frame with a plot of the data given in XYSeries
     *
@@ -123,6 +131,7 @@ public class GaussianUtils {
       renderer.setUseFillPaint(true);
 
       ChartFrame graphFrame = new ChartFrame(title, chart);
+      setMMIcon(graphFrame);
       graphFrame.getChartPanel().setMouseWheelEnabled(true);
       graphFrame.pack();
       graphFrame.setLocation(xLocation, yLocation);
@@ -173,6 +182,7 @@ public class GaussianUtils {
       renderer.setUseFillPaint(true);
 
       ChartFrame graphFrame = new ChartFrame(title, chart);
+      setMMIcon(graphFrame);
       graphFrame.getChartPanel().setMouseWheelEnabled(true);
       graphFrame.pack();
       graphFrame.setLocation(xLocation, yLocation);
@@ -302,6 +312,7 @@ public class GaussianUtils {
       }
 
       ChartFrame graphFrame = new ChartFrame(title, chart);
+      setMMIcon(graphFrame);
       graphFrame.getChartPanel().setMouseWheelEnabled(true);
       graphFrame.pack();
       graphFrame.setLocation(xLocation, yLocation);
@@ -384,6 +395,7 @@ public class GaussianUtils {
             JFreeChart.DEFAULT_TITLE_FONT, plot, true);
 
       ChartFrame graphFrame = new ChartFrame(title, chart);
+      setMMIcon(graphFrame);
       graphFrame.getChartPanel().setMouseWheelEnabled(true);
       graphFrame.pack();
       graphFrame.setLocation(300, 300);
@@ -469,6 +481,7 @@ public class GaussianUtils {
             JFreeChart.DEFAULT_TITLE_FONT, plot, true);
 
       ChartFrame graphFrame = new ChartFrame(title, chart);
+      setMMIcon(graphFrame);
       graphFrame.getChartPanel().setMouseWheelEnabled(true);
       graphFrame.pack();
       graphFrame.setLocation(x, y);

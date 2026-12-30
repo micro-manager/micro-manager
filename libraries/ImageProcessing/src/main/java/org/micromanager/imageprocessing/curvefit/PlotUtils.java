@@ -70,6 +70,10 @@ public class PlotUtils {
 
       MyChartFrame(String s, JFreeChart jc, Boolean b) {
          super(s, jc, b);
+         java.net.URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
+         if (iconUrl != null) {
+            this.setIconImage(java.awt.Toolkit.getDefaultToolkit().getImage(iconUrl));
+         }
          this.setLocation(100, 100);
          this.setSize(300, 400);
          WindowPositioning.setUpBoundsMemory(this, MyChartFrame.class, s);

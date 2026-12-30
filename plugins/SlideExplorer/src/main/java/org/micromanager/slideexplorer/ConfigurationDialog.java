@@ -41,6 +41,8 @@ public class ConfigurationDialog extends javax.swing.JFrame {
       core_ = core;
 
       initComponents();
+      super.setIconImage(java.awt.Toolkit.getDefaultToolkit().getImage(
+            getClass().getResource("/org/micromanager/icons/microscope.gif")));
 
       navigationOffsetsTable.putClientProperty("terminateEditOnFocusLost", true);
 

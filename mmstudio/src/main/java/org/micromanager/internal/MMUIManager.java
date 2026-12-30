@@ -25,6 +25,7 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.ToolTipManager;
 import mmcorej.MMCoreJ;
 import org.micromanager.PositionList;
@@ -236,6 +237,9 @@ public class MMUIManager {
       frame_.toFront();
       frame_.setVisible(true);
       ReportingUtils.setContainingFrame(frame_);
+      // Parentless JOptionPanes and ProgressMonitors are owned by this frame, and
+      // inherit its icon, rather than showing the Java icon.
+      JOptionPane.setRootFrame(frame_);
       frame_.initializeConfigPad();
    }
 

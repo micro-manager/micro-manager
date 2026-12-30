@@ -3,10 +3,11 @@ package org.micromanager.plugins.rtintensities;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.PrintWriter;
+import javax.swing.JDialog;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
-import org.jfree.chart.ChartFrame;
+import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.data.xy.XYSeriesCollection;
 import org.micromanager.Studio;
@@ -18,9 +19,10 @@ import org.micromanager.propertymap.MutablePropertyMapView;
 
 
 /**
- * Our own extension to ChartFrame to add an item to the pop-up menu.
+ * Chart window, owned by the RTIntensities frame, with an extra item in the pop-up menu.
  */
-public class MMChartFrame extends ChartFrame {
+public class MMChartFrame extends JDialog {
+   private final ChartPanel chartPanel_;
    private final XYSeriesCollection xySeriesCollection_;
    private final DataProvider dataProvider_;
    private final MutablePropertyMapView settings_;
@@ -30,7 +32,9 @@ public class MMChartFrame extends ChartFrame {
 
    public MMChartFrame(String title, JFreeChart chart, XYSeriesCollection xySeriesCollection,
                        Studio studio, DataProvider dataProvider, RTIntensitiesFrame frame) {
-      super(title, chart);
+      super(frame, title);
+      chartPanel_ = new ChartPanel(chart);
+      super.setContentPane(chartPanel_);
       xySeriesCollection_ = xySeriesCollection;
       dataProvider_ = dataProvider;
       settings_ = studio.profile().getSettings(this.getClass());
@@ -38,8 +42,12 @@ public class MMChartFrame extends ChartFrame {
    }
 
 
+   public ChartPanel getChartPanel() {
+      return chartPanel_;
+   }
+
    public void modifyPopupMenu() {
-      JPopupMenu pm = super.getChartPanel().getPopupMenu();
+      JPopupMenu pm = chartPanel_.getPopupMenu();
       JMenuItem saveItem = new JMenuItem("Save Data");
       saveItem.addActionListener(e -> {
          String csv = XYSeriesCollectionConverter.toCSV(xySeriesCollection_);
@@ -87,7 +95,7 @@ public class MMChartFrame extends ChartFrame {
 
       });
       pm.add(saveItem);
-      super.getChartPanel().setPopupMenu(pm);
+      chartPanel_.setPopupMenu(pm);
    }
 
 }

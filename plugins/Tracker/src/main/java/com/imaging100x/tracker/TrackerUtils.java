@@ -9,9 +9,11 @@ package com.imaging100x.tracker;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Shape;
+import java.awt.Window;
 import java.awt.geom.Ellipse2D;
+import javax.swing.JDialog;
 import org.jfree.chart.ChartFactory;
-import org.jfree.chart.ChartFrame;
+import org.jfree.chart.ChartPanel;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.plot.PlotOrientation;
 import org.jfree.chart.plot.XYPlot;
@@ -28,10 +30,11 @@ public class TrackerUtils {
    private static final int SIZE = 600;
 
    /**
-    * Create a frame with a plot of the data given in XYSeries
+    * Create a window, owned by owner, with a plot of the data given in XYSeries
     */
-   public static void plotData(String title, final XYSeries data, String xTitle,
-                               String yTitle, int xLocation, int yLocation) {
+   public static void plotData(Window owner, String title, final XYSeries data,
+                               String xTitle, String yTitle, int xLocation,
+                               int yLocation) {
       // JFreeChart code
       XYSeriesCollection dataset = new XYSeriesCollection();
       dataset.addSeries(data);
@@ -56,8 +59,11 @@ public class TrackerUtils {
       renderer.setSeriesShape(0, circle, false);
       renderer.setUseFillPaint(true);
 
-      ChartFrame graphFrame = new ChartFrame(title, chart);
-      graphFrame.getChartPanel().setMouseWheelEnabled(true);
+      JDialog graphFrame = new JDialog(owner, title);
+      ChartPanel chartPanel = new ChartPanel(chart);
+      chartPanel.setMouseWheelEnabled(true);
+      graphFrame.setContentPane(chartPanel);
+      graphFrame.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
       graphFrame.setPreferredSize(new Dimension(SIZE, SIZE));
       graphFrame.setResizable(true);
       graphFrame.pack();

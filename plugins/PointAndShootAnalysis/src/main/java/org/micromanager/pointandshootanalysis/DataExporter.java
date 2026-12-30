@@ -5,6 +5,7 @@ import static org.micromanager.pointandshootanalysis.utils.ListUtils.xAvgLastN;
 
 import java.awt.Color;
 import java.awt.Toolkit;
+import java.awt.Window;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
 import java.awt.geom.Point2D;
@@ -39,14 +40,16 @@ public class DataExporter {
 
    private final Type type_;
    private final Studio studio_;
+   private final Window owner_;
    private final List<PASData> data_;
    private final Map<Integer, Instant> frameTimeStamps_;
 
    private static final Integer MSLIMIT = 2000;
 
-   public DataExporter(Studio studio, List<PASData> data, Map<Integer,
-         Instant> frameTimeStamps, Type type) {
+   public DataExporter(Studio studio, Window owner, List<PASData> data,
+         Map<Integer, Instant> frameTimeStamps, Type type) {
       studio_ = studio;
+      owner_ = owner;
       data_ = data;
       frameTimeStamps_ = frameTimeStamps;
       type_ = type;
@@ -320,7 +323,8 @@ public class DataExporter {
          default:
             break;
       }
-      PlotUtils pu = new PlotUtils(studio_.profile().getSettings(this.getClass()));
+      PlotUtils pu = new PlotUtils(
+            studio_.profile().getSettings(this.getClass()), owner_);
       List<Color> colorList = new ArrayList<>();
       for (Integer index : succesfullFits) {
          colorList.add(WidgetSettings.COLORS[index % WidgetSettings.COLORS.length]);
