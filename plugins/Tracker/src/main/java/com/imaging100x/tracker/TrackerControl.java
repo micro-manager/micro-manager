@@ -50,6 +50,7 @@ import mmcorej.MMCoreJ;
 import mmcorej.TaggedImage;
 import mmcorej.org.json.JSONException;
 import org.jfree.data.xy.XYSeries;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.UserProfile;
 import org.micromanager.data.Datastore;
@@ -77,6 +78,7 @@ public class TrackerControl extends JFrame {
    private JTextField pixelSizeField_;
    private JTextField intervalField_;
    private Studio app_;
+   private ApplicationUiScale ui_;
    private int intervalMs_ = 1000;
    private double pixelSizeUm_ = 1.0;
    private int resolutionPix_ = 5;
@@ -185,6 +187,7 @@ public class TrackerControl extends JFrame {
       limits_ = new MMRect();
       initialize();
       app_ = app;
+      ui_ = app_.app().uiScale();
       final UserProfile up = app_.profile();
 
       addWindowListener(new WindowAdapter() {
@@ -223,16 +226,16 @@ public class TrackerControl extends JFrame {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 412, 346);
+      super.setBounds(100, 100, ui_.scale(412), ui_.scale(346));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       final JLabel intervalmsLabel = new JLabel();
       intervalmsLabel.setText("Interval [ms]");
-      intervalmsLabel.setBounds(10, 10, 100, 14);
+      intervalmsLabel.setBounds(ui_.bounds(10, 10, 100, 14));
       getContentPane().add(intervalmsLabel);
 
       intervalField_ = new JTextField();
-      intervalField_.setBounds(10, 30, 84, 19);
+      intervalField_.setBounds(ui_.bounds(10, 30, 84, 19));
       getContentPane().add(intervalField_);
 
       final JButton trackButton = new JButton();
@@ -250,34 +253,34 @@ public class TrackerControl extends JFrame {
          }
       });
       trackButton.setText("Track!");
-      trackButton.setBounds(303, 10, 93, 23);
+      trackButton.setBounds(ui_.bounds(303, 10, 93, 23));
       getContentPane().add(trackButton);
 
       final JLabel pixelSizeumLabel = new JLabel();
       pixelSizeumLabel.setText("Pixel size [um]");
-      pixelSizeumLabel.setBounds(10, 55, 110, 14);
+      pixelSizeumLabel.setBounds(ui_.bounds(10, 55, 110, 14));
       getContentPane().add(pixelSizeumLabel);
 
       pixelSizeField_ = new JTextField();
-      pixelSizeField_.setBounds(10, 75, 84, 19);
+      pixelSizeField_.setBounds(ui_.bounds(10, 75, 84, 19));
       getContentPane().add(pixelSizeField_);
 
       final JLabel offsetLabel = new JLabel();
       offsetLabel.setText("Range [pixels]");
-      offsetLabel.setBounds(140, 10, 122, 14);
+      offsetLabel.setBounds(ui_.bounds(140, 10, 122, 14));
       getContentPane().add(offsetLabel);
 
       offsetField_ = new JTextField();
-      offsetField_.setBounds(140, 30, 93, 19);
+      offsetField_.setBounds(ui_.bounds(140, 30, 93, 19));
       getContentPane().add(offsetField_);
 
       final JLabel resolutionpixelsLabel = new JLabel();
       resolutionpixelsLabel.setText("Resolution [pixels]");
-      resolutionpixelsLabel.setBounds(140, 55, 129, 14);
+      resolutionpixelsLabel.setBounds(ui_.bounds(140, 55, 129, 14));
       getContentPane().add(resolutionpixelsLabel);
 
       resField_ = new JTextField();
-      resField_.setBounds(140, 75, 93, 19);
+      resField_.setBounds(ui_.bounds(140, 75, 93, 19));
       getContentPane().add(resField_);
 
       final JButton stopButton = new JButton();
@@ -288,74 +291,74 @@ public class TrackerControl extends JFrame {
          }
       });
       stopButton.setText("Stop");
-      stopButton.setBounds(303, 39, 93, 26);
+      stopButton.setBounds(ui_.bounds(303, 39, 93, 26));
       getContentPane().add(stopButton);
 
       topLeftButton_ = new JButton();
       topLeftButton_.setText("Top Left");
-      topLeftButton_.setBounds(10, 140, 125, 26);
+      topLeftButton_.setBounds(ui_.bounds(10, 140, 125, 26));
       getContentPane().add(topLeftButton_);
 
       bottomRightButton_ = new JButton();
       bottomRightButton_.setText("Bottom Right");
-      bottomRightButton_.setBounds(10, 170, 125, 26);
+      bottomRightButton_.setBounds(ui_.bounds(10, 170, 125, 26));
       bottomRightButton_.setMargin(new Insets(0, 0, 0, 0));
       getContentPane().add(bottomRightButton_);
 
       labelTopLeft_ = new JLabel();
       labelTopLeft_.setText("not set");
-      labelTopLeft_.setBounds(140, 145, 93, 16);
+      labelTopLeft_.setBounds(ui_.bounds(140, 145, 93, 16));
       getContentPane().add(labelTopLeft_);
 
       labelBottomRight_ = new JLabel();
       labelBottomRight_.setText("not set");
-      labelBottomRight_.setBounds(140, 175, 93, 16);
+      labelBottomRight_.setBounds(ui_.bounds(140, 175, 93, 16));
       getContentPane().add(labelBottomRight_);
 
       final JLabel trackingRegionLabel = new JLabel();
       trackingRegionLabel.setText("XY Stage Limits:");
-      trackingRegionLabel.setBounds(10, 120, 217, 16);
+      trackingRegionLabel.setBounds(ui_.bounds(10, 120, 217, 16));
       getContentPane().add(trackingRegionLabel);
 
       memoryRadioButton_ = new JRadioButton();
       buttonGroup.add(memoryRadioButton_);
       memoryRadioButton_.setText("In Memory");
-      memoryRadioButton_.setBounds(240, 185, 160, 24);
+      memoryRadioButton_.setBounds(ui_.bounds(240, 185, 160, 24));
       getContentPane().add(memoryRadioButton_);
       memoryRadioButton_.setSelected(true);
 
       diskRadioButton_ = new JRadioButton();
       buttonGroup.add(diskRadioButton_);
       diskRadioButton_.setText("On Disk");
-      diskRadioButton_.setBounds(240, 203, 160, 24);
+      diskRadioButton_.setBounds(ui_.bounds(240, 203, 160, 24));
       getContentPane().add(diskRadioButton_);
 
       final JLabel sequenceDataLabel = new JLabel();
       sequenceDataLabel.setText("Sequence data:");
-      sequenceDataLabel.setBounds(240, 170, 160, 16);
+      sequenceDataLabel.setBounds(ui_.bounds(240, 170, 160, 16));
       getContentPane().add(sequenceDataLabel);
 
       rootField_ = new JTextField();
-      rootField_.setBounds(64, 263, 286, 20);
+      rootField_.setBounds(ui_.bounds(64, 263, 286, 20));
       getContentPane().add(rootField_);
 
       nameField_ = new JTextField();
-      nameField_.setBounds(64, 289, 286, 20);
+      nameField_.setBounds(ui_.bounds(64, 289, 286, 20));
       getContentPane().add(nameField_);
 
       final JLabel rootLabel = new JLabel();
       rootLabel.setText("Root:");
-      rootLabel.setBounds(10, 265, 48, 16);
+      rootLabel.setBounds(ui_.bounds(10, 265, 48, 16));
       getContentPane().add(rootLabel);
 
       final JLabel nzameLabel = new JLabel();
       nzameLabel.setText("Name:");
-      nzameLabel.setBounds(10, 291, 48, 16);
+      nzameLabel.setBounds(ui_.bounds(10, 291, 48, 16));
       getContentPane().add(nzameLabel);
 
       final JButton button = new JButton();
       button.setText("...");
-      button.setBounds(358, 260, 38, 26);
+      button.setBounds(ui_.bounds(358, 260, 38, 26));
       getContentPane().add(button);
       button.addActionListener(new ActionListener() {
          @Override
@@ -374,17 +377,17 @@ public class TrackerControl extends JFrame {
          }
       });
       clearButton.setText("Clear");
-      clearButton.setBounds(10, 202, 125, 26);
+      clearButton.setBounds(ui_.bounds(10, 202, 125, 26));
       getContentPane().add(clearButton);
 
       speedLabel_ = new JLabel();
       speedLabel_.setBorder(new BevelBorder(BevelBorder.LOWERED));
-      speedLabel_.setBounds(10, 100, 386, 19);
+      speedLabel_.setBounds(ui_.bounds(10, 100, 386, 19));
       getContentPane().add(speedLabel_);
 
       final JLabel fileLocationsLabel = new JLabel();
       fileLocationsLabel.setText("Data location");
-      fileLocationsLabel.setBounds(10, 241, 143, 16);
+      fileLocationsLabel.setBounds(ui_.bounds(10, 241, 143, 16));
       getContentPane().add(fileLocationsLabel);
 
       // Setup timer

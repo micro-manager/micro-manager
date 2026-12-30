@@ -56,7 +56,7 @@ public class IBeamSmartFrame extends ConfigurableMainFrame {
       JTabbedPane pane = new JTabbedPane();
       int nrLasers = ((IntSetting) this.getCurrentPluginSettings().get(SETTING_NLASERS)).getValue();
       for (int i = 0; i < nrLasers; i++) {
-         pane.add("Laser #" + i, new IBeamSmartPanel("Laser #" + i));
+         pane.add("Laser #" + i, new IBeamSmartPanel("Laser #" + i, getUiScale()));
       }
       this.add(pane);
 

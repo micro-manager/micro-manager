@@ -6,7 +6,6 @@ import com.asiimaging.plogic.ui.asigui.Panel;
 import com.asiimaging.plogic.ui.utils.DialogUtils;
 import com.asiimaging.plogic.ui.wizards.SquareWaveConfigPanel;
 import com.asiimaging.plogic.ui.wizards.SquareWaveDisplayPanel;
-import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
@@ -62,8 +61,8 @@ public class WizardTab extends Panel {
          txtDebug_ = new JTextArea();
          txtDebug_.setEditable(false);
          scrollPane_ = new JScrollPane(txtDebug_);
-         scrollPane_.setMinimumSize(new Dimension(600, 620));
-         scrollPane_.setMaximumSize(new Dimension(600, 620));
+         scrollPane_.setMinimumSize(model_.studio().app().uiScale().dim(600, 620));
+         scrollPane_.setMaximumSize(model_.studio().app().uiScale().dim(600, 620));
       }
       refreshUserInterface();
    }
@@ -80,7 +79,8 @@ public class WizardTab extends Panel {
             btnRemovePattern_.setEnabled(true);
             btnCreateProgram_.setEnabled(true);
          }
-         final SquareWaveDisplayPanel displayPanel = new SquareWaveDisplayPanel();
+         final SquareWaveDisplayPanel displayPanel =
+               new SquareWaveDisplayPanel(model_.studio().app().uiScale());
          configPanels_.add(new SquareWaveConfigPanel(displayPanel));
          displayPanels_.add(displayPanel);
          refreshUserInterface();

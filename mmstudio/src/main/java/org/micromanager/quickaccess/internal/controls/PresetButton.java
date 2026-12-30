@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Frame;
@@ -44,6 +43,8 @@ import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.display.internal.RememberedDisplaySettings;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
 import org.scijava.plugin.Plugin;
@@ -84,8 +85,7 @@ public final class PresetButton extends WidgetPlugin implements SciJavaPlugin {
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/color_filter@2x.png"));
+      return ScaledIcon.get("/org/micromanager/icons/color_filter@2x.png");
    }
 
    @Override
@@ -95,7 +95,7 @@ public final class PresetButton extends WidgetPlugin implements SciJavaPlugin {
       // configure mode.
       final String preset = config.getString("presetName", "GFP");
       Icon icon = studio_.quickAccess().getCustomIcon(config,
-            IconLoader.getIcon("/org/micromanager/icons/color_filter.png"));
+            ScaledIcon.get("/org/micromanager/icons/color_filter.png"));
       JButton result = new JButton(preset, icon) {
          @Override
          public Dimension getPreferredSize() {
@@ -109,7 +109,7 @@ public final class PresetButton extends WidgetPlugin implements SciJavaPlugin {
       result.setOpaque(true);
       result.setBackground(new Color(config.getInteger("backgroundColor",
             Color.GREEN.getRGB())));
-      result.setFont(GUIUtils.buttonFont);
+      result.setFont(GUIUtils.buttonFont());
       result.setMargin(new Insets(0, 0, 0, 0));
       result.addActionListener(new ActionListener() {
          @Override
@@ -219,7 +219,7 @@ public final class PresetButton extends WidgetPlugin implements SciJavaPlugin {
       contents.add(new JLabel("Background color: "));
       pickerLabel.setOpaque(true);
       pickerLabel.setBorder(BorderFactory.createLineBorder(Color.BLACK, 1));
-      pickerLabel.setMinimumSize(new Dimension(20, 20));
+      pickerLabel.setMinimumSize(UiScale.dim(20, 20));
       pickerLabel.addMouseListener(new MouseAdapter() {
          @Override
          public void mouseClicked(MouseEvent e) {

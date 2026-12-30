@@ -1,7 +1,6 @@
 package org.micromanager.internal.dialogs;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -9,6 +8,7 @@ import javax.swing.JPanel;
 import org.micromanager.Studio;
 import org.micromanager.acquisition.internal.AcquisitionEngine;
 import org.micromanager.internal.MMStudio;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -30,8 +30,8 @@ public final class CustomTimesDialog extends JDialog {
     */
    public CustomTimesDialog(AcquisitionEngine acqEng, Studio gui) {
       this.setModal(true);
-      super.setBounds(50, 50, 500, 450);
-      super.setMinimumSize(new Dimension(400, 300));
+      super.setBounds(50, 50, UiScale.scale(500), UiScale.scale(450));
+      super.setMinimumSize(UiScale.dim(400, 300));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), "CustomDialog");
 
       setTitle("Custom Timepoints Configuration");

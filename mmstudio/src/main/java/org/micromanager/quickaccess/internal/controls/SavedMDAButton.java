@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Dimension;
 import java.awt.Frame;
 import java.awt.Insets;
@@ -35,6 +34,7 @@ import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.GUIUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.TextUtils;
 import org.micromanager.quickaccess.QuickAccessPlugin;
 import org.micromanager.quickaccess.WidgetPlugin;
@@ -77,8 +77,7 @@ public final class SavedMDAButton extends WidgetPlugin implements SciJavaPlugin 
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/film_file@2x.png"));
+      return ScaledIcon.get("/org/micromanager/icons/film_file@2x.png");
    }
 
    @Override
@@ -93,13 +92,13 @@ public final class SavedMDAButton extends WidgetPlugin implements SciJavaPlugin 
       JButton result = new JButton(
             TextUtils.truncateFilename(file.getName(), 15),
             studio_.quickAccess().getCustomIcon(config,
-                  IconLoader.getIcon("/org/micromanager/icons/film_file.png"))) {
+                  ScaledIcon.get("/org/micromanager/icons/film_file.png"))) {
          @Override
          public Dimension getPreferredSize() {
             return QuickAccessPlugin.getPaddedCellSize();
          }
       };
-      result.setFont(GUIUtils.buttonFont);
+      result.setFont(GUIUtils.buttonFont());
       result.setMargin(new Insets(0, 0, 0, 0));
       result.setOpaque(false);
       result.addActionListener(new ActionListener() {

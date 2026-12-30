@@ -54,6 +54,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.ChangeEvent;
 import javax.swing.text.DefaultFormatter;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.MultiStagePosition;
 import org.micromanager.Studio;
 import org.micromanager.alerts.UpdatableAlert;
@@ -77,6 +78,8 @@ import org.micromanager.propertymap.MutablePropertyMapView;
 public class MistFrame extends JFrame {
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
    private final DisplayWindow ourWindow_;
    private final DataProvider ourProvider_;
    private final Font arialSmallFont_;
@@ -103,10 +106,11 @@ public class MistFrame extends JFrame {
    public MistFrame(Studio studio, DisplayWindow ourWindow) {
       super("Mist Plugin for " + ourWindow.getName());
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       ourWindow_ = ourWindow;
       ourProvider_ = ourWindow.getDataProvider();
-      arialSmallFont_ = new Font("Arial", Font.PLAIN, 12);
-      buttonSize_ = new Dimension(70, 21);
+      arialSmallFont_ = ui_.font(Font.PLAIN, 12);
+      buttonSize_ = ui_.dim(70, 21);
       profileSettings_ =
               studio_.profile().getSettings(MistFrame.class);
       channelCheckBoxes_ = new ArrayList<>();
@@ -114,7 +118,7 @@ public class MistFrame extends JFrame {
       super.setLayout(new MigLayout("fill, insets 2, gap 2, flowx"));
 
       JLabel title = new JLabel("Stitch data based on Mist plugin locations");
-      title.setFont(new Font("Arial", Font.BOLD, 14));
+      title.setFont(ui_.font(Font.BOLD, 14));
       super.add(title, "span, alignx center, wrap");
 
       final JLabel mistFileLabel = new JLabel("Mist file: ");

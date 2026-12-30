@@ -22,6 +22,7 @@ package org.micromanager.quickaccess;
 import java.awt.Dimension;
 import javax.swing.ImageIcon;
 import org.micromanager.MMPlugin;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * QuickAccessPlugins are used for controls that can show up in the Quick-
@@ -29,14 +30,32 @@ import org.micromanager.MMPlugin;
  */
 public abstract class QuickAccessPlugin implements MMPlugin {
    /**
-    * The width of a single cell in the Quick-Access Window.
+    * The width of a single cell in the Quick-Access Window at the default
+    * UI size. For the width on screen, use {@link #getCellWidth()}.
     */
    public static final int CELL_WIDTH = 120;
 
    /**
-    * The height of a single cell in the Quick-Access Window.
+    * The height of a single cell in the Quick-Access Window at the default
+    * UI size. For the height on screen, use {@link #getCellHeight()}.
     */
    public static final int CELL_HEIGHT = 50;
+
+   /**
+    * Returns the width in pixels of a single cell in the Quick-Access Window
+    * at the current UI size.
+    */
+   public static int getCellWidth() {
+      return UiScale.scale(CELL_WIDTH);
+   }
+
+   /**
+    * Returns the height in pixels of a single cell in the Quick-Access Window
+    * at the current UI size.
+    */
+   public static int getCellHeight() {
+      return UiScale.scale(CELL_HEIGHT);
+   }
 
    /**
     * Provides a dimension that mostly fills 1 cell in the Quick-Access Window.
@@ -44,7 +63,7 @@ public abstract class QuickAccessPlugin implements MMPlugin {
     * to preserve visual uniformity.
     */
    public static Dimension getPaddedCellSize() {
-      return new Dimension(CELL_WIDTH - 10, CELL_HEIGHT - 10);
+      return UiScale.dim(CELL_WIDTH - 10, CELL_HEIGHT - 10);
    }
 
    /**

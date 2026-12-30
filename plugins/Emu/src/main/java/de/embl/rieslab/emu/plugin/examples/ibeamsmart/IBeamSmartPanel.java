@@ -17,7 +17,6 @@ import de.embl.rieslab.emu.utils.exceptions.UnknownUIParameterException;
 import de.embl.rieslab.emu.utils.exceptions.UnknownUIPropertyException;
 import java.awt.CardLayout;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -29,6 +28,7 @@ import javax.swing.JSlider;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.border.TitledBorder;
+import org.micromanager.ApplicationUiScale;
 
 
 public class IBeamSmartPanel extends ConfigurablePanel {
@@ -65,8 +65,11 @@ public class IBeamSmartPanel extends ConfigurablePanel {
    private JPanel cardFine;
    private String title_;
 
-   public IBeamSmartPanel(String label) {
+   private final ApplicationUiScale ui_;
+
+   public IBeamSmartPanel(String label, final ApplicationUiScale ui) {
       super(label);
+      ui_ = ui;
 
       setupPanel();
    }
@@ -76,12 +79,12 @@ public class IBeamSmartPanel extends ConfigurablePanel {
       border_ = BorderFactory.createTitledBorder(null, title_, TitledBorder.DEFAULT_JUSTIFICATION,
             TitledBorder.DEFAULT_POSITION, null, Color.black);
       this.setBorder(border_);
-      border_.setTitleFont(border_.getTitleFont().deriveFont(Font.BOLD, 12));
+      border_.setTitleFont(border_.getTitleFont().deriveFont(Font.BOLD, ui_.fontSize(12)));
 
       ////////////////////////////////////////////////////////////////////////// set-up components
       // Power text field
       textfieldUserPower_ = new JTextField(String.valueOf(maxPower_));
-      textfieldUserPower_.setPreferredSize(new Dimension(35, 20));
+      textfieldUserPower_.setPreferredSize(ui_.dim(35, 20));
 
       // slider channel 1
       sliderPower_ = new JSlider(JSlider.HORIZONTAL, 0, maxPower_, 0);
@@ -92,13 +95,13 @@ public class IBeamSmartPanel extends ConfigurablePanel {
       // Slider fine b
       sliderFineb_ = new JSlider(JSlider.HORIZONTAL, 0, 100, 0);
 
-      togglebuttonLaserOnOff_ = new TogglePower();
+      togglebuttonLaserOnOff_ = new TogglePower(ui_);
 
       // ext trigger
-      togglebuttonExternalTrigger_ = new ToggleSlider();
+      togglebuttonExternalTrigger_ = new ToggleSlider(ui_);
 
       // Fine enable
-      togglesliderenableFine_ = new ToggleSlider();
+      togglesliderenableFine_ = new ToggleSlider(ui_);
 
       fineaperc_ = new JLabel("100 %");
       finebperc_ = new JLabel("100 %");

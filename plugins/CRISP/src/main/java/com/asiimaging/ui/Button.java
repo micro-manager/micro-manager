@@ -11,6 +11,7 @@ import java.awt.Dimension;
 import java.awt.Font;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.UIManager;
 
 public class Button extends JButton {
 
@@ -54,7 +55,8 @@ public class Button extends JButton {
    }
 
    public void setBoldFont(final int size) {
-      setFont(new Font(Font.SANS_SERIF, Font.BOLD, size));
+      setFont(new Font(Font.SANS_SERIF, Font.BOLD, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * size / 12.0f));
    }
 
    public void registerListener(final Method method) {

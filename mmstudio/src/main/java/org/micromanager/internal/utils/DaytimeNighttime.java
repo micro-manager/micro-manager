@@ -24,6 +24,7 @@
 package org.micromanager.internal.utils;
 
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Window;
 import java.util.HashMap;
@@ -129,21 +130,25 @@ public final class DaytimeNighttime implements ApplicationSkin {
    // the application executes, so better to always request the pointer that 
    // Studio has
    private final Studio studio_;
+   private final DefaultApplicationUiScale uiScale_;
 
    /**
     * Look and Feel controller construtor.
     *
     * @param studio Main API, so far has always been a singleton.
+    * @param uiScale UI scale; kept in line with the profile along with the skin
     * @return instance of the DaytimeNighttime class
     */
-   public static DaytimeNighttime create(Studio studio) {
-      DaytimeNighttime skin = new DaytimeNighttime(studio);
+   public static DaytimeNighttime create(Studio studio,
+                                         DefaultApplicationUiScale uiScale) {
+      DaytimeNighttime skin = new DaytimeNighttime(studio, uiScale);
       skin.loadStoredSkin();
       return skin;
    }
 
-   private DaytimeNighttime(Studio studio) {
+   private DaytimeNighttime(Studio studio, DefaultApplicationUiScale uiScale) {
       studio_ = studio;
+      uiScale_ = uiScale;
       // Possible: make UI to let user set these colors
       background_ = new HashMap<>();
       background_.put(SkinMode.DAY,
@@ -186,6 +191,9 @@ public final class DaytimeNighttime implements ApplicationSkin {
 
    @Override
    public void setSkin(SkinMode mode) {
+      // This method is called whenever a user profile becomes active, so it
+      // is also the place to bring the UI scale in line with the profile.
+      uiScale_.applyStoredFactor();
       setMode(mode, true);
       storeSkin(mode);
    }
@@ -360,6 +368,28 @@ public final class DaytimeNighttime implements ApplicationSkin {
     * custom table that picks up its background based on the current mode.
     */
    public static class Table extends JTable {
+      // Row height last chosen by fitRowHeightToFont(); 0 if none yet.
+      private int autoRowHeight_;
+
+      @Override
+      public void setFont(Font font) {
+         super.setFont(font);
+         fitRowHeightToFont();
+      }
+
+      // JTable keeps a fixed pixel row height regardless of its font.
+      private void fitRowHeightToFont() {
+         Font font = getFont();
+         if (font == null || (autoRowHeight_ != 0 && getRowHeight() != autoRowHeight_)) {
+            // No font yet, or a caller chose its own row height.
+            return;
+         }
+         int lafRowHeight = UIManager.getInt("Table.rowHeight");
+         autoRowHeight_ = Math.max(UiScale.scale(lafRowHeight > 0 ? lafRowHeight : 16),
+               getFontMetrics(font).getHeight());
+         setRowHeight(autoRowHeight_);
+      }
+
       public Table() {
          super();
          validateColors();

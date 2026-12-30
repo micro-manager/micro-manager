@@ -22,6 +22,7 @@ package org.micromanager.acquisition.internal;
 import javax.swing.ImageIcon;
 import org.micromanager.Studio;
 import org.micromanager.internal.MMStudio;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.scijava.plugin.Plugin;
 import org.scijava.plugin.SciJavaPlugin;
 
@@ -36,8 +37,7 @@ public final class DefaultMDAPlugin implements AcquisitionDialogPlugin, SciJavaP
    public ImageIcon getIcon() {
       // This icon based on the public-domain icon at
       // https://openclipart.org/detail/2757/movie-tape
-      return new ImageIcon(getClass().getClassLoader().getResource(
-            "org/micromanager/icons/film.png"));
+      return ScaledIcon.get("/org/micromanager/icons/film.png");
    }
 
    @Override

@@ -21,7 +21,6 @@
 package org.micromanager.internal.utils;
 
 import java.awt.BorderLayout;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Toolkit;
@@ -190,7 +189,7 @@ public final class PropertySelectionDialog extends JDialog {
 
       // Scroll pane for main content
       JScrollPane scrollPane = new JScrollPane(mainPanel);
-      scrollPane.setPreferredSize(new Dimension(450, 400));
+      scrollPane.setPreferredSize(UiScale.dim(450, 400));
       scrollPane.getVerticalScrollBar().setUnitIncrement(16);
       add(scrollPane, BorderLayout.CENTER);
 

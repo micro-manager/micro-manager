@@ -23,6 +23,7 @@ import org.micromanager.PositionList;
 import org.micromanager.Studio;
 import org.micromanager.events.NewPositionListEvent;
 import org.micromanager.events.internal.InternalShutdownCommencingEvent;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * The MMPositionListDlg class extends PositionListDlg to be used as the singleton
@@ -65,6 +66,8 @@ public final class MMPositionListDlg extends PositionListDlg {
       int axisCol0Width = axisTable_.getColumnModel().getColumn(0).getWidth();
       studio_.profile().getSettings(PositionListDlg.class).putInteger(AXIS_COL0_WIDTH,
             axisCol0Width);
+      studio_.profile().getSettings(PositionListDlg.class).putFloat(COL0_WIDTH_UI_SCALE,
+            UiScale.getFactor());
    }
 
    /**

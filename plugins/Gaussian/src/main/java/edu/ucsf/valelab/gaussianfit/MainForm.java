@@ -79,6 +79,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.UserProfile;
 import org.micromanager.data.Coords;
@@ -128,6 +129,8 @@ public class MainForm extends JFrame {
    public static boolean WINDOWOPEN = false;
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
 
    // Store values of dropdown menus:
    private FindLocalMaxima.FilterType preFilterType_ = FindLocalMaxima.FilterType.NONE;
@@ -197,6 +200,7 @@ public class MainForm extends JFrame {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       int nrThreads = ij.Prefs.getThreads();
       if (nrThreads > 8) {
          nrThreads = 8;
@@ -354,10 +358,10 @@ public class MainForm extends JFrame {
 
       fitAllButton_ = new JButton();
 
-      final Font gFont = new Font("Lucida Grande", 0, 10);
-      final Dimension textFieldDim = new Dimension(57, 20);
-      final Dimension dropDownSize = new Dimension(90, 20);
-      final Dimension dropDownSizeMax = new Dimension(120, 20);
+      final Font gFont = ui_.font(0, 10);
+      final Dimension textFieldDim = ui_.dim(57, 20);
+      final Dimension dropDownSize = ui_.dim(90, 20);
+      final Dimension dropDownSizeMax = ui_.dim(120, 20);
       final String indent = "gapleft 20px";
 
       addWindowListener(new java.awt.event.WindowAdapter() {

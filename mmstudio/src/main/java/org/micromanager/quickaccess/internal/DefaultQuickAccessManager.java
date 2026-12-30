@@ -19,7 +19,6 @@
 
 package org.micromanager.quickaccess.internal;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.base.Charsets;
 import com.google.common.eventbus.Subscribe;
 import com.google.common.io.Files;
@@ -48,6 +47,7 @@ import org.micromanager.Studio;
 import org.micromanager.events.StartupCompleteEvent;
 import org.micromanager.events.internal.InternalShutdownCommencingEvent;
 import org.micromanager.internal.utils.NumberUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.ScreenImage;
 import org.micromanager.quickaccess.QuickAccessManager;
 import org.micromanager.quickaccess.QuickAccessPlugin;
@@ -191,7 +191,7 @@ public final class DefaultQuickAccessManager implements QuickAccessManager {
                String iconPath = json.getString(ICON_PATH);
                try {
                   Image image = ImageIO.read(new File(iconPath));
-                  return new ImageIcon(image);
+                  return ScaledIcon.of(image);
                } catch (IOException e) {
                   studio_.logs().showError(e, "Unable to find image at " + iconPath);
                }
@@ -202,7 +202,7 @@ public final class DefaultQuickAccessManager implements QuickAccessManager {
                return createSwatch(color, QuickAccessPlugin.CELL_HEIGHT - 16);
             case JAR_ICON:
                // Load the icon from our jar.
-               return IconLoader.getIcon("/org/micromanager/icons/"
+               return ScaledIcon.get("/org/micromanager/icons/"
                         + json.getString(ICON_PATH) + ".png");
             default:
                studio_.logs().logError("Unsupported icon type " + iconType);
@@ -245,7 +245,7 @@ public final class DefaultQuickAccessManager implements QuickAccessManager {
       tmp.setOpaque(true);
       tmp.setSize(new Dimension(size, size));
       tmp.setBorder(BorderFactory.createLineBorder(Color.BLACK));
-      return new ImageIcon(ScreenImage.createImage(tmp));
+      return ScaledIcon.of(ScreenImage.createImage(tmp));
    }
 
    /**

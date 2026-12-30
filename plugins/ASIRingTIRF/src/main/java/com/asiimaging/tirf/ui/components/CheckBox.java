@@ -10,6 +10,7 @@ package com.asiimaging.tirf.ui.components;
 import java.awt.Font;
 import javax.swing.JCheckBox;
 import javax.swing.SwingConstants;
+import javax.swing.UIManager;
 
 public class CheckBox extends JCheckBox {
 
@@ -18,14 +19,16 @@ public class CheckBox extends JCheckBox {
 
    public CheckBox(String text, int fontSize, boolean defaultState) {
       super(text, defaultState);
-      setFont(new Font(Font.MONOSPACED, Font.PLAIN, fontSize));
+      setFont(new Font(Font.MONOSPACED, Font.PLAIN, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * fontSize / 12.0f));
       setHorizontalTextPosition(LEFT);
       setFocusPainted(false);
    }
 
    public CheckBox(String text, int fontSize, boolean defaultState, int constant) {
       super(text, defaultState);
-      setFont(new Font(Font.MONOSPACED, Font.PLAIN, fontSize));
+      setFont(new Font(Font.MONOSPACED, Font.PLAIN, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * fontSize / 12.0f));
       setHorizontalTextPosition(constant);
       setFocusPainted(false);
    }

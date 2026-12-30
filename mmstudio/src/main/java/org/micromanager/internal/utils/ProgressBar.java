@@ -74,7 +74,8 @@ public final class ProgressBar extends JPanel {
       if (iconUrl != null) {
          frame_.setIconImage(java.awt.Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
-      frame_.setBounds(0, 0, 250 + 12 * windowName_.length(), 110);
+      frame_.setBounds(0, 0, UiScale.scale(250 + 12 * windowName_.length()),
+            UiScale.scale(110));
 
       progressBar_ = new JProgressBar(start_, end_);
       progressBar_.setValue(0);

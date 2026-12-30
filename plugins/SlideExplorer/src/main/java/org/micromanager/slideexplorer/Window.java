@@ -17,6 +17,7 @@ import java.awt.event.ComponentEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowEvent;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.internal.utils.JavaUtils;
 
 
@@ -31,8 +32,11 @@ public class Window extends ImageWindow {
    private final ControlButtonsPanel cbp_;
    private KeyAdapter universalKeyAdapter_;
 
-   Window(ImagePlus imgp, ImageCanvas cvs, Display display) {
+   private final ApplicationUiScale ui_;
+
+   Window(ImagePlus imgp, ImageCanvas cvs, Display display, final ApplicationUiScale ui) {
       super(imgp, cvs);
+      ui_ = ui;
       display_ = display;
       cvs_ = (Canvas) cvs;
 
@@ -45,11 +49,11 @@ public class Window extends ImageWindow {
       });
       setLayout(null);
 
-      zcp_ = new ZoomControlPanel(display_);
+      zcp_ = new ZoomControlPanel(display_, ui_);
       add(zcp_);
 
 
-      cbp_ = new ControlButtonsPanel(display_);
+      cbp_ = new ControlButtonsPanel(display_, ui_);
       add(cbp_);
 
       positionControls();
@@ -78,8 +82,11 @@ public class Window extends ImageWindow {
 
    public void positionControls() {
       Rectangle winBounds = this.getBounds();
-      zcp_.setBounds(winBounds.width - 150, winBounds.height - 37, 150, 32);
-      cbp_.setBounds(0, winBounds.height - 37, 785, 32);
+      final int height = ui_.scale(32);
+      final int y = winBounds.height - ui_.scale(37);
+      final int zoomWidth = ui_.scale(150);
+      zcp_.setBounds(winBounds.width - zoomWidth, y, zoomWidth, height);
+      cbp_.setBounds(0, y, ui_.scale(785), height);
    }
 
    public void paint(Graphics g) {

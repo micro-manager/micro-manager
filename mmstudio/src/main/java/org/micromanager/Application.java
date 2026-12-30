@@ -149,6 +149,15 @@ public interface Application {
    ApplicationSkin getApplicationSkin();
 
    /**
+    * Provides access to the size of the user interface: the scale factor
+    * chosen by the user, and the means to make fonts, component sizes and
+    * icons follow it.
+    *
+    * @return ApplicationUiScale instance.
+    */
+   ApplicationUiScale uiScale();
+
+   /**
     * Shows a background window, that hides potentially cluttered desktops and
     * provides a better look for the application.
     */

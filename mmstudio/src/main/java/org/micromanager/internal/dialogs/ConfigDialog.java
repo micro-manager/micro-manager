@@ -65,6 +65,7 @@ import org.micromanager.internal.utils.PropertyValueCellRenderer;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.ShowFlags;
 import org.micromanager.internal.utils.ShowFlagsPanel;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * A base class from which GroupEditor and PresetEditor are derived.
@@ -194,8 +195,8 @@ public abstract class ConfigDialog extends JDialog {
    }
 
    protected void initializeWidgets() {
-      final Font plain = new Font("Arial", Font.PLAIN, 12);
-      final Font bold = new Font("Arial", Font.BOLD, 12);
+      final Font plain = UiScale.font(Font.PLAIN, 12);
+      final Font bold = UiScale.font(Font.BOLD, 12);
 
       if (showFlagsPanelVisible_) {
          flags_.load(ConfigDialog.class);
@@ -223,7 +224,7 @@ public abstract class ConfigDialog extends JDialog {
 
       nameField_ = new JTextField();
       nameField_.setFont(plain);
-      // nameField_.setFont(new Font("Arial", Font.BOLD, 16));
+      // nameField_.setFont(UiScale.font(Font.BOLD, 16));
       // should consider increasing font size for entry field for readability,
       // but would want to do it in multiple places for consistency
       nameField_.setText(initName_);
@@ -277,7 +278,7 @@ public abstract class ConfigDialog extends JDialog {
 
    public void initializePropertyTable() {
       JScrollPane scrollPane = new JScrollPane();
-      scrollPane.setFont(new Font("Arial", Font.PLAIN, 10));
+      scrollPane.setFont(UiScale.font(Font.PLAIN, 10));
       scrollPane.setBorder(new BevelBorder(BevelBorder.LOWERED));
       int extraWidth = scrollPane.getVerticalScrollBar().getPreferredSize().width;
       add(scrollPane, "flowy, span, growx, growy, push, width pref+" + extraWidth + "px");
@@ -289,16 +290,16 @@ public abstract class ConfigDialog extends JDialog {
       table_.setModel(data_);
 
       if (numColumns_ == 3) {
-         table_.addColumn(new TableColumn(0, 200,
+         table_.addColumn(new TableColumn(0, UiScale.scale(200),
                new PropertyNameCellRenderer(studio_), null));
-         table_.addColumn(new TableColumn(1, 75,
+         table_.addColumn(new TableColumn(1, UiScale.scale(75),
                new PropertyUsageCellRenderer(studio_), new PropertyUsageCellEditor()));
-         table_.addColumn(new TableColumn(2, 200,
+         table_.addColumn(new TableColumn(2, UiScale.scale(200),
                new PropertyValueCellRenderer(studio_), new PropertyValueCellEditor(true)));
       } else if (numColumns_ == 2) {
-         table_.addColumn(new TableColumn(0, 200,
+         table_.addColumn(new TableColumn(0, UiScale.scale(200),
                new PropertyNameCellRenderer(studio_), null));
-         table_.addColumn(new TableColumn(1, 200,
+         table_.addColumn(new TableColumn(1, UiScale.scale(200),
                new PropertyValueCellRenderer(studio_), new PropertyValueCellEditor(false)));
       }
    }

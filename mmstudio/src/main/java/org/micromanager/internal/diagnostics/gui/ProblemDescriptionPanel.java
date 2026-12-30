@@ -13,6 +13,7 @@ package org.micromanager.internal.diagnostics.gui;
 
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import org.micromanager.internal.utils.UiScale;
 
 class ProblemDescriptionPanel extends javax.swing.JPanel {
    private final ProblemReportController controller_;
@@ -38,10 +39,7 @@ class ProblemDescriptionPanel extends javax.swing.JPanel {
 
    private JTextArea makeDescriptionTextArea() {
       final JTextArea textArea = new JTextArea();
-      textArea.setFont(new java.awt.Font(
-            java.awt.Font.MONOSPACED,
-            java.awt.Font.PLAIN,
-            12));
+      textArea.setFont(UiScale.font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12));
       textArea.setLineWrap(true);
       textArea.setWrapStyleWord(true);
 

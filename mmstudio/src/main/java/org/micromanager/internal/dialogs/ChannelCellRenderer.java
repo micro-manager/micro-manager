@@ -31,6 +31,7 @@ public final class ChannelCellRenderer extends JLabel implements TableCellRender
                                                   int rowIndex, int colIndex) {
 
       this.setEnabled(table.isEnabled());
+      setFont(table.getFont());
       colIndex = table.convertColumnIndexToModel(colIndex);
       setOpaque(false);
 

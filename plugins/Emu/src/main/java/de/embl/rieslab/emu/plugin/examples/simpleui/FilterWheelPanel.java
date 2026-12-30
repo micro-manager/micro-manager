@@ -13,6 +13,7 @@ import java.awt.Insets;
 import javax.swing.ButtonGroup;
 import javax.swing.JToggleButton;
 import javax.swing.border.TitledBorder;
+import org.micromanager.ApplicationUiScale;
 
 
 public class FilterWheelPanel extends ConfigurablePanel {
@@ -36,8 +37,11 @@ public class FilterWheelPanel extends ConfigurablePanel {
    private JToggleButton tglbtnFilter4;
    private JToggleButton tglbtnFilter3;
 
-   public FilterWheelPanel(String label) {
+   private final ApplicationUiScale ui_;
+
+   public FilterWheelPanel(String label, final ApplicationUiScale ui) {
       super(label);
+      ui_ = ui;
       initComponents();
    }
 
@@ -47,44 +51,45 @@ public class FilterWheelPanel extends ConfigurablePanel {
 
       // except this bit, introduced to make the title in bold
       ((TitledBorder) this.getBorder()).setTitleFont(
-            ((TitledBorder) this.getBorder()).getTitleFont().deriveFont(Font.BOLD, 12));
+            ((TitledBorder) this.getBorder()).getTitleFont().deriveFont(Font.BOLD,
+                  ui_.fontSize(12)));
 
       setLayout(new GridLayout(1, 0, 0, 0));
 
       tglbtnFilter = new JToggleButton("Filter 1");
       buttonGroup.add(tglbtnFilter);
       tglbtnFilter.setMargin(new Insets(2, 2, 2, 2));
-      tglbtnFilter.setFont(new Font("Tahoma", Font.BOLD, 12));
+      tglbtnFilter.setFont(ui_.font(Font.BOLD, 12));
       add(tglbtnFilter);
 
       tglbtnFilter1 = new JToggleButton("Filter 2");
       buttonGroup.add(tglbtnFilter1);
       tglbtnFilter1.setMargin(new Insets(2, 2, 2, 2));
-      tglbtnFilter1.setFont(new Font("Tahoma", Font.BOLD, 12));
+      tglbtnFilter1.setFont(ui_.font(Font.BOLD, 12));
       add(tglbtnFilter1);
 
       tglbtnFilter2 = new JToggleButton("Filter 3");
       buttonGroup.add(tglbtnFilter2);
       tglbtnFilter2.setMargin(new Insets(2, 2, 2, 2));
-      tglbtnFilter2.setFont(new Font("Tahoma", Font.BOLD, 12));
+      tglbtnFilter2.setFont(ui_.font(Font.BOLD, 12));
       add(tglbtnFilter2);
 
       tglbtnFilter3 = new JToggleButton("Filter 4");
       buttonGroup.add(tglbtnFilter3);
       tglbtnFilter3.setMargin(new Insets(2, 2, 2, 2));
-      tglbtnFilter3.setFont(new Font("Tahoma", Font.BOLD, 12));
+      tglbtnFilter3.setFont(ui_.font(Font.BOLD, 12));
       add(tglbtnFilter3);
 
       tglbtnFilter4 = new JToggleButton("Filter 5");
       buttonGroup.add(tglbtnFilter4);
       tglbtnFilter4.setMargin(new Insets(2, 2, 2, 2));
-      tglbtnFilter4.setFont(new Font("Tahoma", Font.BOLD, 12));
+      tglbtnFilter4.setFont(ui_.font(Font.BOLD, 12));
       add(tglbtnFilter4);
 
       tglbtnFilter5 = new JToggleButton("Filter 6");
       buttonGroup.add(tglbtnFilter5);
       tglbtnFilter5.setMargin(new Insets(2, 2, 2, 2));
-      tglbtnFilter5.setFont(new Font("Tahoma", Font.BOLD, 12));
+      tglbtnFilter5.setFont(ui_.font(Font.BOLD, 12));
       add(tglbtnFilter5);
    }
 

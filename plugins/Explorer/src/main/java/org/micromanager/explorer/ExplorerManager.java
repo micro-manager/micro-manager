@@ -3646,7 +3646,7 @@ public class ExplorerManager {
          return;
       }
       if (refineZMapFrame_ == null) {
-         refineZMapFrame_ = new RefineZMapFrame(this, refineZFrame_);
+         refineZMapFrame_ = new RefineZMapFrame(this, refineZFrame_, studio_.app().uiScale());
       }
       refineZMapFrame_.setVisible(true);
       updateRefineZMap();

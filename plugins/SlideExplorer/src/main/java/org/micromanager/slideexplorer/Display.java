@@ -11,6 +11,7 @@ import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.imageanalysis.ImageUtils;
 import org.micromanager.slideexplorer.Hub.ModeManager;
@@ -30,7 +31,10 @@ public class Display {
    private Coordinates coords_;
    private boolean windowExists_ = true;
 
-   public Display(Hub hub, int imageType, int width, int height) {
+   private final ApplicationUiScale ui_;
+
+   public Display(Hub hub, int imageType, int width, int height, final ApplicationUiScale ui) {
+      ui_ = ui;
       hub_ = hub;
       if (IJ.getInstance() != null) {
          IJ.setTool("hand");
@@ -42,7 +46,7 @@ public class Display {
 
       cvs_ = new Canvas(this, imgp_);
 
-      win_ = new Window(imgp_, (ImageCanvas) cvs_, this);
+      win_ = new Window(imgp_, (ImageCanvas) cvs_, this, ui_);
       win_.addWindowListener(new WindowAdapter() {
          @Override
          public void windowClosing(WindowEvent e) {

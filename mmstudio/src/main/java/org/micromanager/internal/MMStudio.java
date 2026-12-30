@@ -93,6 +93,7 @@ import org.micromanager.internal.navigation.UiMovesStageManager;
 import org.micromanager.internal.pluginmanagement.DefaultPluginManager;
 import org.micromanager.internal.script.ScriptPanel;
 import org.micromanager.internal.utils.DaytimeNighttime;
+import org.micromanager.internal.utils.DefaultApplicationUiScale;
 import org.micromanager.internal.utils.DefaultAutofocusManager;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.GUIUtils;
@@ -100,6 +101,7 @@ import org.micromanager.internal.utils.HotKeys;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.UIMonitor;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WaitDialog;
 import org.micromanager.profile.internal.UserProfileAdmin;
 import org.micromanager.profile.internal.gui.HardwareConfigurationManager;
@@ -196,6 +198,7 @@ public final class MMStudio implements Studio {
       }
       try {
          JavaUtils.setPlatformLookAndFeel();
+         UiScale.applyFromSystemProperty();
          new MMStudio(false, profileNameAutoStart);
       } catch (ClassNotFoundException
             | IllegalAccessException
@@ -283,8 +286,9 @@ public final class MMStudio implements Studio {
       compatibility_ = new DefaultCompatibilityInterface(studio_);
 
       // Essential GUI settings in preparation of the intro dialog
-      ApplicationSkin daytimeNighttimeManager = DaytimeNighttime.create(studio_);
-      defaultApplication_ = new DefaultApplication(studio_, daytimeNighttimeManager);
+      DefaultApplicationUiScale uiScale = DefaultApplicationUiScale.create(studio_);
+      ApplicationSkin daytimeNighttimeManager = DaytimeNighttime.create(studio_, uiScale);
+      defaultApplication_ = new DefaultApplication(studio_, daytimeNighttimeManager, uiScale);
 
       // Start loading plugins in the background
       // Note: plugin constructors should not expect a fully constructed Studio!

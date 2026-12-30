@@ -26,9 +26,10 @@ import java.awt.Toolkit;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.Icon;
-import javax.swing.ImageIcon;
 import javax.swing.JFrame;
 import mmcorej.StrVector;
+import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.PropertyMap;
 import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
@@ -59,12 +60,15 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
                FlipperProcessor.R90, FlipperProcessor.R180, FlipperProcessor.R270});
    private static final String EXAMPLE_ICON_PATH =
          "/org/micromanager/icons/R.png";
-   private static final Icon EXAMPLE_ICON = IconLoader.getIcon(EXAMPLE_ICON_PATH);
 
    private final int frameXPos_ = 300;
    private final int frameYPos_ = 300;
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
+
+   private final Icon exampleIcon_;
    private final MutablePropertyMapView defaults_;
    private final String selectedCamera_;
 
@@ -77,6 +81,8 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
 
    public FlipperConfigurator(Studio studio, PropertyMap settings) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
+      exampleIcon_ = ui_.icon(Studio.class.getResource(EXAMPLE_ICON_PATH));
       defaults_ = studio_.profile().getSettings(this.getClass());
       initComponents();
       selectedCamera_ = settings.getString("camera",
@@ -147,8 +153,6 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
 
       setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
       setTitle("Image Flipper");
-      setBounds(new java.awt.Rectangle(300, 300, 150, 150));
-      setMinimumSize(new java.awt.Dimension(200, 200));
       setResizable(false);
 
       mirrorCheckBox_.setText("Mirror");
@@ -159,9 +163,9 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
          }
       });
 
-      exampleImageSource_.setIcon(EXAMPLE_ICON);
+      exampleImageSource_.setIcon(exampleIcon_);
 
-      exampleImageTarget_.setIcon(EXAMPLE_ICON);
+      exampleImageTarget_.setIcon(exampleIcon_);
 
       cameraComboBox_.addActionListener(new java.awt.event.ActionListener() {
          @Override
@@ -181,70 +185,13 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
 
       jLabel1.setText("Rotate");
 
-      javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
-      getContentPane().setLayout(layout);
-      layout.setHorizontalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                  .addGroup(layout.createSequentialGroup()
-                        .addContainerGap()
-                        .addGroup(
-                              layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addGroup(layout.createSequentialGroup()
-                                          .addGroup(layout.createParallelGroup(
-                                                      javax.swing.GroupLayout.Alignment.TRAILING)
-                                                .addComponent(cameraComboBox_,
-                                                      javax.swing.GroupLayout.Alignment.LEADING, 0,
-                                                      153, Short.MAX_VALUE)
-                                                .addGroup(layout.createSequentialGroup()
-                                                      .addComponent(exampleImageSource_,
-                                                            javax.swing.GroupLayout.DEFAULT_SIZE,
-                                                            70, Short.MAX_VALUE)
-                                                      .addGap(18, 18, 18)
-                                                      .addComponent(exampleImageTarget_,
-                                                            javax.swing.GroupLayout.PREFERRED_SIZE,
-                                                            65,
-                                                            javax.swing.GroupLayout.PREFERRED_SIZE))
-                                                .addGroup(layout.createSequentialGroup()
-                                                      .addComponent(jLabel1)
-                                                      .addPreferredGap(
-                            javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                                                      .addComponent(rotateComboBox_,
-                                                            javax.swing.GroupLayout.PREFERRED_SIZE,
-                                                            javax.swing.GroupLayout.DEFAULT_SIZE,
-                                   javax.swing.GroupLayout.PREFERRED_SIZE)))
-                                          .addGap(38, 38, 38))
-                                    .addGroup(layout.createSequentialGroup()
-                                          .addComponent(mirrorCheckBox_)
-                                          .addContainerGap(121, Short.MAX_VALUE))))
-      );
-      layout.setVerticalGroup(
-            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
-                  .addGroup(javax.swing.GroupLayout.Alignment.TRAILING,
-                        layout.createSequentialGroup()
-                              .addGap(11, 11, 11)
-                              .addComponent(cameraComboBox_, javax.swing.GroupLayout.PREFERRED_SIZE,
-                                    javax.swing.GroupLayout.DEFAULT_SIZE,
-                                    javax.swing.GroupLayout.PREFERRED_SIZE)
-                              .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                              .addGroup(layout.createParallelGroup(
-                                          javax.swing.GroupLayout.Alignment.LEADING)
-                                    .addComponent(exampleImageTarget_,
-                                          javax.swing.GroupLayout.DEFAULT_SIZE, 54, Short.MAX_VALUE)
-                                    .addComponent(exampleImageSource_,
-                                          javax.swing.GroupLayout.DEFAULT_SIZE, 54,
-                                          Short.MAX_VALUE))
-                              .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.UNRELATED)
-                              .addComponent(mirrorCheckBox_)
-                              .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                              .addGroup(layout.createParallelGroup(
-                                          javax.swing.GroupLayout.Alignment.BASELINE)
-                                    .addComponent(rotateComboBox_,
-                                          javax.swing.GroupLayout.PREFERRED_SIZE,
-                                          javax.swing.GroupLayout.DEFAULT_SIZE,
-                                          javax.swing.GroupLayout.PREFERRED_SIZE)
-                                    .addComponent(jLabel1))
-                              .addGap(25, 25, 25))
-      );
+      getContentPane().setLayout(new MigLayout("insets 11 12 25 38"));
+      getContentPane().add(cameraComboBox_, "growx, wmin 153, wrap");
+      getContentPane().add(exampleImageSource_, "split 2, w 70, h 54, gapright 18");
+      getContentPane().add(exampleImageTarget_, "w 65, h 54, wrap unrel");
+      getContentPane().add(mirrorCheckBox_, "wrap");
+      getContentPane().add(jLabel1, "split 2, gapright unrel");
+      getContentPane().add(rotateComboBox_);
 
       pack();
    }
@@ -325,7 +272,7 @@ public class FlipperConfigurator extends JFrame implements ProcessorConfigurator
       testImage = FlipperProcessor.transformImage(studio_, testImage,
             getMirror(), getRotate());
       exampleImageTarget_.setIcon(
-            new ImageIcon(studio_.data().ij().createProcessor(testImage).createImage()));
+            ui_.icon(studio_.data().ij().createProcessor(testImage).createImage()));
    }
 
 

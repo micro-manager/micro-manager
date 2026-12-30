@@ -1,9 +1,7 @@
 package org.micromanager.hcs;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.FocusEvent;
@@ -31,6 +29,7 @@ import javax.swing.SwingConstants;
 import javax.swing.border.LineBorder;
 import mmcorej.CMMCore;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.MultiStagePosition;
 import org.micromanager.PositionList;
 import org.micromanager.StagePosition;
@@ -75,6 +74,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
    private final SBSPlate plate_;
    private final PlatePanel platePanel_;
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    private final Point2D.Double xyStagePos_;
    private Point2D.Double offset_;
    private boolean isCalibratedXY_ = false;
@@ -154,8 +154,9 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
    public SiteGenerator(Studio studio) {
       super();
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       
-      super.setMinimumSize(new Dimension(815, 600));
+      super.setMinimumSize(ui_.dim(815, 600));
       super.addWindowListener(new WindowAdapter() {
          @Override
          public void windowClosing(final WindowEvent e) {
@@ -186,7 +187,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
               getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 1000, 640);
+      super.setBounds(100, 100, ui_.scale(1000), ui_.scale(640));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       platePanel_ = new PlatePanel(plate_, null, this, studio_);
@@ -223,7 +224,8 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(moveStage_);
 
       final JLabel ctrlClickHint = new JLabel("Ctrl-click to Move");
-      ctrlClickHint.setFont(ctrlClickHint.getFont().deriveFont(java.awt.Font.ITALIC, 10f));
+      ctrlClickHint.setFont(ctrlClickHint.getFont().deriveFont(
+            java.awt.Font.ITALIC, ui_.fontSize(10f)));
       sidebar.add(ctrlClickHint, "alignx center");
 
       final JLabel plateFormatLabel = new JLabel();
@@ -408,12 +410,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(visitOrderBetweenWells_, "growx");
 
       final JButton refreshButton = new JButton("Refresh",
-            IconLoader.getIcon("/org/micromanager/icons/arrow_refresh.png"));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/arrow_refresh.png")));
       refreshButton.addActionListener((final ActionEvent e) -> regenerate());
       sidebar.add(refreshButton, "growx, gaptop 14");
 
       final JButton calibrateXyButton = new JButton("Calibrate XY...",
-            IconLoader.getIcon("/org/micromanager/icons/cog.png"));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/cog.png")));
       calibrateXyButton.addActionListener((final ActionEvent e) -> calibrateXY());
       sidebar.add(calibrateXyButton, "growx");
 
@@ -425,7 +427,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       overWriteMMList_.setSelected(true);
 
       final JButton setPositionListButton = new JButton("Build MM List",
-            IconLoader.getIcon("/org/micromanager/icons/table.png"));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/table.png")));
       setPositionListButton.addActionListener((final ActionEvent e) -> {
          if (!isCalibratedXY_) {
             studio_.logs().showMessage("Calibrate XY first");
@@ -443,12 +445,12 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
       sidebar.add(chckbxThreePt_, "gaptop 14");
 
       JButton btnMarkPt = new JButton("Mark Point",
-            IconLoader.getIcon("/org/micromanager/icons/plus.png"));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/plus.png")));
       btnMarkPt.addActionListener((ActionEvent arg0) -> markOnePoint());
       sidebar.add(btnMarkPt, "growx");
 
       JButton btnSetThreePt = new JButton("Set 3-Point List",
-            IconLoader.getIcon("/org/micromanager/icons/asterisk_orange.png"));
+            ui_.icon(Studio.class.getResource("/org/micromanager/icons/asterisk_orange.png")));
       btnSetThreePt.addActionListener((ActionEvent e) -> setThreePoint());
       sidebar.add(btnSetThreePt, "growx");
       
@@ -464,7 +466,7 @@ public class SiteGenerator extends JFrame implements ParentPlateGUI {
 
       JButton btnAbout = new JButton("About...");
       btnAbout.addActionListener((ActionEvent e) -> {
-         HCSAbout dlgAbout = new HCSAbout(SiteGenerator.this);
+         HCSAbout dlgAbout = new HCSAbout(SiteGenerator.this, ui_);
          dlgAbout.setVisible(true);
       });
       sidebar.add(btnAbout, "growx, gaptop 14");

@@ -40,6 +40,7 @@ import javax.swing.JTextField;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
 import org.micromanager.data.ProcessorConfigurator;
@@ -74,6 +75,8 @@ public class RatioImagingFrame extends JFrame implements ProcessorConfigurator {
    private static final String[] IMAGESUFFIXES = {"tif", "tiff", "jpg", "png"};
 
    private final Studio studio_;
+
+   private final ApplicationUiScale ui_;
    private final JComboBox<String> ch1Combo_;
    private final JComboBox<String> ch2Combo_;
    private final MutablePropertyMapView settings_;
@@ -91,6 +94,7 @@ public class RatioImagingFrame extends JFrame implements ProcessorConfigurator {
     */
    public RatioImagingFrame(PropertyMap configuratorSettings, Studio studio) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       settings_ = studio_.profile().getSettings(this.getClass());
       copySettings(settings_, configuratorSettings);
       pluginUtilities_ = new PluginUtilities(studio_);
@@ -240,8 +244,8 @@ public class RatioImagingFrame extends JFrame implements ProcessorConfigurator {
            final JTextField backgroundField, MutablePropertyMapView settings, 
            String prefKey) {
       final JButton button = new JButton();
-      Font arialSmallFont = new Font("Arial", Font.PLAIN, 12);
-      Dimension buttonSize = new Dimension(40, 21);
+      Font arialSmallFont = ui_.font(Font.PLAIN, 12);
+      Dimension buttonSize = ui_.dim(40, 21);
       button.setPreferredSize(buttonSize);
       button.setMinimumSize(buttonSize);
       button.setFont(arialSmallFont);

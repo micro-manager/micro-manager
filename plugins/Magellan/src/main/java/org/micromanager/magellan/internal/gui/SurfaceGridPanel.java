@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import javax.swing.JOptionPane;
 import javax.swing.event.ListSelectionEvent;
 import javax.swing.event.ListSelectionListener;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.magellan.internal.coordinates.NoPositionsDefinedYetException;
 import org.micromanager.magellan.internal.magellanacq.MagellanAcqUIAndStorage;
 import org.micromanager.magellan.internal.surfacesandregions.MultiPosGrid;
@@ -31,10 +32,14 @@ public class SurfaceGridPanel extends javax.swing.JPanel implements
    private MagellanAcqUIAndStorage manager_;
    private boolean active_ = true;
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Creates new form SurfaceGridPanel.
     */
-   public SurfaceGridPanel(MagellanAcqUIAndStorage manager, NDViewer disp) {
+   public SurfaceGridPanel(MagellanAcqUIAndStorage manager, NDViewer disp,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       manager_ = manager;
       display_ = disp;
       initComponents();
@@ -55,8 +60,8 @@ public class SurfaceGridPanel extends javax.swing.JPanel implements
       surfaceGridTable_.getSelectionModel()
             .addListSelectionListener(surfaceTableListSelectionListener_);
       //Table column widths
-      surfaceGridTable_.getColumnModel().getColumn(0).setMaxWidth(40); //show column
-      surfaceGridTable_.getColumnModel().getColumn(1).setMaxWidth(120); //type column
+      surfaceGridTable_.getColumnModel().getColumn(0).setMaxWidth(ui_.scale(40)); //show column
+      surfaceGridTable_.getColumnModel().getColumn(1).setMaxWidth(ui_.scale(120)); //type column
       //So it is initialized correctly when surfaces are already present
       updateSurfaceGridSelection();
    }

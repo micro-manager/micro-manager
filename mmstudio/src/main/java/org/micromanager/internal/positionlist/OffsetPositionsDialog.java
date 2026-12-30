@@ -19,7 +19,6 @@
 
 package org.micromanager.internal.positionlist;
 
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.util.ArrayList;
 import javax.swing.JButton;
@@ -33,6 +32,7 @@ import mmcorej.DeviceType;
 import mmcorej.StrVector;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -75,7 +75,7 @@ class OffsetPositionsDialog extends JDialog {
 
       JLabel label = new JLabel("<html><p>Add "
             + "offsets to the currently-selected stage positions.</p></html>");
-      label.setPreferredSize(new Dimension(300, 20));
+      label.setPreferredSize(UiScale.dim(300, 20));
       add(label, "span 4, align center, wrap");
 
       // Add a menu to select a positioner, and then a panel which will

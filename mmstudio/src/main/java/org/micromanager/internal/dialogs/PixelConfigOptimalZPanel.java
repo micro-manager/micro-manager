@@ -8,6 +8,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.internal.utils.UiScale;
 
 public class PixelConfigOptimalZPanel extends JPanel {
    private static final int PRECISION = 5;
@@ -17,8 +18,8 @@ public class PixelConfigOptimalZPanel extends JPanel {
    public PixelConfigOptimalZPanel() {
       super(new MigLayout("align center, flowx"));
 
-      final Font plain = new Font("Arial", Font.PLAIN, 12);
-      final Font bold = new Font("Arial", Font.BOLD, 12);
+      final Font plain = UiScale.font(Font.PLAIN, 12);
+      final Font bold = UiScale.font(Font.BOLD, 12);
 
       format_ = NumberFormat.getInstance();
       format_.setMaximumFractionDigits(PRECISION);

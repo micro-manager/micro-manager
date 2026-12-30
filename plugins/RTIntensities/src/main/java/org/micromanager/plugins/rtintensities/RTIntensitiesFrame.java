@@ -46,6 +46,7 @@ import org.jfree.chart.plot.XYPlot;
 import org.jfree.chart.renderer.xy.XYLineAndShapeRenderer;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.acquisition.AcquisitionStartedEvent;
 import org.micromanager.data.DataProvider;
@@ -59,6 +60,7 @@ import org.micromanager.propertymap.MutablePropertyMapView;
 public class RTIntensitiesFrame extends JFrame {
    private static final int MAX_ROIS = 100;
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    // A reference to the event handling (only?) instance
    private static Object RThandler_ = null;
    private DataProvider dataProvider_;
@@ -102,6 +104,7 @@ public class RTIntensitiesFrame extends JFrame {
    public RTIntensitiesFrame(Studio studio) {
       super("Real time intensity GUI");
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       final MutablePropertyMapView prefs = studio.profile().getSettings(this.getClass());
       minPeriod_ = prefs.getInteger(MIN_PERIOD, 10);
       maxPoints_ = prefs.getInteger(MAX_POINTS, 200);
@@ -120,7 +123,7 @@ public class RTIntensitiesFrame extends JFrame {
 
       // Tell user what to do, in case he does not know...
       title_ = new JLabel("                Prepare for instructions!            ");
-      title_.setFont(new Font("Arial", Font.BOLD, 14));
+      title_.setFont(ui_.font(Font.BOLD, 14));
       super.add(title_, "span, alignx center, wrap");
 
       // Shortcut to ROI Manager
@@ -509,7 +512,7 @@ public class RTIntensitiesFrame extends JFrame {
       graphFrame.getChartPanel().setMouseWheelEnabled(true);
       graphFrame.pack();
       graphFrame.setLocation(xLocation, yLocation);
-      graphFrame.setSize(400, 300);
+      graphFrame.setSize(ui_.scale(400), ui_.scale(300));
       WindowPositioning.setUpBoundsMemory(graphFrame, RTIntensities.class, "plot");
       WindowPositioning.cascade(graphFrame, RTIntensities.class);
       graphFrame.setDefaultCloseOperation(DISPOSE_ON_CLOSE);

@@ -2,7 +2,6 @@ package org.micromanager.display.inspector.internal.panels.metadata;
 
 import com.google.common.base.Preconditions;
 import com.google.common.eventbus.Subscribe;
-import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -42,6 +41,7 @@ import org.micromanager.internal.utils.CoalescentEDTRunnablePool;
 import org.micromanager.internal.utils.CoalescentEDTRunnablePool.CoalescentRunnable;
 import org.micromanager.internal.utils.ReportingUtils;
 import org.micromanager.internal.utils.ThreadFactoryFactory;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Draws the content in the Image Plane Metadata panel in the Inspector Window.
@@ -132,9 +132,10 @@ public final class PlaneMetadataInspectorPanelController extends AbstractInspect
             new LC().insets("0").gridGap("0", "0").fill()));
 
       table_ = new JTable(tableModel_);
+      UiScale.fitRowHeight(table_);
       table_.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
       table_.setFillsViewportHeight(true);
-      table_.setPreferredScrollableViewportSize(new Dimension(240, 180));
+      table_.setPreferredScrollableViewportSize(UiScale.dim(240, 180));
 
       scrollPane_ = new JScrollPane(table_,
             ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,

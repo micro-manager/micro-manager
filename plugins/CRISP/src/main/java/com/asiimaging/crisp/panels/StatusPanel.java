@@ -9,11 +9,11 @@ package com.asiimaging.crisp.panels;
 
 import com.asiimaging.devices.crisp.CRISP;
 import com.asiimaging.ui.Panel;
-import java.awt.Dimension;
 import java.awt.EventQueue;
 import java.util.Objects;
 import javax.swing.JLabel;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * This panel displays the values being queried from CRISP by the polling task.
@@ -29,8 +29,11 @@ public class StatusPanel extends Panel {
 
    private final CRISP crisp;
 
-   public StatusPanel(final CRISP crisp, final MigLayout layout) {
+   private final ApplicationUiScale ui_;
+
+   public StatusPanel(final CRISP crisp, final MigLayout layout, final ApplicationUiScale ui) {
       super(layout);
+      ui_ = ui;
       this.crisp = Objects.requireNonNull(crisp);
       createUserInterface();
    }
@@ -71,7 +74,7 @@ public class StatusPanel extends Panel {
               + "Property: <b>Lock Offset</b><br>Serial command: <b>LK Z?</b></html>");
 
       // prevent text labels from jumping around during calibration
-      lblStateValue.setMinimumSize(new Dimension(95, 10));
+      lblStateValue.setMinimumSize(ui_.dim(95, 10));
 
       // add components to the panel
       add(lblState, "");

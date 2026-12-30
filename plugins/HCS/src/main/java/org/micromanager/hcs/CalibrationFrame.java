@@ -98,7 +98,9 @@ public class CalibrationFrame extends JFrame {
 
       JLabel warningLabel1 = new JLabel("Wrong calibrations can result in damaged equipment! ");
       JLabel warningLabel2 = new JLabel("Always check that the calibration is correct!");
-      Font warningFont = new Font(warningLabel1.getFont().getName(), Font.PLAIN, 16);
+      // 16/12 of the default size; the default font follows the UI scale.
+      Font warningFont = warningLabel1.getFont().deriveFont(Font.PLAIN,
+            warningLabel1.getFont().getSize2D() * 16.0f / 12.0f);
       warningLabel1.setFont(warningFont);
       warningLabel2.setFont(warningFont);
       warningLabel1.setForeground(Color.red);

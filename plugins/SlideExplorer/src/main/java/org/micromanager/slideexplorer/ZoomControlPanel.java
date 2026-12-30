@@ -13,6 +13,7 @@ package org.micromanager.slideexplorer;
 
 import java.awt.Graphics;
 import java.awt.Point;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * @author arthur
@@ -21,7 +22,10 @@ public class ZoomControlPanel extends javax.swing.JPanel {
    private final Display display_;
 
 
-   ZoomControlPanel(Display display) {
+   private final ApplicationUiScale ui_;
+
+   ZoomControlPanel(Display display, final ApplicationUiScale ui) {
+      ui_ = ui;
       initComponents();
       display_ = display;
    }
@@ -42,8 +46,8 @@ public class ZoomControlPanel extends javax.swing.JPanel {
       setBackground(new java.awt.Color(255, 255, 255));
       setBorder(javax.swing.BorderFactory.createEmptyBorder(1, 1, 1, 1));
       setFocusable(false);
-      setMaximumSize(new java.awt.Dimension(38, 300));
-      setPreferredSize(new java.awt.Dimension(35, 278));
+      setMaximumSize(ui_.dim(38, 300));
+      setPreferredSize(ui_.dim(35, 278));
 
       zoomInButton.setIcon(new javax.swing.ImageIcon(
             getClass().getResource("/org/micromanager/icons/plus.png"))); // NOI18N

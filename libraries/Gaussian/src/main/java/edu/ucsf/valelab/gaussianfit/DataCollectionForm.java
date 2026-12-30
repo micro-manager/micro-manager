@@ -132,6 +132,7 @@ import net.miginfocom.swing.MigLayout;
 import org.apache.commons.math.FunctionEvaluationException;
 import org.apache.commons.math.optimization.OptimizationException;
 import org.apache.commons.math.stat.StatUtils;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.UserProfile;
 import org.micromanager.events.ShutdownCommencingEvent;
@@ -199,6 +200,7 @@ public class DataCollectionForm extends JFrame {
    private String dir_ = "";
    public static ZCalibrator zc_ = new ZCalibrator();
    private static Studio studio_;
+   private ApplicationUiScale ui_;
 
    // GUI elements
    private DataTable mainTable_;
@@ -320,6 +322,7 @@ public class DataCollectionForm extends JFrame {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
       }
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
 
       mainTableModel_ = new DataTableModel();
 
@@ -468,16 +471,16 @@ public class DataCollectionForm extends JFrame {
       mainTable_ = new DataTable();
 
       final String insets = "insets 3";
-      final Font gFont = new Font("Lucida Grande", 0, 10);
-      final Font hFont = new Font("Lucida Grande", 0, 12);
-      final Dimension buttonSize = new Dimension(100, 20);
-      final Dimension textFieldSize = new Dimension(50, 20);
-      final Dimension dropDownSize = new Dimension(70, 20);
-      final Dimension dropDownSizeMax = new Dimension(100, 20);
+      final Font gFont = ui_.font(0, 10);
+      final Font hFont = ui_.font(0, 12);
+      final Dimension buttonSize = ui_.dim(100, 20);
+      final Dimension textFieldSize = ui_.dim(50, 20);
+      final Dimension dropDownSize = ui_.dim(70, 20);
+      final Dimension dropDownSizeMax = ui_.dim(100, 20);
 
       setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
       setTitle("Gaussian tracking data");
-      setMinimumSize(new java.awt.Dimension(450, 80));
+      setMinimumSize(ui_.dim(450, 80));
       addWindowListener(new java.awt.event.WindowAdapter() {
          @Override
          public void windowClosing(java.awt.event.WindowEvent evt) {
@@ -815,7 +818,7 @@ public class DataCollectionForm extends JFrame {
 
       JSeparator hLine = new JSeparator();
       hLine.setOrientation(SwingConstants.HORIZONTAL);
-      hLine.setMinimumSize(new Dimension(60, 2));
+      hLine.setMinimumSize(ui_.dim(60, 2));
       filterPanel.add(hLine, "growx, span 5, wrap");
 
       JLabel pairFilterLabel = new JLabel("Pair Filters:");
@@ -931,7 +934,7 @@ public class DataCollectionForm extends JFrame {
       visualizationPanel.add(zCalibrationLabel_, "gapleft 10");
 
       //************************* Assemble the complete window  *******************/
-      Dimension vLineMinSize = new Dimension(6, 60);
+      Dimension vLineMinSize = ui_.dim(6, 60);
 
       getContentPane().setLayout(new MigLayout(insets,
             "[fill]0[]0[fill]2[]2[fill]2[]2[fill]", "[top]2[fill, grow 1]"));
@@ -1657,7 +1660,7 @@ public class DataCollectionForm extends JFrame {
          rows[i] = j;
       }
 
-      MathForm mf = new MathForm(studio_.getUserProfile(), rows, rows);
+      MathForm mf = new MathForm(studio_.getUserProfile(), rows, rows, ui_);
 
       mf.setVisible(true);
    }

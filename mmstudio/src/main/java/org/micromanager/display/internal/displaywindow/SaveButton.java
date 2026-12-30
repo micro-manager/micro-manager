@@ -20,7 +20,6 @@
 
 package org.micromanager.display.internal.displaywindow;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.event.MouseEvent;
 import java.io.IOException;
 import javax.swing.JButton;
@@ -31,6 +30,7 @@ import org.micromanager.data.Datastore;
 import org.micromanager.display.DisplayWindow;
 import org.micromanager.display.internal.DefaultDisplaySettings;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
 
 /**
  * This class provides a button for saving the current datastore to TIFF.
@@ -68,7 +68,7 @@ public final class SaveButton extends JButton {
 
       // This icon is a slight modification of the public-domain icon at
       // https://openclipart.org/detail/34579/tango-media-floppy
-      super.setIcon(IconLoader.getIcon(
+      super.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/disk.png"));
    }
 }

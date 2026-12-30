@@ -186,6 +186,8 @@ public final class StatePresetCellEditor extends AbstractCellEditor implements T
 
       StateTableData data = (StateTableData) table.getModel();
       item_ = data.getPropertyItem(rowIndex);
+      text_.setFont(table.getFont());
+      combo_.setFont(table.getFont());
       // Configure the component with the specified value
 
       if (item_.allowed.length == 0) {

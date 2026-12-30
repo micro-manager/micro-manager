@@ -14,6 +14,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.border.TitledBorder;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * This class hides or displays a JFrame containing a String.
@@ -28,7 +29,10 @@ public class HelpWindow {
    private final String defaulttext;
    private final TitledBorder border;
 
-   public HelpWindow(String def) {
+   private final ApplicationUiScale ui_;
+
+   public HelpWindow(String def, final ApplicationUiScale ui) {
+      ui_ = ui;
       defaulttext = def;
       txtarea = new JTextArea(5, 40);
       txtarea.setEditable(false);
@@ -38,10 +42,10 @@ public class HelpWindow {
       pan.setLayout(new BoxLayout(pan, BoxLayout.PAGE_AXIS));
       border = BorderFactory.createTitledBorder(null, "Click on a table row",
             TitledBorder.DEFAULT_JUSTIFICATION, TitledBorder.DEFAULT_POSITION, null, Color.black);
-      border.setTitleFont(border.getTitleFont().deriveFont(Font.BOLD, 12));
+      border.setTitleFont(border.getTitleFont().deriveFont(Font.BOLD, ui_.fontSize(12)));
       pan.setBorder(border);
 
-      txtarea.setFont(new Font("Serif", Font.PLAIN, 16));
+      txtarea.setFont(ui_.font("Serif", Font.PLAIN, 16));
       txtarea.setLineWrap(true);
       txtarea.setWrapStyleWord(true);
       pan.add(new JLabel(" "));

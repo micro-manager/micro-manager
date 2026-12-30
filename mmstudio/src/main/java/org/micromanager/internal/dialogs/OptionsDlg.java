@@ -218,6 +218,28 @@ public final class OptionsDlg extends JDialog {
          mmStudio_.app().skin().setSkin(SkinMode.fromString(background));
       });
 
+      // Offer the usual steps, plus the current value if it is not one of them.
+      final java.util.TreeSet<Integer> uiPercentages = new java.util.TreeSet<>(
+            java.util.Arrays.asList(80, 90, 100, 110, 125, 150, 175, 200));
+      final int currentUiPercentage =
+            Math.round(mmStudio_.app().uiScale().getFactor() * 100.0f);
+      uiPercentages.add(currentUiPercentage);
+      final JComboBox<String> comboUiSize = new JComboBox<>();
+      for (int percentage : uiPercentages) {
+         comboUiSize.addItem(percentage + "%");
+      }
+      comboUiSize.setSelectedItem(currentUiPercentage + "%");
+      comboUiSize.setToolTipText("Size of text and controls in Micro-Manager windows. "
+            + "Close and reopen a window if it does not adjust completely.");
+      comboUiSize.addActionListener((ActionEvent e) -> {
+         String selected = (String) comboUiSize.getSelectedItem();
+         float factor = Integer.parseInt(selected.replace("%", "")) / 100.0f;
+         if (factor == mmStudio_.app().uiScale().getFactor()) {
+            return;
+         }
+         mmStudio_.app().uiScale().setFactor(factor);
+      });
+
       startupScriptFile_ = new JTextField(ScriptPanel.getStartupScript(mmStudio_));
 
       final JCheckBox closeOnExitCheckBox = new JCheckBox();
@@ -315,6 +337,8 @@ public final class OptionsDlg extends JDialog {
 
       super.add(new JLabel("Display Background:"), "split 2, gapright push");
       super.add(comboDisplayBackground_, "wrap");
+      super.add(new JLabel("User Interface Size:"), "split 2, gapright push");
+      super.add(comboUiSize, "wrap");
       super.add(showBackgroundWindow, "wrap");
 
       super.add(new JSeparator(), "wrap");

@@ -14,6 +14,7 @@ package org.micromanager.slideexplorer;
 import ij.IJ;
 import ij.gui.Toolbar;
 import java.awt.Color;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.slideexplorer.Hub.ModeManager;
 
@@ -24,7 +25,10 @@ public class ControlButtonsPanel extends javax.swing.JPanel {
    private final Display display_;
 
 
-   public ControlButtonsPanel(Display display) {
+   private final ApplicationUiScale ui_;
+
+   public ControlButtonsPanel(Display display, final ApplicationUiScale ui) {
+      ui_ = ui;
       initComponents();
       display_ = display;
    }
@@ -62,15 +66,15 @@ public class ControlButtonsPanel extends javax.swing.JPanel {
       setFocusable(false);
       setMaximumSize(new java.awt.Dimension(32767, 30));
       setMinimumSize(new java.awt.Dimension(0, 29));
-      setPreferredSize(new java.awt.Dimension(600, 30));
+      setPreferredSize(ui_.dim(600, 30));
 
       navigatorButton.setText("Navigate");
       navigatorButton.setToolTipText(
             "In Navigate mode, you can move the stage by double-clicking on the slide map.");
       navigatorButton.setFocusable(false);
-      navigatorButton.setMaximumSize(new java.awt.Dimension(65, 23));
-      navigatorButton.setMinimumSize(new java.awt.Dimension(65, 23));
-      navigatorButton.setPreferredSize(new java.awt.Dimension(65, 23));
+      navigatorButton.setMaximumSize(ui_.dim(65, 23));
+      navigatorButton.setMinimumSize(ui_.dim(65, 23));
+      navigatorButton.setPreferredSize(ui_.dim(65, 23));
       navigatorButton.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {
             navigatorButtonActionPerformed(evt);
@@ -83,9 +87,9 @@ public class ControlButtonsPanel extends javax.swing.JPanel {
       explorerButton.setDoubleBuffered(true);
       explorerButton.setFocusable(false);
       explorerButton.setMargin(new java.awt.Insets(0, 0, 0, 0));
-      explorerButton.setMaximumSize(new java.awt.Dimension(79, 23));
-      explorerButton.setMinimumSize(new java.awt.Dimension(79, 23));
-      explorerButton.setPreferredSize(new java.awt.Dimension(79, 23));
+      explorerButton.setMaximumSize(ui_.dim(79, 23));
+      explorerButton.setMinimumSize(ui_.dim(79, 23));
+      explorerButton.setPreferredSize(ui_.dim(79, 23));
       explorerButton.setSelected(true);
       explorerButton.addActionListener(new java.awt.event.ActionListener() {
          public void actionPerformed(java.awt.event.ActionEvent evt) {

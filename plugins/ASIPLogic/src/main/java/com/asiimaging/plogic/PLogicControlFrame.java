@@ -19,6 +19,7 @@ import java.util.Objects;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.WindowPositioning;
 
@@ -29,6 +30,8 @@ public class PLogicControlFrame extends JFrame {
 
    private final Studio studio_;
 
+   private final ApplicationUiScale ui_;
+
    private TabPanel tabPanel_;
    private JLabel currentDevice_;
    private final ProgressBar progressBar_;
@@ -38,6 +41,7 @@ public class PLogicControlFrame extends JFrame {
    public PLogicControlFrame(final PLogicControlModel model, final boolean isDeviceFound) {
       model_ = Objects.requireNonNull(model);
       studio_ = model_.studio();
+      ui_ = studio_.app().uiScale();
       progressBar_ = new ProgressBar();
 
       // save window position
@@ -67,16 +71,16 @@ public class PLogicControlFrame extends JFrame {
       ));
 
       final JLabel lblTitle = new JLabel(PLogicControlPlugin.menuName + ": Error");
-      lblTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 20));
+      lblTitle.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.BOLD, 20));
 
       final JLabel lblError = new JLabel(
             "This plugin requires a Tiger controller with a PLogic card.");
-      lblError.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+      lblError.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 14));
 
       final JLabel lblHelp = new JLabel("<html>Add the <b>PLogic</b> device from <"
             + "b>TigerCommHub</b> in the <b>ASITiger</b><br> device adapter using the "
             + "<u>Hardware Configuration Wizard</u>.</html>");
-      lblHelp.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+      lblHelp.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.PLAIN, 14));
 
       final Button btnManual = new Button("Manual", 120, 30);
       btnManual.registerListener(e -> {
@@ -116,11 +120,11 @@ public class PLogicControlFrame extends JFrame {
       ));
 
       final JLabel lblTitle = new JLabel(PLogicControlPlugin.menuName);
-      lblTitle.setFont(new Font(Font.MONOSPACED, Font.BOLD, 20));
+      lblTitle.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.BOLD, 20));
 
       // display currently selected device
       currentDevice_ = new JLabel(model_.plc().deviceName());
-      currentDevice_.setFont(new Font(Font.MONOSPACED, Font.BOLD, 16));
+      currentDevice_.setFont(ui_.font(java.awt.Font.MONOSPACED, Font.BOLD, 16));
 
       // main control area
       tabPanel_ = new TabPanel(model_, this);

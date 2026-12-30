@@ -19,6 +19,7 @@ import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import mmcorej.DeviceType;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.WindowPositioning;
 
@@ -42,7 +43,7 @@ public class WellZoomFrame extends JFrame {
    public WellZoomFrame(SBSPlate plate, ParentPlateGUI plateGui, Studio studio) {
       super("Well Zoom");
       setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-      setSize(420, 420);
+      setSize(studio.app().uiScale().dim(420, 420));
       java.net.URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
          setIconImage(Toolkit.getDefaultToolkit().getImage(iconUrl));
@@ -94,6 +95,7 @@ public class WellZoomFrame extends JFrame {
       private final SBSPlate plate_;
       private final ParentPlateGUI plateGui_;
       private final Studio studio_;
+      private final ApplicationUiScale ui_;
 
       private WellPositionList[] allWells_ = new WellPositionList[0];
       // Last well the stage was seen inside; null until first well entry.
@@ -120,6 +122,7 @@ public class WellZoomFrame extends JFrame {
          plate_ = plate;
          plateGui_ = plateGui;
          studio_ = studio;
+         ui_ = studio_.app().uiScale();
          updateCameraFov();
 
          addMouseListener(new MouseAdapter() {
@@ -383,12 +386,12 @@ public class WellZoomFrame extends JFrame {
             g2.fillRect(spxX - spW / 2, spxY - spH / 2, spW, spH);
          } else {
             g2.setColor(Color.ORANGE);
-            g2.setFont(new Font("Helvetica", Font.PLAIN, 11));
+            g2.setFont(ui_.font(Font.PLAIN, 11));
             g2.drawString("(stage outside well)", MARGIN + 4, h - MARGIN / 2);
          }
 
          g2.setColor(studio_.app().skin().getEnabledTextColor());
-         g2.setFont(new Font("Helvetica", Font.BOLD, 14));
+         g2.setFont(ui_.font(Font.BOLD, 14));
          g2.drawString(stageInWell ? currentWell_.getLabel() : "--", MARGIN + 4, MARGIN + 16);
       }
 

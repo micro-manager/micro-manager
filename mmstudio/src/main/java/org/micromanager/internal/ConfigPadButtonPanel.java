@@ -24,11 +24,8 @@ package org.micromanager.internal;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.Image;
 import java.awt.Insets;
-import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
-import java.awt.image.FilteredImageSource;
 import java.awt.image.RGBImageFilter;
 import java.net.URL;
 import java.util.HashMap;
@@ -47,6 +44,8 @@ import org.micromanager.internal.dialogs.GroupEditor;
 import org.micromanager.internal.dialogs.PresetEditor;
 import org.micromanager.internal.utils.JavaUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Buttons under the ConfigPad that let the user add, remove, or edit
@@ -133,19 +132,17 @@ public final class ConfigPadButtonPanel extends JPanel {
     * @param icon Icon to invert.
     * @return Inverted copy of the icon.
     */
-   private static ImageIcon invertIcon(ImageIcon icon) {
-      Image inverted = Toolkit.getDefaultToolkit().createImage(
-            new FilteredImageSource(icon.getImage().getSource(), new RGBImageFilter() {
-               @Override
-               public int filterRGB(int x, int y, int rgb) {
-                  return (rgb & 0xFF000000) | (~rgb & 0x00FFFFFF);
-               }
-            }));
-      return new ImageIcon(inverted);
+   private static ScaledIcon invertIcon(ScaledIcon icon) {
+      return icon.filtered(new RGBImageFilter() {
+         @Override
+         public int filterRGB(int x, int y, int rgb) {
+            return (rgb & 0xFF000000) | (~rgb & 0x00FFFFFF);
+         }
+      });
    }
 
    public void format(JComponent theComp) {
-      theComp.setFont(new Font("Arial", Font.PLAIN, 10));
+      theComp.setFont(UiScale.font(Font.PLAIN, 10));
       add(theComp);
    }
 
@@ -157,7 +154,7 @@ public final class ConfigPadButtonPanel extends JPanel {
     */
    public JLabel createLabel(String labelText) {
       JLabel theLabel = new JLabel(labelText);
-      theLabel.setFont(new Font("Arial", Font.BOLD, 10));
+      theLabel.setFont(UiScale.font(Font.BOLD, 10));
       theLabel.setHorizontalAlignment(SwingConstants.RIGHT);
       add(theLabel);
       return theLabel;
@@ -189,10 +186,10 @@ public final class ConfigPadButtonPanel extends JPanel {
       theButton.setText(buttonText);
       if (iconPath.length() > 0) {
          URL resource = getClass().getResource(iconPath);
-         if (resource != null) {
-            ImageIcon normalIcon = new ImageIcon(resource);
+         ScaledIcon normalIcon = ScaledIcon.of(resource);
+         if (normalIcon != null) {
             if (JavaUtils.isUnix()) {
-               ImageIcon invertedIcon = invertIcon(normalIcon);
+               ScaledIcon invertedIcon = invertIcon(normalIcon);
                iconsByButton_.put(theButton, new ImageIcon[] {normalIcon, invertedIcon});
                boolean night = studio_.app().skin().getSkin() == ApplicationSkin.SkinMode.NIGHT;
                theButton.setIcon(night ? invertedIcon : normalIcon);

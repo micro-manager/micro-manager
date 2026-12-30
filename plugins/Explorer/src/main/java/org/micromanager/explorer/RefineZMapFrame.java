@@ -2,7 +2,6 @@ package org.micromanager.explorer;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -24,6 +23,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.imageprocessing.Viridis;
 import org.micromanager.internal.utils.WindowPositioning;
 
@@ -101,13 +101,17 @@ public class RefineZMapFrame extends JFrame {
    // True while the stage combo is being repopulated, so its listener ignores the changes.
    private boolean updatingCombo_ = false;
 
+   private final ApplicationUiScale ui_;
+
    /**
     * Constructs the Z map window.
     *
     * @param explorerManager notified when the user closes this window
     * @param owner window next to which this one first appears
     */
-   public RefineZMapFrame(ExplorerManager explorerManager, Window owner) {
+   public RefineZMapFrame(ExplorerManager explorerManager, Window owner,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       setTitle("Refine Z map");
       URL iconUrl = getClass().getResource("/org/micromanager/icons/microscope.gif");
       if (iconUrl != null) {
@@ -137,7 +141,7 @@ public class RefineZMapFrame extends JFrame {
       add(mapPanel_, "grow, push");
       add(barPanel_, "growy");
 
-      setSize(540, 420);
+      setSize(ui_.scale(540), ui_.scale(420));
       if (owner != null) {
          setLocation(owner.getX() + owner.getWidth() + 10, owner.getY());
       }
@@ -253,7 +257,7 @@ public class RefineZMapFrame extends JFrame {
 
       private MapPanel() {
          setBackground(BACKGROUND);
-         setPreferredSize(new Dimension(400, 360));
+         setPreferredSize(ui_.dim(400, 360));
          // A non-null tooltip text is needed for getToolTipText(MouseEvent) to be consulted.
          setToolTipText("");
       }
@@ -372,7 +376,7 @@ public class RefineZMapFrame extends JFrame {
       private static final int BAR_WIDTH = 18;
 
       private ColorBarPanel() {
-         setPreferredSize(new Dimension(96, 360));
+         setPreferredSize(ui_.dim(96, 360));
       }
 
       @Override

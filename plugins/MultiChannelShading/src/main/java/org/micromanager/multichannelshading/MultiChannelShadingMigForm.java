@@ -37,7 +37,6 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.DefaultComboBoxModel;
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -49,6 +48,7 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.PropertyMap;
 import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
@@ -67,6 +67,7 @@ import org.micromanager.internal.utils.WindowPositioning;
 public class MultiChannelShadingMigForm extends JDialog implements ProcessorConfigurator {
    private JDialog mcsPluginWindow;
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    private final PropertyMap settings_;
    private final mmcorej.CMMCore mmc_;
 
@@ -80,12 +81,10 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
    private String backgroundFileName_;
    private String groupName_;
    private String statusMessage_;
-   private final Font arialSmallFont_;
    private final JComboBox<String> groupComboBox_;
    private final JComboBox<String> pixelSizeComboBox_;
    private final JCheckBox useOpenCLCheckBox_;
    private final ShadingTableModel shadingTableModel_;
-   private final Dimension buttonSize_;
    private final JLabel statusLabel_;
    private ImageCollection imageCollection_;
 
@@ -99,6 +98,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
    @SuppressWarnings("LeakingThisInConstructor")
    public MultiChannelShadingMigForm(PropertyMap settings, Studio studio) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       settings_ = settings;
       imageCollection_ = new ImageCollection(studio_);
       mmc_ = studio_.getCMMCore();
@@ -110,11 +110,11 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
             }
          }
       );
-      arialSmallFont_ = new Font("Arial", Font.PLAIN, 12);
-      buttonSize_ = new Dimension(70, 21);
+      final Font arialSmallFont = getButtonFont();
+      final Dimension buttonSize = getButtonDimension();
 
-      final JButton addButton = mcsButton(buttonSize_, arialSmallFont_);
-      final JButton removeButton = mcsButton(buttonSize_, arialSmallFont_);
+      final JButton addButton = mcsButton(buttonSize, arialSmallFont);
+      final JButton removeButton = mcsButton(buttonSize, arialSmallFont);
 
       mcsPluginWindow = this;
       super.setLayout(new MigLayout("flowx, fill, insets 8",
@@ -128,12 +128,12 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 375, 375);
+      super.setBounds(100, 100, ui_.scale(375), ui_.scale(375));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(),
             processorName.isEmpty() ? null : processorName);
 
       JLabel pixelSizeLabel = new JLabel("Only use with Pixel Size Calibration:");
-      pixelSizeLabel.setFont(arialSmallFont_);
+      pixelSizeLabel.setFont(arialSmallFont);
       super.add(pixelSizeLabel);
 
       pixelSizeComboBox_ = new JComboBox<>();
@@ -148,7 +148,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       super.add(pixelSizeComboBox_, "wmax 200, wrap");
 
       JLabel channelGroupLabel = new JLabel("Channel Group:");
-      channelGroupLabel.setFont(arialSmallFont_);
+      channelGroupLabel.setFont(arialSmallFont);
       super.add(channelGroupLabel);
 
       //populate group ComboBox
@@ -188,11 +188,11 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       super.add(helpButton, "wrap");
 
       JLabel darkImageLabel = new JLabel("Dark Image (common):");
-      darkImageLabel.setFont(arialSmallFont_);
+      darkImageLabel.setFont(arialSmallFont);
       super.add(darkImageLabel);
 
       final JTextField darkFieldTextField = new JTextField(50);
-      darkFieldTextField.setFont(arialSmallFont_);
+      darkFieldTextField.setFont(arialSmallFont);
       //populate darkFieldName from profile and process it.
       darkFieldTextField.setText(settings_.getString(DARKFIELDFILENAME,
             studio_.profile().getSettings(MultiChannelShadingMigForm.class)
@@ -216,7 +216,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       super.add(darkFieldTextField, "span 2, growx");
 
 
-      final JButton darkFieldButton = mcsButton(buttonSize_, arialSmallFont_);
+      final JButton darkFieldButton = mcsButton(buttonSize, arialSmallFont);
       darkFieldButton.setText("...");
       darkFieldButton.addActionListener(evt -> {
          File f = FileDialogs.openFile(mcsPluginWindow, "Dark image",
@@ -229,7 +229,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       });
       super.add(darkFieldButton);
 
-      final JButton darkFieldShowButton = mcsButton(buttonSize_, arialSmallFont_);
+      final JButton darkFieldShowButton = mcsButton(buttonSize, arialSmallFont);
       darkFieldShowButton.setText("Show");
       darkFieldShowButton.addActionListener(evt -> {
          String path = darkFieldTextField.getText();
@@ -243,7 +243,7 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       final JScrollPane scrollPane = new JScrollPane() {
          @Override
          public Dimension getPreferredSize() {
-            return new Dimension(550, 150);
+            return ui_.dim(550, 150);
          }
       };
       super.add(scrollPane, "span 5 2, grow, push");
@@ -281,10 +281,9 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       buttonPanel.setLayout(new MigLayout("filly, insets 0"));
 
       addButton.setText("Add");
-      addButton.setMinimumSize(buttonSize_);
-      addButton.setFont(arialSmallFont_);
-      addButton.setIcon(new ImageIcon(getClass().getResource(
-            "/org/micromanager/icons/plus.png")));
+      addButton.setMinimumSize(buttonSize);
+      addButton.setFont(arialSmallFont);
+      addButton.setIcon(ui_.icon(Studio.class.getResource("/org/micromanager/icons/plus.png")));
       addButton.addActionListener(evt -> {
          shadingTableModel_.addRow();
          updateAddAndRemoveButtons(addButton, removeButton);
@@ -293,10 +292,9 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       buttonPanel.add(addButton, "wrap");
 
       removeButton.setText("Remove");
-      removeButton.setMinimumSize(buttonSize_);
-      removeButton.setFont(arialSmallFont_);
-      removeButton.setIcon(new ImageIcon(getClass().getResource(
-            "/org/micromanager/icons/minus.png")));
+      removeButton.setMinimumSize(buttonSize);
+      removeButton.setFont(arialSmallFont);
+      removeButton.setIcon(ui_.icon(Studio.class.getResource("/org/micromanager/icons/minus.png")));
       removeButton.addActionListener(evt -> {
          shadingTable.stopCellEditing();
          shadingTableModel_.removeRow(shadingTable.getSelectedRows());
@@ -369,12 +367,13 @@ public class MultiChannelShadingMigForm extends JDialog implements ProcessorConf
       addButton.setEnabled(availablePresets > 0);
    }
 
+   // Asked for each time: the size of the user interface may have changed.
    public final Font getButtonFont() {
-      return arialSmallFont_;
+      return ui_.font(Font.PLAIN, 12);
    }
 
    public final Dimension getButtonDimension() {
-      return buttonSize_;
+      return ui_.dim(70, 21);
    }
 
 

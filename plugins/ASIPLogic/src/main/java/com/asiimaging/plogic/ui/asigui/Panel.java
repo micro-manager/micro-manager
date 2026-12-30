@@ -11,6 +11,7 @@ import java.awt.Color;
 import java.awt.Font;
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
+import javax.swing.UIManager;
 import javax.swing.border.TitledBorder;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.dialogs.ComponentTitledBorder;
@@ -32,7 +33,8 @@ public class Panel extends JPanel {
       final TitledBorder titledBorder = BorderFactory.createTitledBorder(
             BorderFactory.createLineBorder(Color.gray), text);
       titledBorder.setTitleJustification(TitledBorder.CENTER);
-      titledBorder.setTitleFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
+      titledBorder.setTitleFont(new Font(Font.SANS_SERIF, Font.PLAIN, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * 12 / 12.0f));
       setBorder(titledBorder);
    }
 
@@ -41,7 +43,8 @@ public class Panel extends JPanel {
       final TitledBorder titledBorder = BorderFactory.createTitledBorder(
             BorderFactory.createLineBorder(Color.gray), text);
       titledBorder.setTitleJustification(side);
-      titledBorder.setTitleFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
+      titledBorder.setTitleFont(new Font(Font.SANS_SERIF, Font.BOLD, 1).deriveFont(
+            UIManager.getFont("Label.font").getSize2D() * 12 / 12.0f));
       setBorder(titledBorder);
    }
 

@@ -23,7 +23,6 @@ package org.micromanager.internal.utils;
 
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
@@ -37,17 +36,16 @@ import java.util.Map;
 import javax.swing.AbstractCellEditor;
 import javax.swing.DefaultCellEditor;
 import javax.swing.DefaultComboBoxModel;
-import javax.swing.GroupLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.LayoutStyle;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableCellEditor;
+import net.miginfocom.swing.MigLayout;
 import org.micromanager.internal.utils.FileDialogs.FileType;
 
 /**
@@ -64,7 +62,7 @@ public final class HotKeysDialog extends JDialog {
    private final ArrayList<HotKeyAction> actions_ = new ArrayList<>();
    private final ArrayList<HotKeyAction> possibleActions_ = new ArrayList<>();
    private String[] possibleActionsAsString_;
-   private final Font ourFont_ = new Font("Lucida Grande", java.awt.Font.PLAIN, 10);
+   private final Font ourFont_ = UiScale.font(java.awt.Font.PLAIN, 10);
    private JButton addButton_;
    private JTable hotKeyTable_;
    private JScrollPane jScrollPane1_;
@@ -162,7 +160,7 @@ public final class HotKeysDialog extends JDialog {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 377, 378);
+      super.setBounds(100, 100, UiScale.scale(377), UiScale.scale(378));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
 
       readKeys();
@@ -186,7 +184,14 @@ public final class HotKeysDialog extends JDialog {
       hotKeyTable_.setRowSelectionAllowed(false);
       hotKeyTable_.setSelectionBackground(Color.white);
 
-      hotKeyTable_.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(combo_));
+      hotKeyTable_.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(combo_) {
+         @Override
+         public Component getTableCellEditorComponent(JTable table, Object value,
+               boolean isSelected, int row, int column) {
+            combo_.setFont(table.getFont());
+            return super.getTableCellEditorComponent(table, value, isSelected, row, column);
+         }
+      });
       hotKeyTable_.getColumnModel().getColumn(1).setCellEditor(new HotKeyCol1Editor());
 
       hotKeyTable_.getColumnModel().getColumn(0).setCellRenderer(new ActionCollRenderer());
@@ -326,7 +331,7 @@ public final class HotKeysDialog extends JDialog {
          }
          keyLabel.setForeground(Color.red);
          keyLabel.setFocusable(true);
-         keyLabel.setFont(ourFont_);
+         keyLabel.setFont(hotKeyTable_.getFont());
          lastTypedKey_ = keys_.get(rowIndex);
          keh_.setLabel(keyLabel);
 
@@ -354,54 +359,27 @@ public final class HotKeysDialog extends JDialog {
       setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
       setModalExclusionType(java.awt.Dialog.ModalExclusionType.APPLICATION_EXCLUDE);
 
-      jScrollPane1_.setMinimumSize(new java.awt.Dimension(23, 15));
-      jScrollPane1_.setPreferredSize(new java.awt.Dimension(32767, 32767));
-
-      hotKeyTable_.setFont(new java.awt.Font("Lucida Grande", 0, 10));
+      hotKeyTable_.setFont(UiScale.font(0, 10));
+      UiScale.fitRowHeight(hotKeyTable_);
       hotKeyTable_.setModel(sctModel_);
       jScrollPane1_.setViewportView(hotKeyTable_);
 
-      addButton_.setFont(new java.awt.Font("Lucida Grande", 0, 10));
+      addButton_.setFont(UiScale.font(0, 10));
       addButton_.setText("Add");
-      addButton_.setMinimumSize(new java.awt.Dimension(75, 20));
-      addButton_.setPreferredSize(new java.awt.Dimension(75, 20));
+      addButton_.setMinimumSize(UiScale.dim(75, 20));
+      addButton_.setPreferredSize(UiScale.dim(75, 20));
       addButton_.addActionListener(this::addButton_ActionPerformed);
 
-      removeButton_.setFont(new java.awt.Font("Lucida Grande", 0, 10)); // NOI18N
+      removeButton_.setFont(UiScale.font(0, 10)); // NOI18N
       removeButton_.setText("Remove");
-      removeButton_.setMinimumSize(new Dimension(75, 20));
-      removeButton_.setPreferredSize(new Dimension(75, 20));
+      removeButton_.setMinimumSize(UiScale.dim(75, 20));
+      removeButton_.setPreferredSize(UiScale.dim(75, 20));
       removeButton_.addActionListener(this::removeButton_ActionPerformed);
 
-      javax.swing.GroupLayout layout = new GroupLayout(getContentPane());
-      getContentPane().setLayout(layout);
-      layout.setHorizontalGroup(
-            layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                  .addGroup(layout.createSequentialGroup()
-                        .addComponent(addButton_, GroupLayout.PREFERRED_SIZE,
-                              GroupLayout.DEFAULT_SIZE,
-                              GroupLayout.PREFERRED_SIZE)
-                        .addPreferredGap(LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(removeButton_, GroupLayout.PREFERRED_SIZE,
-                              GroupLayout.DEFAULT_SIZE,
-                              GroupLayout.PREFERRED_SIZE)
-                        .addGap(0, 225, Short.MAX_VALUE))
-                  .addComponent(jScrollPane1_, GroupLayout.DEFAULT_SIZE, 377, Short.MAX_VALUE)
-      );
-      layout.setVerticalGroup(
-            layout.createParallelGroup(GroupLayout.Alignment.LEADING)
-                  .addGroup(layout.createSequentialGroup()
-                        .addGroup(layout.createParallelGroup(GroupLayout.Alignment.BASELINE)
-                              .addComponent(addButton_, GroupLayout.PREFERRED_SIZE, 20,
-                                    GroupLayout.PREFERRED_SIZE)
-                              .addComponent(removeButton_, GroupLayout.PREFERRED_SIZE, 20,
-                                    GroupLayout.PREFERRED_SIZE))
-                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
-                        .addComponent(jScrollPane1_, GroupLayout.DEFAULT_SIZE,
-                              GroupLayout.DEFAULT_SIZE,
-                              Short.MAX_VALUE)
-                        .addGap(0, 0, Short.MAX_VALUE))
-      );
+      getContentPane().setLayout(new MigLayout("fill, insets 4, gap 4"));
+      getContentPane().add(addButton_, "split 2");
+      getContentPane().add(removeButton_, "wrap");
+      getContentPane().add(jScrollPane1_, "grow, push");
 
       pack();
    }

@@ -33,7 +33,6 @@ import edu.ucsf.valelab.gaussianfit.utils.FileDialogs;
 import edu.ucsf.valelab.gaussianfit.utils.GUFrame;
 import edu.ucsf.valelab.gaussianfit.utils.NumberUtils;
 import edu.ucsf.valelab.gaussianfit.utils.ReportingUtils;
-import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.WindowAdapter;
@@ -91,7 +90,7 @@ public class PairDisplayForm extends GUFrame {
       // input box with max distance for a pair to be a pair
       panel.add(new JLabel("Maximum distance:"), "split 2, span 2");
       final JTextField distanceTextField = new JTextField();
-      distanceTextField.setMinimumSize(new Dimension(60, 20));
+      distanceTextField.setMinimumSize(studio.app().uiScale().dim(60, 20));
       distanceTextField.setText(settings_.getString(MAXDISTANCEPREF, "50.0"));
       distanceTextField.getDocument().addDocumentListener(
             makeDocumentListener(MAXDISTANCEPREF, distanceTextField));
@@ -139,7 +138,7 @@ public class PairDisplayForm extends GUFrame {
       // Registration error Sigma to use when doing P2D fit with fixed sigma
       final JLabel registrationLabel = new JLabel("Registration error: ");
       final JTextField registrationErrorTextField = new JTextField();
-      registrationErrorTextField.setMinimumSize(new Dimension(60, 20));
+      registrationErrorTextField.setMinimumSize(studio.app().uiScale().dim(60, 20));
       registrationErrorTextField.setText(settings_.getString(SIGMAPREF, "10.0"));
       registrationErrorTextField.getDocument().addDocumentListener(
             makeDocumentListener(SIGMAPREF, registrationErrorTextField));

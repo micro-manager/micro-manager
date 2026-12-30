@@ -23,6 +23,7 @@
 
 package org.micromanager.internal;
 
+import java.awt.Font;
 import java.util.ArrayList;
 import java.util.HashMap;
 import javax.swing.JScrollPane;
@@ -42,6 +43,7 @@ import org.micromanager.internal.utils.StateGroupCellRenderer;
 import org.micromanager.internal.utils.StateItem;
 import org.micromanager.internal.utils.StatePresetCellEditor;
 import org.micromanager.internal.utils.StatePresetCellRenderer;
+import org.micromanager.internal.utils.UiScale;
 
 
 /**
@@ -55,6 +57,7 @@ public final class ConfigGroupPad extends JScrollPane {
    private JTable table_;
    private StateTableData data_;
    private static final String COLUMN_WIDTH = "group_col_width";
+   private static final String COLUMN_WIDTH_UI_SCALE = "group_col_width_ui_scale";
 
 
    public ConfigGroupPad(Studio studio) {
@@ -71,6 +74,8 @@ public final class ConfigGroupPad extends JScrollPane {
     */
    public void initialize() {
       table_ = new DaytimeNighttime.Table();
+      // The cell renderers and editors take their font from the table.
+      table_.setFont(UiScale.font(Font.PLAIN, 10));
       table_.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
       table_.setAutoCreateColumnsFromModel(false);
       table_.setRowSelectionAllowed(true);
@@ -80,14 +85,19 @@ public final class ConfigGroupPad extends JScrollPane {
       table_.setModel(data_);
 
 
-      table_.addColumn(new TableColumn(0, 200,
+      table_.addColumn(new TableColumn(0, UiScale.scale(200),
             new StateGroupCellRenderer(studio_), null));
-      table_.addColumn(new TableColumn(1, 200,
+      table_.addColumn(new TableColumn(1, UiScale.scale(200),
             new StatePresetCellRenderer(studio_), new StatePresetCellEditor()));
 
       int colWidth = studio_.profile().getSettings(this.getClass())
             .getInteger(COLUMN_WIDTH, 0);
       if (colWidth > 0) {
+         float savedScale = studio_.profile().getSettings(this.getClass())
+               .getFloat(COLUMN_WIDTH_UI_SCALE, 1.0f);
+         if (savedScale > 0.0f) {
+            colWidth = Math.round(colWidth * UiScale.getFactor() / savedScale);
+         }
          table_.getColumnModel().getColumn(0).setPreferredWidth(colWidth);
       }
    }
@@ -99,6 +109,8 @@ public final class ConfigGroupPad extends JScrollPane {
       if (table_ != null) {
          studio_.profile().getSettings(this.getClass()).putInteger(
                COLUMN_WIDTH, table_.getColumnModel().getColumn(0).getWidth());
+         studio_.profile().getSettings(this.getClass()).putFloat(
+               COLUMN_WIDTH_UI_SCALE, UiScale.getFactor());
       }
    }
 

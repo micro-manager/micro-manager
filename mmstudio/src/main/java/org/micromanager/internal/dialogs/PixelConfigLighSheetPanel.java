@@ -8,6 +8,7 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.Studio;
+import org.micromanager.internal.utils.UiScale;
 
 
 /**
@@ -25,8 +26,8 @@ public class PixelConfigLighSheetPanel extends JPanel {
    public PixelConfigLighSheetPanel() {
       super(new MigLayout("align center, flowx"));
 
-      final Font plain = new Font("Arial", Font.PLAIN, 12);
-      final Font bold = new Font("Arial", Font.BOLD, 12);
+      final Font plain = UiScale.font(Font.PLAIN, 12);
+      final Font bold = UiScale.font(Font.BOLD, 12);
 
       format_ = NumberFormat.getInstance();
       format_.setMaximumFractionDigits(PRECISION);

@@ -19,10 +19,10 @@
 
 package org.micromanager.quickaccess.internal.controls;
 
-import com.bulenkov.iconloader.IconLoader;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import org.micromanager.Studio;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.quickaccess.SimpleButtonPlugin;
 import org.scijava.plugin.Plugin;
 import org.scijava.plugin.SciJavaPlugin;
@@ -61,8 +61,7 @@ public final class RefreshButton extends SimpleButtonPlugin implements SciJavaPl
 
    @Override
    public ImageIcon getIcon() {
-      return new ImageIcon(IconLoader.loadFromResource(
-            "/org/micromanager/icons/arrow_refresh.png"));
+      return ScaledIcon.get("/org/micromanager/icons/arrow_refresh.png");
    }
 
    @Override
@@ -72,7 +71,7 @@ public final class RefreshButton extends SimpleButtonPlugin implements SciJavaPl
 
    @Override
    public Icon getButtonIcon() {
-      return IconLoader.getIcon("/org/micromanager/icons/arrow_refresh.png");
+      return ScaledIcon.get("/org/micromanager/icons/arrow_refresh.png");
    }
 
    @Override

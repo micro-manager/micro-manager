@@ -53,6 +53,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.event.ChangeEvent;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.assembledata.exceptions.MalFormedFileNameException;
 import org.micromanager.data.Datastore;
@@ -71,6 +72,7 @@ import org.micromanager.propertymap.MutablePropertyMapView;
  */
 public class AssembleDataForm extends JDialog {
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
    private final MutablePropertyMapView profileSettings_;
    
    private boolean wasDisposed_ = false;
@@ -101,6 +103,7 @@ public class AssembleDataForm extends JDialog {
    @SuppressWarnings("LeakingThisInConstructor")
    public AssembleDataForm(Studio studio) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       profileSettings_ = 
               studio_.profile().getSettings(AssembleDataForm.class);
       super.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -111,8 +114,8 @@ public class AssembleDataForm extends JDialog {
          }
       }
       );
-      arialSmallFont_ = new Font("Arial", Font.PLAIN, 12);
-      buttonSize_ = new Dimension(70, 21);
+      arialSmallFont_ = ui_.font(Font.PLAIN, 12);
+      buttonSize_ = ui_.dim(70, 21);
 
       
       super.setLayout(new MigLayout("flowx, fill, insets 8"));
@@ -120,7 +123,7 @@ public class AssembleDataForm extends JDialog {
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
               getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 449, 327);
+      super.setBounds(100, 100, ui_.scale(449), ui_.scale(327));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
       
       JRadioButton chooseDir = new JRadioButton("Choose Directory");

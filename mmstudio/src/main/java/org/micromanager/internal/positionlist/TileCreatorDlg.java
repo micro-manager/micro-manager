@@ -37,6 +37,7 @@ import javax.swing.JRadioButton;
 import javax.swing.JTextField;
 import mmcorej.CMMCore;
 import mmcorej.StrVector;
+import net.miginfocom.swing.MigLayout;
 import org.micromanager.MultiStagePosition;
 import org.micromanager.PositionList;
 import org.micromanager.StagePosition;
@@ -48,6 +49,7 @@ import org.micromanager.internal.positionlist.utils.TileGrid;
 import org.micromanager.internal.positionlist.utils.ZGenerator;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.propertymap.MutablePropertyMapView;
 
@@ -92,7 +94,8 @@ public final class TileCreatorDlg extends JDialog {
       super();
       super.setResizable(false);
       super.setName("tileDialog");
-      super.getContentPane().setLayout(null);
+      super.getContentPane().setLayout(new MigLayout("insets 5 4 8 4, gap 0",
+            "[112!, center][112!, center][112!, center]"));
 
       core_ = core;
       studio_ = studio;
@@ -106,20 +109,18 @@ public final class TileCreatorDlg extends JDialog {
             TileCreatorDlg.class);
 
       super.setTitle("Tile Creator");
-      final Font plainFont10 = new Font("", Font.PLAIN, 10);
-      final Font plainFont8 = new Font("", Font.PLAIN, 8);
+      final Font plainFont10 = UiScale.font(Font.PLAIN, 10);
+      final Font plainFont8 = UiScale.font(Font.PLAIN, 8);
 
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
       super.setLocation(300, 300);
       WindowPositioning.setUpLocationMemory(this, this.getClass(), null);
-      super.setSize(344, 312);
 
       final JButton goToLeftButton = new JButton();
       goToLeftButton.setFont(plainFont10);
       goToLeftButton.setText("Go To");
-      goToLeftButton.setBounds(20, 89, 93, 23);
-      super.getContentPane().add(goToLeftButton);
+      super.getContentPane().add(goToLeftButton, "cell 0 4, w 93!, h 23!");
       goToLeftButton.addActionListener(arg0 -> {
          if (endPositionSet_[3]) {
             goToPosition(endPosition_[3]);
@@ -129,27 +130,23 @@ public final class TileCreatorDlg extends JDialog {
       labelLeft_.setFont(plainFont10);
       labelLeft_.setHorizontalAlignment(JLabel.CENTER);
       labelLeft_.setText("");
-      labelLeft_.setBounds(0, 112, 130, 14);
-      super.getContentPane().add(labelLeft_);
+      super.getContentPane().add(labelLeft_, "cell 0 5, w 112!, h 14!");
 
       final JButton setLeftButton = new JButton();
-      setLeftButton.setBounds(20, 66, 93, 23);
       setLeftButton.setFont(plainFont10);
       setLeftButton.addActionListener(arg0 -> labelLeft_.setText(thisPosition(markPosition(3))));
       setLeftButton.setText("Set");
-      super.getContentPane().add(setLeftButton);
+      super.getContentPane().add(setLeftButton, "cell 0 3, w 93!, h 23!");
 
       labelTop_.setFont(plainFont8);
       labelTop_.setHorizontalAlignment(JLabel.CENTER);
       labelTop_.setText("");
-      labelTop_.setBounds(115, 51, 130, 14);
-      super.getContentPane().add(labelTop_);
+      super.getContentPane().add(labelTop_, "cell 1 2, w 112!, h 14!");
 
       final JButton goToTopButton = new JButton();
       goToTopButton.setFont(plainFont10);
       goToTopButton.setText("Go To");
-      goToTopButton.setBounds(129, 28, 93, 23);
-      super.getContentPane().add(goToTopButton);
+      super.getContentPane().add(goToTopButton, "cell 1 1, w 93!, h 23!");
       goToTopButton.addActionListener(arg0 -> {
          if (endPositionSet_[0]) {
             goToPosition(endPosition_[0]);
@@ -158,43 +155,37 @@ public final class TileCreatorDlg extends JDialog {
 
       final JButton setTopButton = new JButton();
       setTopButton.addActionListener(arg0 -> labelTop_.setText(thisPosition(markPosition(0))));
-      setTopButton.setBounds(129, 5, 93, 23);
       setTopButton.setFont(plainFont10);
       setTopButton.setText("Set");
-      super.getContentPane().add(setTopButton);
+      super.getContentPane().add(setTopButton, "cell 1 0, w 93!, h 23!");
 
       labelRight_.setFont(plainFont8);
       labelRight_.setHorizontalAlignment(JLabel.CENTER);
       labelRight_.setText("");
-      labelRight_.setBounds(214, 112, 130, 14);
-      super.getContentPane().add(labelRight_);
+      super.getContentPane().add(labelRight_, "cell 2 5, w 112!, h 14!");
 
       final JButton setRightButton = new JButton();
       setRightButton.addActionListener(arg0 -> labelRight_.setText(thisPosition(markPosition(1))));
-      setRightButton.setBounds(234, 66, 93, 23);
       setRightButton.setFont(plainFont10);
       setRightButton.setText("Set");
-      super.getContentPane().add(setRightButton);
+      super.getContentPane().add(setRightButton, "cell 2 3, w 93!, h 23!");
 
       labelBottom_.setFont(plainFont8);
       labelBottom_.setHorizontalAlignment(JLabel.CENTER);
       labelBottom_.setText("");
-      labelBottom_.setBounds(115, 172, 130, 14);
-      super.getContentPane().add(labelBottom_);
+      super.getContentPane().add(labelBottom_, "cell 1 8, w 112!, h 14!");
 
       final JButton setBottomButton = new JButton();
       setBottomButton.addActionListener(
             arg0 -> labelBottom_.setText(thisPosition(markPosition(2))));
       setBottomButton.setFont(plainFont10);
       setBottomButton.setText("Set");
-      setBottomButton.setBounds(129, 126, 93, 23);
-      super.getContentPane().add(setBottomButton);
+      super.getContentPane().add(setBottomButton, "cell 1 6, w 93!, h 23!");
 
       final JButton goToRightButton = new JButton();
       goToRightButton.setFont(plainFont10);
       goToRightButton.setText("Go To");
-      goToRightButton.setBounds(234, 89, 93, 23);
-      super.getContentPane().add(goToRightButton);
+      super.getContentPane().add(goToRightButton, "cell 2 4, w 93!, h 23!");
       goToRightButton.addActionListener(arg0 -> {
          if (endPositionSet_[1]) {
             goToPosition(endPosition_[1]);
@@ -204,8 +195,7 @@ public final class TileCreatorDlg extends JDialog {
       final JButton goToBottomButton = new JButton();
       goToBottomButton.setFont(plainFont10);
       goToBottomButton.setText("Go To");
-      goToBottomButton.setBounds(129, 149, 93, 23);
-      super.getContentPane().add(goToBottomButton);
+      super.getContentPane().add(goToBottomButton, "cell 1 7, w 93!, h 23!");
       goToBottomButton.addActionListener(arg0 -> {
          if (endPositionSet_[2]) {
             goToPosition(endPosition_[2]);
@@ -215,7 +205,6 @@ public final class TileCreatorDlg extends JDialog {
       final JButton gridCenteredHereButton = new JButton();
       gridCenteredHereButton.setFont(plainFont10);
       gridCenteredHereButton.setText("Center Here");
-      gridCenteredHereButton.setBounds(129, 66, 93, 23);
       gridCenteredHereButton.addActionListener(arg0 -> {
          try {
             centerGridHere();
@@ -223,30 +212,25 @@ public final class TileCreatorDlg extends JDialog {
             // zero pixel size exception. User was already told
          }
       });
-      super.getContentPane().add(gridCenteredHereButton);
+      super.getContentPane().add(gridCenteredHereButton, "cell 1 3, w 93!, h 23!");
 
       final JButton centeredPlusButton = new JButton();
       centeredPlusButton.setFont(plainFont10);
       centeredPlusButton.setText("+");
-      centeredPlusButton.setBounds(184, 89, 38, 19);
       centeredPlusButton.addActionListener(arg0 -> {
          ++centeredFrames_;
          labelWidth_.setText(String.format("%dx%d", centeredFrames_, centeredFrames_));
          updateCenteredSizeLabel();
 
       });
-      super.getContentPane().add(centeredPlusButton);
 
       labelWidth_.setFont(plainFont8);
       labelWidth_.setHorizontalAlignment(JLabel.CENTER);
       labelWidth_.setText("");
-      labelWidth_.setBounds(157, 89, 37, 19);
-      super.getContentPane().add(labelWidth_);
 
       final JButton centeredMinusButton = new JButton();
       centeredMinusButton.setFont(plainFont10);
       centeredMinusButton.setText("-");
-      centeredMinusButton.setBounds(129, 89, 38, 19);
       centeredMinusButton.addActionListener(arg0 -> {
          --centeredFrames_;
          if (centeredFrames_ < 1) {
@@ -255,13 +239,16 @@ public final class TileCreatorDlg extends JDialog {
          labelWidth_.setText(String.format("%dx%d", centeredFrames_, centeredFrames_));
          updateCenteredSizeLabel();
       });
-      super.getContentPane().add(centeredMinusButton);
+      // Added in left-to-right order: minus, count, plus.
+      super.getContentPane().add(centeredMinusButton, "cell 1 4, aligny top, w 36!, h 19!");
+      super.getContentPane().add(labelWidth_,
+            "cell 1 4, aligny top, gapleft 0, gapright 0, w 21!, h 19!");
+      super.getContentPane().add(centeredPlusButton, "cell 1 4, aligny top, w 36!, h 19!");
 
       labelWidthUmPx_.setFont(plainFont8);
       labelWidthUmPx_.setHorizontalAlignment(JLabel.CENTER);
       labelWidthUmPx_.setText("");
-      labelWidthUmPx_.setBounds(129, 108, 93, 14);
-      super.getContentPane().add(labelWidthUmPx_);
+      super.getContentPane().add(labelWidthUmPx_, "cell 1 5, aligny top, w 93!, h 14!");
 
 
       // "Refine Z" opens the mesh-leveling overview.  Only meaningful for grids,
@@ -270,17 +257,16 @@ public final class TileCreatorDlg extends JDialog {
       // updateRefineZEnabled()).
       refineZButton_.setFont(plainFont10);
       refineZButton_.setText("Refine Z...");
-      refineZButton_.setBounds(20, 216, 140, 23);
       refineZButton_.setEnabled(false);
       refineZButton_.addActionListener(arg0 -> openRefineZ());
-      super.getContentPane().add(refineZButton_);
+      super.getContentPane().add(refineZButton_,
+            "cell 0 10 3 1, alignx left, gapleft 10, gaptop 8, w 140!, h 23!");
 
       final JComponent[] lineDisableComponents = {
             goToBottomButton, goToTopButton, labelTop_,
             setBottomButton, setTopButton, labelBottom_};
 
       final JRadioButton gridButton = new JRadioButton("Grid");
-      gridButton.setBounds(20, 130, 80, 14);
       gridButton.setFont(plainFont10);
       gridButton.addActionListener(e -> {
          for (JComponent component : lineDisableComponents) {
@@ -290,10 +276,9 @@ public final class TileCreatorDlg extends JDialog {
          updateRefineZEnabled();
       });
       gridButton.setSelected(settings.getBoolean(GRID_SELECTED, true));
-      super.getContentPane().add(gridButton);
+      super.getContentPane().add(gridButton, "cell 0 6, alignx left, gapleft 10");
 
       final JRadioButton lineButton = new JRadioButton("Line");
-      lineButton.setBounds(20, 150, 80, 14);
       lineButton.setFont(plainFont10);
       lineButton.addActionListener(e -> {
          for (JComponent component : lineDisableComponents) {
@@ -303,7 +288,7 @@ public final class TileCreatorDlg extends JDialog {
          updateRefineZEnabled();
       });
       lineButton.setSelected(!settings.getBoolean(GRID_SELECTED, false));
-      super.getContentPane().add(lineButton);
+      super.getContentPane().add(lineButton, "cell 0 7, alignx left, gapleft 10");
 
       if (lineButton.isSelected()) {
          for (JComponent component : lineDisableComponents) {
@@ -318,18 +303,16 @@ public final class TileCreatorDlg extends JDialog {
       final JLabel overlapLabel = new JLabel();
       overlapLabel.setFont(plainFont10);
       overlapLabel.setText("Overlap");
-      overlapLabel.setBounds(5, 189, 40, 14);
-      super.getContentPane().add(overlapLabel);
+      super.getContentPane().add(overlapLabel, "cell 0 9 3 1, alignx left, gaptop 2");
 
       overlapField_ = new JTextField();
-      overlapField_.setBounds(45, 186, 40, 20);
       overlapField_.setFont(plainFont10);
       overlapField_.setText(settings.getString(OVERLAP_PREF, "0"));
       overlapField_.addActionListener(arg0 -> {
          settings.putString(OVERLAP_PREF, overlapField_.getText());
          updateCenteredSizeLabel();
       });
-      super.getContentPane().add(overlapField_);
+      super.getContentPane().add(overlapField_, "cell 0 9, w 40!");
 
       String[] unitStrings = {"um", "px", "%"};
       JComboBox<String> overlapUnitsCombo = new JComboBox<>(unitStrings);
@@ -342,33 +325,28 @@ public final class TileCreatorDlg extends JDialog {
          settings.putString(OVERLAP_UNIT_PREF, unitStrings[cb.getSelectedIndex()]);
          updateCenteredSizeLabel();
       });
-      overlapUnitsCombo.setBounds(90, 186, 40, 20);
-      super.getContentPane().add(overlapUnitsCombo);
+      super.getContentPane().add(overlapUnitsCombo, "cell 0 9, wmin 40");
 
       final JLabel pixelSizeLabel = new JLabel();
       pixelSizeLabel.setFont(plainFont10);
       pixelSizeLabel.setText("Pixel Size [um]");
-      pixelSizeLabel.setBounds(140, 189, 80, 14);
-      super.getContentPane().add(pixelSizeLabel);
+      super.getContentPane().add(pixelSizeLabel, "cell 0 9, gapleft 6");
 
       pixelSizeField_ = new JTextField();
       pixelSizeField_.setFont(plainFont10);
-      pixelSizeField_.setBounds(215, 186, 35, 20);
       pixelSizeField_.setText(NumberUtils.doubleToDisplayString(core_.getPixelSizeUm()));
       pixelSizeField_.addActionListener(arg0 -> updateCenteredSizeLabel());
-      super.getContentPane().add(pixelSizeField_);
+      super.getContentPane().add(pixelSizeField_, "cell 0 9, w 35!");
 
       final JLabel prefixLabel = new JLabel();
       prefixLabel.setFont(plainFont10);
       prefixLabel.setText("Prefix");
-      prefixLabel.setBounds(260, 189, 30, 14);
-      super.getContentPane().add(prefixLabel);
+      super.getContentPane().add(prefixLabel, "cell 0 9, gapleft 6");
 
       JTextField prefixField = new JTextField();
-      prefixField.setBounds(290, 186, 40, 20);
       prefixField.setFont(plainFont10);
       prefixField.setText(settings.getString(PREFIX_PREF, "Pos"));
-      super.getContentPane().add(prefixField);
+      super.getContentPane().add(prefixField, "cell 0 9, w 40!");
 
       final JButton okButton = new JButton();
       okButton.setFont(plainFont10);
@@ -378,23 +356,21 @@ public final class TileCreatorDlg extends JDialog {
          settings.putString(PREFIX_PREF, prefixField.getText());
          addToPositionList();
       });
-      okButton.setBounds(20, 246, 93, 23);
-      super.getContentPane().add(okButton);
+      super.getContentPane().add(okButton, "cell 0 11, gaptop 7, w 93!, h 23!");
 
       final JButton cancelButton = new JButton();
-      cancelButton.setBounds(129, 246, 93, 23);
       cancelButton.setFont(plainFont10);
       cancelButton.addActionListener(arg0 -> dispose());
       cancelButton.setText("Cancel");
       super.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-      super.getContentPane().add(cancelButton);
+      super.getContentPane().add(cancelButton, "cell 1 11, gaptop 7, w 93!, h 23!");
 
       final JButton resetButton = new JButton();
-      resetButton.setBounds(234, 246, 93, 23);
       resetButton.setFont(plainFont10);
       resetButton.addActionListener(arg0 -> reset());
       resetButton.setText("Reset");
-      super.getContentPane().add(resetButton);
+      super.getContentPane().add(resetButton, "cell 2 11, gaptop 7, w 93!, h 23!");
+      super.pack();
 
       studio.events().registerForEvents(this);
    }

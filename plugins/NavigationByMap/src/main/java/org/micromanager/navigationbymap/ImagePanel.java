@@ -12,7 +12,6 @@ package org.micromanager.navigationbymap;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -28,6 +27,7 @@ import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import org.micromanager.ApplicationUiScale;
 
 public class ImagePanel extends JPanel {
 
@@ -73,7 +73,10 @@ public class ImagePanel extends JPanel {
       void onImageClicked(Point2D.Double imageCoord);
    }
 
-   public ImagePanel(NavigationState state) {
+   private final ApplicationUiScale ui_;
+
+   public ImagePanel(NavigationState state, final ApplicationUiScale ui) {
+      ui_ = ui;
       this.state_ = state;
       this.currentStagePosition_ = null;
       this.imageDrawRect_ = new Rectangle();
@@ -83,7 +86,7 @@ public class ImagePanel extends JPanel {
       this.isDragging_ = false;
       this.dragStart_ = null;
 
-      setPreferredSize(new Dimension(800, 600));
+      setPreferredSize(ui_.dim(800, 600));
       setBackground(Color.DARK_GRAY);
 
       // Unified handler (implements MouseListener + MouseMotionListener)
@@ -399,7 +402,7 @@ public class ImagePanel extends JPanel {
          return;
       }
       String text = (int) Math.round(zoomLevel_ * 100.0) + "%";
-      g2d.setFont(new Font("SansSerif", Font.BOLD, 13));
+      g2d.setFont(ui_.font(Font.BOLD, 13));
       int tw = g2d.getFontMetrics().stringWidth(text);
       int th = g2d.getFontMetrics().getAscent();
       final int margin = 8;
@@ -415,7 +418,7 @@ public class ImagePanel extends JPanel {
 
    private void drawNoImageMessage(Graphics2D g2d) {
       g2d.setColor(Color.LIGHT_GRAY);
-      g2d.setFont(new Font("SansSerif", Font.PLAIN, 16));
+      g2d.setFont(ui_.font(Font.PLAIN, 16));
       String message = "No reference image loaded";
       int msgWidth = g2d.getFontMetrics().stringWidth(message);
       g2d.drawString(message, (getWidth() - msgWidth) / 2, getHeight() / 2);
@@ -424,7 +427,7 @@ public class ImagePanel extends JPanel {
    private void drawCalibrationPoints(Graphics2D g2d) {
       g2d.setColor(Color.GREEN);
       g2d.setStroke(new BasicStroke(2.0f));
-      g2d.setFont(new Font("SansSerif", Font.BOLD, 14));
+      g2d.setFont(ui_.font(Font.BOLD, 14));
 
       for (CalibrationPoint cp : state_.getCalibrationPoints()) {
          Point pixelPt = imageToPixelCoord(cp.getImageCoord());

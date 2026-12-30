@@ -20,7 +20,6 @@
 
 package org.micromanager.display.internal.gearmenu;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.event.ActionListener;
 import java.awt.event.MouseEvent;
 import java.util.HashMap;
@@ -31,6 +30,7 @@ import javax.swing.event.MouseInputAdapter;
 import org.micromanager.Studio;
 import org.micromanager.display.DisplayGearMenuPlugin;
 import org.micromanager.display.DisplayWindow;
+import org.micromanager.internal.utils.ScaledIcon;
 import org.micromanager.internal.utils.SortedMenu;
 import org.micromanager.internal.utils.SortedPopupMenu;
 
@@ -85,7 +85,7 @@ public final class GearButton extends JButton {
 
       // This icon adapted from the public domain icon at
       // https://openclipart.org/detail/35533/tango-emblem-system
-      super.setIcon(IconLoader.getIcon(
+      super.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/gear.png"));
    }
 

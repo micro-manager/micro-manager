@@ -20,7 +20,6 @@
 
 package org.micromanager.internal.dialogs;
 
-import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.geom.AffineTransform;
 import java.text.ParseException;
@@ -31,6 +30,7 @@ import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.PropertyItem;
 import org.micromanager.internal.utils.PropertyTableData;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -87,9 +87,9 @@ public class PixelConfigEditor extends ConfigDialog implements PixelSizeProvider
       super.initialize();
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 550, 600);
+      super.setBounds(100, 100, UiScale.scale(550), UiScale.scale(600));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
-      super.setMinimumSize(new Dimension(500, 530));
+      super.setMinimumSize(UiScale.dim(500, 530));
    }
 
    @Override

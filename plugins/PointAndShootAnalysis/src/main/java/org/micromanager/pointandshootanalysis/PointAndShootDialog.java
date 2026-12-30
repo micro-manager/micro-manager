@@ -42,6 +42,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import javax.swing.event.ChangeEvent;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.display.DataViewer;
 import org.micromanager.internal.utils.FileDialogs;
@@ -56,6 +57,9 @@ public class PointAndShootDialog extends JDialog {
 
 
    private final Studio studio_;
+
+
+   private final ApplicationUiScale ui_;
    private final MutablePropertyMapView profileSettings_;
    private boolean wasDisposed_;
    private final JLabel statusString_;
@@ -64,6 +68,7 @@ public class PointAndShootDialog extends JDialog {
 
    PointAndShootDialog(Studio studio) {
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       profileSettings_ =
             studio_.profile().getSettings(PointAndShootDialog.class);
       wasDisposed_ = false;
@@ -77,10 +82,10 @@ public class PointAndShootDialog extends JDialog {
             dispose();
          }
       });
-      final Font arialSmallFont = new Font("Arial", Font.PLAIN, 12);
-      final Dimension buttonSize = new Dimension(70, 21);
-      final Dimension smallButtonSize = new Dimension(25, 21);
-      final Dimension spinnerSize = new Dimension(80, 21);
+      final Font arialSmallFont = ui_.font(Font.PLAIN, 12);
+      final Dimension buttonSize = ui_.dim(70, 21);
+      final Dimension smallButtonSize = ui_.dim(25, 21);
+      final Dimension spinnerSize = ui_.dim(80, 21);
 
       super.setLayout(new MigLayout());
 

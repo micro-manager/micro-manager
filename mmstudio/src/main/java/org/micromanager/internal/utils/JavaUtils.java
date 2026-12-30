@@ -18,6 +18,7 @@ import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.plaf.InsetsUIResource;
 
 /**
  * Collection of handy functions. Could probably be moved to the few places they are
@@ -189,6 +190,11 @@ public final class JavaUtils {
          UIManager.setLookAndFeel(new com.formdev.flatlaf.FlatLightLaf());
       } else {
          UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+         if (isWindows()) {
+            // The Windows look-and-feel paints a dropdown's text narrower than
+            // it measures it, abbreviating the longest item; ask for more room.
+            UIManager.put("ComboBox.padding", new InsetsUIResource(0, 3, 0, 3));
+         }
       }
    }
 

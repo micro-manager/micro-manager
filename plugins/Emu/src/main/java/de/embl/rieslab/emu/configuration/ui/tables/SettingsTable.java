@@ -20,6 +20,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableModel;
+import org.micromanager.ApplicationUiScale;
 
 /**
  * A JPanel containing a JTable tailored for Settings. The first column contains the names of
@@ -41,8 +42,12 @@ public class SettingsTable extends JPanel {
    private boolean valuesChanged_;
    // used to signal a necessary update of property and parameter tabs
 
+   private final ApplicationUiScale ui_;
+
    @SuppressWarnings("rawtypes")
-   public SettingsTable(HashMap<String, Setting> hashMap, HelpWindow help) {
+   public SettingsTable(HashMap<String, Setting> hashMap, HelpWindow help,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       if (hashMap == null || help == null) {
          throw new NullPointerException();
       }
@@ -69,7 +74,9 @@ public class SettingsTable extends JPanel {
 
    @SuppressWarnings("rawtypes")
    public SettingsTable(HashMap<String, Setting> referenceMap, TreeMap<String, String> valuesMap,
-                        HelpWindow help) {
+                        HelpWindow help,
+         final ApplicationUiScale ui) {
+      ui_ = ui;
       if (referenceMap == null || valuesMap == null || help == null) {
          throw new NullPointerException();
       }
@@ -150,7 +157,7 @@ public class SettingsTable extends JPanel {
          }
       };
       table.setAutoCreateRowSorter(false);
-      table.setRowHeight(23);
+      table.setRowHeight(ui_.scale(23));
 
       table.addMouseListener(new java.awt.event.MouseAdapter() {
          @Override

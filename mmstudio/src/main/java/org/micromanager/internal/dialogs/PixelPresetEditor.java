@@ -20,7 +20,6 @@
 
 package org.micromanager.internal.dialogs;
 
-import java.awt.Dimension;
 import java.awt.HeadlessException;
 import java.awt.Toolkit;
 import java.awt.geom.AffineTransform;
@@ -36,6 +35,7 @@ import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.PropertyItem;
 import org.micromanager.internal.utils.PropertyTableData;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.UiScale;
 import org.micromanager.internal.utils.WindowPositioning;
 
 /**
@@ -106,9 +106,9 @@ public class PixelPresetEditor extends ConfigDialog implements PixelSizeProvider
       // and which will show affineEditor and pixelConfigExtraPanels
       super.setIconImage(Toolkit.getDefaultToolkit().getImage(
             getClass().getResource("/org/micromanager/icons/microscope.gif")));
-      super.setBounds(100, 100, 450, 600);
+      super.setBounds(100, 100, UiScale.scale(450), UiScale.scale(600));
       WindowPositioning.setUpBoundsMemory(this, this.getClass(), null);
-      super.setMinimumSize(new Dimension(380, 350));
+      super.setMinimumSize(UiScale.dim(380, 350));
    }
 
    @Override

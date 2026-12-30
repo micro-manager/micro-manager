@@ -1,6 +1,5 @@
 package org.micromanager.display.inspector.internal.panels.intensity;
 
-import com.bulenkov.iconloader.IconLoader;
 import com.google.common.eventbus.Subscribe;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -32,6 +31,8 @@ import org.micromanager.display.internal.event.DisplayMouseEvent;
 import org.micromanager.display.internal.imagestats.ComponentStats;
 import org.micromanager.display.internal.imagestats.ImageStats;
 import org.micromanager.internal.utils.MustCallOnEDT;
+import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * Controls brightness / contrast / gamma in the display of a single channel.
@@ -151,17 +152,18 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       // MAX 99999  AVG    12345
       // MIN  1111  STD 1.23e+00
 
-      private final Font valueFont_ = getFont().deriveFont(9.0f);
-      private final Font keyFont_ = valueFont_.deriveFont(Font.BOLD);
-      private final FontMetrics valueFontMetrics_ = getFontMetrics(valueFont_);
+      private Font valueFont_;
+      private Font keyFont_;
+      private FontMetrics valueFontMetrics_;
       private final int keyX1 = 0;
-      private final int keyX2;
-      private final int valueX1;
-      private final int valueX2;
-      private final int y1;
-      private final int y2;
-      private final int maxMinMaxWidth_;
-      private final int maxAvgStdWidth_;
+      private int keyX2;
+      private int valueX1;
+      private int valueX2;
+      private int y1;
+      private int y2;
+      private int maxMinMaxWidth_;
+      private int maxAvgStdWidth_;
+      private boolean constructed_;
 
       private String min_;
       private String max_;
@@ -174,6 +176,24 @@ public final class ChannelIntensityController implements HistogramView.Listener 
 
       StatsPanel() {
          super.setOpaque(true);
+         min_ = max_ = mean_ = stdev_ = "-";
+         constructed_ = true;
+         fitToFont();
+      }
+
+      // Also runs when the UI scale changes; super's constructor calls it too early.
+      @Override
+      public void updateUI() {
+         super.updateUI();
+         if (constructed_) {
+            fitToFont();
+         }
+      }
+
+      private void fitToFont() {
+         valueFont_ = getFont().deriveFont(UiScale.fontSize(9.0f));
+         keyFont_ = valueFont_.deriveFont(Font.BOLD);
+         valueFontMetrics_ = getFontMetrics(valueFont_);
          FontMetrics keyFontMetrics = super.getFontMetrics(keyFont_);
 
          // Wide enough for a signed float in scientific notation: float images show real
@@ -201,9 +221,12 @@ public final class ChannelIntensityController implements HistogramView.Listener 
          super.setPreferredSize(size);
          super.setMaximumSize(size);
 
-         min_ = max_ = mean_ = stdev_ = "-";
-         minWidth_ = maxWidth_ = meanWidth_ = stdevWidth_ =
-               valueFontMetrics_.stringWidth("-");
+         minWidth_ = valueFontMetrics_.stringWidth(min_);
+         maxWidth_ = valueFontMetrics_.stringWidth(max_);
+         meanWidth_ = valueFontMetrics_.stringWidth(mean_);
+         stdevWidth_ = valueFontMetrics_.stringWidth(stdev_);
+         revalidate();
+         repaint();
       }
 
       private String formatString(String given, int width) {
@@ -267,8 +290,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       private Color color_ = Color.WHITE;
 
       ColorSwatch() {
-         super.setPreferredSize(new Dimension(16, 16));
-         super.setMinimumSize(new Dimension(16, 16));
+         super.setPreferredSize(UiScale.dim(16, 16));
+         super.setMinimumSize(UiScale.dim(16, 16));
          super.setOpaque(true); // Needed for background to be drawn
          super.setBorder(BorderFactory.createLineBorder(color_, 8));
          super.setBackground(color_);
@@ -290,14 +313,14 @@ public final class ChannelIntensityController implements HistogramView.Listener 
    };
 
    private static final Icon[] RGB_ICONS_ACTIVE = new Icon[] {
-         IconLoader.getIcon("/org/micromanager/icons/rgb_red.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_green.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_blue.png")
+         ScaledIcon.get("/org/micromanager/icons/rgb_red.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_green.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_blue.png")
    };
    private static final Icon[] RGB_ICONS_INACTIVE = new Icon[] {
-         IconLoader.getIcon("/org/micromanager/icons/rgb_red_blank.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_green_blank.png"),
-         IconLoader.getIcon("/org/micromanager/icons/rgb_blue_blank.png")
+         ScaledIcon.get("/org/micromanager/icons/rgb_red_blank.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_green_blank.png"),
+         ScaledIcon.get("/org/micromanager/icons/rgb_blue_blank.png")
    };
 
    private static Icon makeFilledSquareIcon(final Color fill, final Color border,
@@ -305,26 +328,29 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       return new Icon() {
          @Override
          public void paintIcon(java.awt.Component c, Graphics g, int x, int y) {
+            // Same proportions as the 14-pixel R/G/B icons.
+            final int size = getIconWidth();
             g.setColor(fill);
-            g.fillRect(x, y, 14, 14);
+            g.fillRect(x, y, size, size);
             g.setColor(border);
-            g.drawRect(x, y, 13, 13);
+            g.drawRect(x, y, size - 1, size - 1);
             if (withTriangle) {
                // Triangle in top-right corner, matching the R/G/B active icons.
                // Use dark gray to contrast against the white background.
                g.setColor(Color.DARK_GRAY);
-               int[] tx = {x + 7, x + 13, x + 13};
-               int[] ty = {y + 1, y + 1, y + 7};
+               final int half = size / 2;
+               int[] tx = {x + half, x + size - 1, x + size - 1};
+               int[] ty = {y + 1, y + 1, y + size - half};
                g.fillPolygon(tx, ty, 3);
             }
          }
 
          @Override public int getIconWidth()  {
-            return 14;
+            return UiScale.scale(14);
          }
 
          @Override public int getIconHeight() {
-            return 14;
+            return UiScale.scale(14);
          }
 
       };
@@ -413,36 +439,36 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       histoPanel_.add(intensityLinkButton, new CC());
 
       Font labelFont = channelNameLabel_.getFont()
-            .deriveFont(11.0f).deriveFont(Font.BOLD);
+            .deriveFont(UiScale.fontSize(11.0f)).deriveFont(Font.BOLD);
       channelNameLabel_.setFont(labelFont);
       channelNameLabel_.setText(viewer.getDataProvider().getSummaryMetadata()
             .getSafeChannelName(channelIndex));
 
       channelVisibleButton_.setMargin(new Insets(0, 0, 0, 0));
-      channelVisibleButton_.setPreferredSize(new Dimension(23, 23));
-      channelVisibleButton_.setMaximumSize(new Dimension(23, 23));
+      channelVisibleButton_.setPreferredSize(UiScale.dim(23, 23));
+      channelVisibleButton_.setMaximumSize(UiScale.dim(23, 23));
       channelVisibleButton_.setIcon(
-            IconLoader.getIcon("/org/micromanager/icons/eye-out.png"));
+            ScaledIcon.get("/org/micromanager/icons/eye-out.png"));
       channelVisibleButton_.setSelectedIcon(
-            IconLoader.getIcon("/org/micromanager/icons/eye.png"));
+            ScaledIcon.get("/org/micromanager/icons/eye.png"));
       channelVisibleButton_.addActionListener((ActionEvent e) -> handleVisible());
       channelColorSwatch_.addActionListener((ActionEvent e) ->
             handleColor(channelColorSwatch_.getColor()));
 
-      Font buttonFont = fullscaleButton.getFont().deriveFont(9.0f);
+      Font buttonFont = fullscaleButton.getFont().deriveFont(UiScale.fontSize(9.0f));
       fullscaleButton.setMargin(new Insets(0, 0, 0, 0));
       fullscaleButton.setFont(buttonFont);
-      fullscaleButton.setPreferredSize(new Dimension(72, 23));
-      fullscaleButton.setMaximumSize(new Dimension(72, 23));
+      fullscaleButton.setPreferredSize(UiScale.dim(72, 23));
+      fullscaleButton.setMaximumSize(UiScale.dim(72, 23));
       fullscaleButton.addActionListener((ActionEvent e) -> handleFullscale());
       autostretchOnceButton.setMargin(new Insets(0, 0, 0, 0));
       autostretchOnceButton.setFont(buttonFont);
-      autostretchOnceButton.setPreferredSize(new Dimension(72, 23));
-      autostretchOnceButton.setMaximumSize(new Dimension(72, 23));
+      autostretchOnceButton.setPreferredSize(UiScale.dim(72, 23));
+      autostretchOnceButton.setMaximumSize(UiScale.dim(72, 23));
       autostretchOnceButton.addActionListener((ActionEvent e) -> handleAutoscale());
 
-      histoRangeDownButton_.setMaximumSize(new Dimension(20, 20));
-      histoRangeDownButton_.setIcon(IconLoader.getIcon(
+      histoRangeDownButton_.setMaximumSize(UiScale.dim(20, 20));
+      histoRangeDownButton_.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/triangle_left.png"));
       histoRangeDownButton_.addActionListener((ActionEvent e) -> {
          int index = histoRangeComboBox_.getSelectedIndex();
@@ -450,8 +476,8 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             histoRangeComboBox_.setSelectedIndex(index - 1);
          }
       });
-      histoRangeUpButton_.setMaximumSize(new Dimension(20, 20));
-      histoRangeUpButton_.setIcon(IconLoader.getIcon(
+      histoRangeUpButton_.setMaximumSize(UiScale.dim(20, 20));
+      histoRangeUpButton_.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/triangle_right.png"));
       histoRangeUpButton_.addActionListener((ActionEvent e) -> {
          int index = histoRangeComboBox_.getSelectedIndex();
@@ -464,19 +490,20 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       floatRangeResetButton_.setToolTipText("<html>Rebuild the histogram range from the "
             + "image being displayed.<br>Use after editing an axis end, which pins the "
             + "range, or after<br>an unusual image has widened it.</html>");
-      floatRangeResetButton_.setMaximumSize(new Dimension(90, 20));
-      floatRangeResetButton_.setMinimumSize(new Dimension(90, 20));
-      floatRangeResetButton_.setPreferredSize(new Dimension(90, 20));
+      floatRangeResetButton_.setMaximumSize(UiScale.dim(90, 20));
+      floatRangeResetButton_.setMinimumSize(UiScale.dim(90, 20));
+      floatRangeResetButton_.setPreferredSize(UiScale.dim(90, 20));
       floatRangeResetButton_.setFocusable(false);
       floatRangeResetButton_.setMargin(new Insets(0, 0, 0, 0));
       floatRangeResetButton_.setFont(
-            floatRangeResetButton_.getFont().deriveFont(10.0f));
+            floatRangeResetButton_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       floatRangeResetButton_.setVisible(false);
       floatRangeResetButton_.addActionListener((ActionEvent e) -> resetFloatHistoRange());
 
-      histoRangeComboBox_.setMaximumSize(new Dimension(128, 20));
+      histoRangeComboBox_.setMaximumSize(UiScale.dim(128, 20));
       histoRangeComboBox_.setFocusable(false);
-      histoRangeComboBox_.setFont(histoRangeComboBox_.getFont().deriveFont(10.0f));
+      histoRangeComboBox_.setFont(
+            histoRangeComboBox_.getFont().deriveFont(UiScale.fontSize(10.0f)));
       histoRangeComboBox_.setMaximumRowCount(16);
       histoRangeComboBox_.setSelectedItem("Camera Depth");
       histoRangeComboBox_.addActionListener((ActionEvent e) -> {
@@ -485,11 +512,11 @@ public final class ChannelIntensityController implements HistogramView.Listener 
       });
 
       // TODO This will actually be a popup button!
-      intensityLinkButton.setMaximumSize(new Dimension(30, 20));
-      intensityLinkButton.setMinimumSize(new Dimension(30, 20));
-      intensityLinkButton.setIcon(IconLoader.getIcon(
+      intensityLinkButton.setMaximumSize(UiScale.dim(30, 20));
+      intensityLinkButton.setMinimumSize(UiScale.dim(30, 20));
+      intensityLinkButton.setIcon(ScaledIcon.get(
             "/org/micromanager/icons/linkflat.png"));
-      intensityLinkButton.setSelectedIcon(IconLoader.getIcon(
+      intensityLinkButton.setSelectedIcon(ScaledIcon.get(
             "/org/micromanager/icons/linkflat_active.png"));
 
       //updateHistoRangeButtonStates();
@@ -2178,7 +2205,7 @@ public final class ChannelIntensityController implements HistogramView.Listener 
             g.fillRect(0, 0, getWidth(), getHeight());
          }
       };
-      colorSwatch.setPreferredSize(new java.awt.Dimension(48, 24));
+      colorSwatch.setPreferredSize(UiScale.dim(48, 24));
       colorSwatch.setBorder(BorderFactory.createLineBorder(java.awt.Color.GRAY));
       colorSwatch.setOpaque(true);
 

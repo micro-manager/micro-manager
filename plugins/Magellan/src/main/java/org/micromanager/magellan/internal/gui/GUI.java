@@ -64,6 +64,7 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.magellan.internal.explore.gui.SimpleChannelTableModel;
@@ -103,6 +104,7 @@ public class GUI extends JFrame {
    private static GUI singleton_;
    private volatile boolean acquisitionRunning_ = false;
    private final Studio studio_;
+   private final ApplicationUiScale ui_;
 
    /**
     * Constructor does the heavy lifting and creates the GUI.
@@ -114,6 +116,7 @@ public class GUI extends JFrame {
       storeAcqSettings_ = false; // dont store during intialization
       settings_ = new GlobalSettings(studio.profile());
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
       this.setTitle("Micro-Magellan " + version);
       this.setIconImage(Toolkit.getDefaultToolkit().getImage(
               getClass().getResource("/org/micromanager/icons/microscope.gif")));
@@ -251,11 +254,13 @@ public class GUI extends JFrame {
          refreshAcqControlsFromSettings();
       });
       //Table column widths
-      multipleAcqTable_.getColumnModel().getColumn(2).setMaxWidth(100); //status column
+      multipleAcqTable_.getColumnModel().getColumn(2).setMaxWidth(ui_.scale(100)); //status column
 
-      channelsTable_.getColumnModel().getColumn(0).setMaxWidth(30); //Acitve checkbox column
+      //Acitve checkbox column
+      channelsTable_.getColumnModel().getColumn(0).setMaxWidth(ui_.scale(30));
 
-      surfacesAndGridsTable_.getColumnModel().getColumn(0).setMaxWidth(120); //type column
+      //type column
+      surfacesAndGridsTable_.getColumnModel().getColumn(0).setMaxWidth(ui_.scale(120));
 
       //set color renderer for channel table
       for (int col = 1; col < channelsTable_.getColumnModel().getColumnCount(); col++) {
@@ -725,14 +730,14 @@ public class GUI extends JFrame {
       percentLabel_ = new JLabel();
 
       setBounds(new java.awt.Rectangle(0, 23, 740, 654));
-      setMinimumSize(new java.awt.Dimension(730, 650));
+      setMinimumSize(ui_.dim(730, 650));
       getContentPane().setLayout(new BoxLayout(getContentPane(),
             BoxLayout.LINE_AXIS));
 
-      exploreAcqTabbedPane_.setPreferredSize(new java.awt.Dimension(727, 525));
+      exploreAcqTabbedPane_.setPreferredSize(ui_.dim(727, 525));
       exploreAcqTabbedPane_.addChangeListener(evt -> exploreAcqTabbedPaneStateChanged(evt));
 
-      Font tahoma14Pt = new Font("Tahoma", Font.PLAIN, 14);
+      Font tahoma14Pt = ui_.font(Font.PLAIN, 14);
 
       exploreUseZCheckBox_.setFont(tahoma14Pt);
       exploreUseZCheckBox_.setText("<html>Use Z Drive:</html>");
@@ -823,7 +828,7 @@ public class GUI extends JFrame {
             .addContainerGap())
       );
 
-      surfacesAndGrdisLabel_.setFont(new Font("Lucida Grande", 1, 18)); // NOI18N
+      surfacesAndGrdisLabel_.setFont(ui_.font(1, 18)); // NOI18N
       surfacesAndGrdisLabel_.setText("Surfaces and Grids");
 
       GroupLayout explorePanelLayout = new GroupLayout(explorePanel);
@@ -948,7 +953,7 @@ public class GUI extends JFrame {
       useCollectionPlaneButton_.addActionListener(
             evt -> useCollectionPlaneButtonActionPerformed(evt));
 
-      labelDiagram2dSimple_.setIcon(new ImageIcon(getClass().getResource(
+      labelDiagram2dSimple_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/magellan/2dsimple.png"))); // NOI18N
       labelDiagram2dSimple_.setBorder(BorderFactory.createLineBorder(
             new java.awt.Color(0, 0, 0), 4));
@@ -1049,7 +1054,7 @@ public class GUI extends JFrame {
       setCurrentZEndButton_.setText("Set current Z");
       setCurrentZEndButton_.addActionListener(evt -> setCurrentZEndButtonActionPerformed(evt));
 
-      labelDiagram3dSimple_.setIcon(new ImageIcon(getClass().getResource(
+      labelDiagram3dSimple_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/magellan/3dsimple.png")));
       labelDiagram3dSimple_.setBorder(new LineBorder(
             new java.awt.Color(0, 128, 0), 4, true));
@@ -1152,7 +1157,7 @@ public class GUI extends JFrame {
       umBelowVolBetweenLabel_.setFont(tahoma14Pt);
       umBelowVolBetweenLabel_.setText("<html>&mu;m below</html>");
 
-      labelDiagram3d2Surface_.setIcon(new ImageIcon(getClass().getResource(
+      labelDiagram3d2Surface_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/magellan/3d2surface.png"))); // NOI18N
       labelDiagram3d2Surface_.setBorder(new LineBorder(
             new java.awt.Color(0, 128, 0), 4, true));
@@ -1259,7 +1264,7 @@ public class GUI extends JFrame {
       fixedDistanceSurfaceComboBox_.addActionListener(
             evt -> fixedDistanceSurfaceComboBoxActionPerformed(evt));
 
-      labelDiagram3dSurface_.setIcon(new ImageIcon(getClass().getResource(
+      labelDiagram3dSurface_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/magellan/3dsurface.png"))); // NOI18N
       labelDiagram3dSurface_.setBorder(new LineBorder(new Color(0, 128, 0), 4, true));
 
@@ -1647,7 +1652,7 @@ public class GUI extends JFrame {
 
       acqTabbedPane_.addTab("Time", timePointsTab_);
 
-      runAcqButton_.setFont(new Font("Tahoma", 1, 14)); // NOI18N
+      runAcqButton_.setFont(ui_.font(1, 14)); // NOI18N
       runAcqButton_.setText("Run acquisition(s)");
       runAcqButton_.addActionListener(evt -> runAcqButtonActionPerformed(evt));
 
@@ -1692,20 +1697,20 @@ public class GUI extends JFrame {
       multipleAcqScrollPane_.setViewportView(multipleAcqTable_);
 
       moveAcqUpButton_.setFont(tahoma14Pt); // NOI18N
-      moveAcqUpButton_.setIcon(new ImageIcon(getClass().getResource(
+      moveAcqUpButton_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/magellan/arrow_up.png"))); // NOI18N
       moveAcqUpButton_.addActionListener(evt -> moveAcqUpButtonActionPerformed(evt));
 
-      removeAcqButton_.setIcon(new ImageIcon(getClass().getResource(
+      removeAcqButton_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/icons/minus.png"))); // NOI18N
       removeAcqButton_.addActionListener(evt -> removeAcqButtonActionPerformed(evt));
 
       moveAcqDownButton_.setFont(tahoma14Pt); // NOI18N
-      moveAcqDownButton_.setIcon(new ImageIcon(getClass().getResource(
+      moveAcqDownButton_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/magellan/arrow_down.png"))); // NOI18N
       moveAcqDownButton_.addActionListener(evt -> moveAcqDownButtonActionPerformed(evt));
 
-      addAcqButton_.setIcon(new ImageIcon(getClass().getResource(
+      addAcqButton_.setIcon(ui_.icon(getClass().getResource(
             "/org/micromanager/icons/plus.png"))); // NOI18N
       addAcqButton_.addActionListener(evt -> addAcqButtonActionPerformed(evt));
 

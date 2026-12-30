@@ -6,7 +6,6 @@
 
 package org.micromanager.display.inspector.internal.panels.overlays;
 
-import com.bulenkov.iconloader.IconLoader;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -25,6 +24,8 @@ import net.miginfocom.swing.MigLayout;
 import org.micromanager.display.overlay.Overlay;
 import org.micromanager.display.overlay.OverlayListener;
 import org.micromanager.internal.utils.ReportingUtils;
+import org.micromanager.internal.utils.ScaledIcon;
+import org.micromanager.internal.utils.UiScale;
 
 /**
  * @author mark
@@ -70,9 +71,10 @@ final class OverlayConfigPanelController implements OverlayListener {
       panel_.add(enabledCheckBox_, new CC());
 
       removeButton_ =
-            new JButton("Remove", IconLoader.getIcon("/org/micromanager/icons/cross.png"));
+            new JButton("Remove", ScaledIcon.get("/org/micromanager/icons/cross.png"));
       removeButton_.setHorizontalAlignment(SwingConstants.LEFT);
-      removeButton_.setPreferredSize(new Dimension(removeButton_.getPreferredSize().width, 20));
+      removeButton_.setPreferredSize(
+            new Dimension(removeButton_.getPreferredSize().width, UiScale.scale(20)));
       removeButton_.addActionListener(new ActionListener() {
          @Override
          public void actionPerformed(ActionEvent e) {

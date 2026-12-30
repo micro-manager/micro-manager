@@ -31,6 +31,7 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JTextField;
 import net.miginfocom.swing.MigLayout;
+import org.micromanager.ApplicationUiScale;
 import org.micromanager.Studio;
 import org.micromanager.data.Image;
 import org.micromanager.events.ExposureChangedEvent;
@@ -46,6 +47,8 @@ import org.micromanager.internal.utils.WindowPositioning;
 public class ExampleFrame extends JFrame {
 
    private Studio studio_;
+
+   private ApplicationUiScale ui_;
    private JTextField userText_;
    private final JLabel imageInfoLabel_;
    private final JLabel exposureTimeLabel_;
@@ -53,11 +56,12 @@ public class ExampleFrame extends JFrame {
    public ExampleFrame(Studio studio) {
       super("Example Plugin GUI");
       studio_ = studio;
+      ui_ = studio_.app().uiScale();
 
       super.setLayout(new MigLayout("fill, insets 2, gap 2, flowx"));
 
       JLabel title = new JLabel("I'm an example plugin!");
-      title.setFont(new Font("Arial", Font.BOLD, 14));
+      title.setFont(ui_.font(Font.BOLD, 14));
       super.add(title, "span, alignx center, wrap");
 
       // Create a text field for the user to customize their alerts.
