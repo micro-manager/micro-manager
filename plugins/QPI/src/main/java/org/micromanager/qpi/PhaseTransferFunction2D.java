@@ -184,11 +184,11 @@ public final class PhaseTransferFunction2D {
    }
 
    /** Frequency of sample k of an n-point FFT with sample spacing d. */
-   private static double fftFreq(int k, int n, double d) {
+   static double fftFreq(int k, int n, double d) {
       return (k <= (n - 1) / 2 ? k : k - n) / (n * d);
    }
 
-   private static double sigmoid(double x) {
+   static double sigmoid(double x) {
       return 1.0 / (1.0 + Math.exp(-x));
    }
 
@@ -197,7 +197,7 @@ public final class PhaseTransferFunction2D {
     * s-point unshifted spectrum (s &gt;= n) that holds the same frequency
     * when the central n samples are kept.
     */
-   private static int[] centralCropMap(int s, int n) {
+   static int[] centralCropMap(int s, int n) {
       int[] map = new int[n];
       int start = (s - n) / 2;
       for (int m = 0; m < n; m++) {

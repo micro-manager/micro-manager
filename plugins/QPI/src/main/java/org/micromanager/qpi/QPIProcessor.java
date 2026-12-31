@@ -248,6 +248,18 @@ class QPIProcessor implements Processor {
             QPIPlugin.DEFAULT_NA_OBJECTIVE);
       final double naCondenser = settings_.getDouble(QPIPlugin.NA_CONDENSER,
             QPIPlugin.DEFAULT_NA_CONDENSER);
+      // The model wants the in-focus slice relative to the middle slice
+      // (index nSlices / 2, counting from 0).
+      final double inFocusSlice = settings_.getDouble(QPIPlugin.IN_FOCUS_SLICE, 0.0);
+      if (inFocusSlice < 0.0 || inFocusSlice > nSlices_) {
+         return fail("QPI: the in-focus slice is set to "
+               + (inFocusSlice == Math.rint(inFocusSlice)
+                     ? Long.toString((long) inFocusSlice) : Double.toString(inFocusSlice))
+               + ", but the z-stacks of this acquisition have " + nSlices_ + " slices.\n"
+               + "Please correct the in-focus slice in the QPI settings.");
+      }
+      final double zFocusOffset = inFocusSlice > 0.0
+            ? inFocusSlice - 1.0 - (nSlices_ / 2) : 0.0;
       final PhaseTransferFunction2D.Parameters parameters;
       try {
          parameters = new PhaseTransferFunction2D.Parameters(height_, width_, nSlices_,
@@ -257,8 +269,7 @@ class QPIProcessor implements Processor {
                settings_.getDouble(QPIPlugin.REFRACTIVE_INDEX,
                      QPIPlugin.DEFAULT_REFRACTIVE_INDEX),
                naObjective, naCondenser,
-               settings_.getDouble(QPIPlugin.Z_FOCUS_OFFSET, 0.0),
-               invert, 0.0, 0.0);
+               zFocusOffset, invert, 0.0, 0.0);
          if (naCondenser >= naObjective) {
             studio_.logs().logMessage("QPI: condenser NA is not smaller than objective NA; "
                   + "using " + PhaseTransferFunction2D.effectiveIlluminationNa(
@@ -279,7 +290,8 @@ class QPIProcessor implements Processor {
       return true;
    }
 
-   private static float[] toFloat(Image image) {
+   /** Converts 8 or 16 bit grayscale pixels to float. */
+   static float[] toFloat(Image image) {
       final Object raw = image.getRawPixels();
       final float[] result;
       if (raw instanceof short[]) {

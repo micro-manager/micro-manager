@@ -1,4 +1,4 @@
-"""Generate reference data for PhaseTransferFunction2DTest from waveorder.
+"""Generate reference data for the QPI plugin unit tests from waveorder.
 
 Run in an environment with waveorder installed:
 
@@ -7,11 +7,13 @@ Run in an environment with waveorder installed:
 For each case this writes little-endian float32 files:
     <case>_stack.raw   simulated brightfield stack, (Z, Y, X)
     <case>_phase.raw   waveorder 2D phase reconstruction, (Y, X)
+plus small3d_stack.raw and small3d_phase.raw, both (Z, Y, X), for the 3D model,
 and with --with-tf (large, not needed by the unit test):
     <case>_tf.raw      absorption then phase transfer function,
                        (2, Z, Y, X, 2) with the last axis (re, im)
 
-The parameters of each case are repeated in PhaseTransferFunction2DTest.java;
+The parameters of each case are repeated in PhaseTransferFunction2DTest.java and
+PhaseTransferFunction3DTest.java;
 keep the two in sync.
 """
 
@@ -122,6 +124,28 @@ def main():
             )
             tf = torch.stack((absorption_tf, phase_tf)).to(torch.complex64)
             torch.view_as_real(tf).numpy().astype("<f4").tofile(out / f"{name}_tf.raw")
+
+    # 3D case, used by PhaseTransferFunction3DTest.
+    settings = phase.Settings(
+        transfer_function=phase.TransferFunctionSettings(
+            wavelength_illumination=0.532,
+            yx_pixel_size=0.3238,
+            z_pixel_size=0.8,
+            index_of_refraction_media=1.0,
+            numerical_aperture_detection=0.75,
+            numerical_aperture_illumination=0.4,
+            invert_phase_contrast=True,
+            z_padding=3,
+        ),
+        apply_inverse=phase.ApplyInverseSettings(regularization_strength=1e-3),
+    )
+    _, data = phase.simulate(
+        settings, recon_dim=3, zyx_shape=(8, 40, 48), index_of_refraction_sample=1.02, sphere_radius=2.0
+    )
+    recon = phase.reconstruct(data, recon_dim=3, settings=settings)
+    data.values[0].astype("<f4").tofile(out / "small3d_stack.raw")
+    recon.values[0].astype("<f4").tofile(out / "small3d_phase.raw")
+    print("small3d phase range", float(recon.min()), float(recon.max()))
 
 
 if __name__ == "__main__":

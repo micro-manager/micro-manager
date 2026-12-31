@@ -1,7 +1,11 @@
 package org.micromanager.qpi;
 
 import java.io.File;
+import java.io.IOException;
 import java.text.ParseException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -9,13 +13,19 @@ import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
+import org.micromanager.data.Coords;
+import org.micromanager.data.DataProvider;
+import org.micromanager.data.Image;
 import org.micromanager.data.ProcessorConfigurator;
+import org.micromanager.data.SummaryMetadata;
+import org.micromanager.display.DataViewer;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -29,7 +39,7 @@ class QPIConfigurator implements ProcessorConfigurator {
    private static final String ALL_CHANNELS = "(all channels)";
    private static final String[] DOUBLE_KEYS = {
       QPIPlugin.WAVELENGTH_NM, QPIPlugin.NA_OBJECTIVE, QPIPlugin.NA_CONDENSER,
-      QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.Z_FOCUS_OFFSET, QPIPlugin.REGULARIZATION,
+      QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.IN_FOCUS_SLICE, QPIPlugin.REGULARIZATION,
       QPIPlugin.APODIZATION_ROLLOFF,
    };
    private static final String[] STRING_KEYS = {
@@ -53,7 +63,7 @@ class QPIConfigurator implements ProcessorConfigurator {
       putDefault(QPIPlugin.NA_OBJECTIVE, QPIPlugin.DEFAULT_NA_OBJECTIVE);
       putDefault(QPIPlugin.NA_CONDENSER, QPIPlugin.DEFAULT_NA_CONDENSER);
       putDefault(QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.DEFAULT_REFRACTIVE_INDEX);
-      putDefault(QPIPlugin.Z_FOCUS_OFFSET, 0.0);
+      putDefault(QPIPlugin.IN_FOCUS_SLICE, 0.0);
       putDefault(QPIPlugin.REGULARIZATION, QPIPlugin.DEFAULT_REGULARIZATION);
       putDefault(QPIPlugin.APODIZATION_ROLLOFF, 0.0);
       if (!settings_.containsKey(QPIPlugin.CHANNEL)) {
@@ -187,10 +197,18 @@ class QPIConfigurator implements ProcessorConfigurator {
       panel.add(nyquistLabel_, "span 3");
 
       panel.add(new JLabel("<html><b>Reconstruction</b></html>"), "span 3, gaptop 10");
-      panel.add(new JLabel("Focus offset:"));
-      panel.add(numberField(QPIPlugin.Z_FOCUS_OFFSET,
-            "Position of the in-focus slice relative to the middle slice of the stack"));
-      panel.add(new JLabel("slices"));
+      panel.add(new JLabel("In-focus slice:"));
+      final JTextField inFocusSliceField = numberField(QPIPlugin.IN_FOCUS_SLICE,
+            "Slice of the z-stack that is in focus, numbered as in the image window"
+                  + " (the first slice is 1). 0 uses the middle slice");
+      panel.add(inFocusSliceField);
+      panel.add(new JLabel("(0 = middle)"));
+      final JButton findFocusButton = new JButton("Find In-Focus Slice");
+      findFocusButton.setToolTipText("Finds the in-focus slice of the z-stack shown in the"
+            + " active image window, using the microscope settings above");
+      findFocusButton.addActionListener(e -> findInFocusSlice(findFocusButton,
+            inFocusSliceField));
+      panel.add(findFocusButton, "skip 1, span 2");
       panel.add(new JLabel("Regularization:"));
       panel.add(numberField(QPIPlugin.REGULARIZATION,
             "Increase when the result is grainy, decrease when it is too smooth."
@@ -298,6 +316,140 @@ class QPIConfigurator implements ProcessorConfigurator {
       dialog_.pack();
       WindowPositioning.setUpLocationMemory(dialog_, this.getClass(), null);
       dialog_.setVisible(true);
+   }
+
+   /**
+    * Finds the in-focus slice of the z-stack shown in the active viewer, and
+    * enters it as the in-focus slice.  The search runs in the
+    * background; the button is disabled until it is done.
+    */
+   private void findInFocusSlice(final JButton button, final JTextField sliceField) {
+      final DataViewer viewer = studio_.displays().getActiveDataViewer();
+      if (viewer == null) {
+         studio_.logs().showMessage("Please open a brightfield z-stack first.", dialog_);
+         return;
+      }
+      final DataProvider provider = viewer.getDataProvider();
+      final int nSlices = provider.getNextIndex(Coords.Z);
+      if (nSlices < 2) {
+         studio_.logs().showMessage("The active image window (" + provider.getName()
+               + ") does not show a z-stack.", dialog_);
+         return;
+      }
+      final SummaryMetadata summary = provider.getSummaryMetadata();
+      final Double zStepFromSummary = summary.getZStepUm();
+      if (zStepFromSummary == null || zStepFromSummary == 0.0) {
+         studio_.logs().showMessage("The active data set does not record its z step.",
+               dialog_);
+         return;
+      }
+      // Use the brightfield channel when one is chosen and present in this
+      // data; otherwise the channel that is being displayed.
+      final Coords displayed = viewer.getDisplayPosition();
+      int channelIndex = displayed.getC();
+      final String channel = settings_.getString(QPIPlugin.CHANNEL, "");
+      final List<String> channelNames = summary.getChannelNameList();
+      if (!channel.isEmpty() && channelNames != null && channelNames.contains(channel)) {
+         channelIndex = channelNames.indexOf(channel);
+      }
+      final Coords stackCoords = displayed.copyBuilder().c(channelIndex).build();
+      final double wavelengthUm = settings_.getDouble(QPIPlugin.WAVELENGTH_NM,
+            QPIPlugin.DEFAULT_WAVELENGTH_NM) / 1000.0;
+      final double refractiveIndex = settings_.getDouble(QPIPlugin.REFRACTIVE_INDEX,
+            QPIPlugin.DEFAULT_REFRACTIVE_INDEX);
+      final double naObjective = settings_.getDouble(QPIPlugin.NA_OBJECTIVE,
+            QPIPlugin.DEFAULT_NA_OBJECTIVE);
+      final double naCondenser = settings_.getDouble(QPIPlugin.NA_CONDENSER,
+            QPIPlugin.DEFAULT_NA_CONDENSER);
+      // As in the processor: a negative z step reverses the stack direction.
+      final boolean invert = settings_.getBoolean(QPIPlugin.INVERT_PHASE_CONTRAST, false)
+            != (zStepFromSummary < 0.0);
+      final double zStepUm = Math.abs(zStepFromSummary);
+      final double regularization = settings_.getDouble(QPIPlugin.REGULARIZATION,
+            QPIPlugin.DEFAULT_REGULARIZATION);
+      final double rolloff = settings_.getDouble(QPIPlugin.APODIZATION_ROLLOFF, 0.0);
+
+      final String buttonText = button.getText();
+      button.setEnabled(false);
+      button.setText("Searching...");
+      new SwingWorker<FocusFinder.Result, Void>() {
+         @Override
+         protected FocusFinder.Result doInBackground() throws IOException {
+            final float[][] stack = new float[nSlices][];
+            double pixelSizeUm = 0.0;
+            int width = 0;
+            int height = 0;
+            for (int z = 0; z < nSlices; z++) {
+               final Image image = provider.getImage(stackCoords.copyBuilder().z(z).build());
+               if (image == null) {
+                  throw new IllegalArgumentException("The z-stack in the active image"
+                        + " window is not complete (slice " + (z + 1) + " is missing).");
+               }
+               if (image.getNumComponents() != 1
+                     || !(image.getBytesPerPixel() == 1 || image.getBytesPerPixel() == 2)) {
+                  throw new IllegalArgumentException(
+                        "Only 8 and 16 bit grayscale images can be used.");
+               }
+               if (z == 0) {
+                  width = image.getWidth();
+                  height = image.getHeight();
+                  final Double fromImage = image.getMetadata().getPixelSizeUm();
+                  pixelSizeUm = fromImage == null ? 0.0 : fromImage;
+                  if (!(pixelSizeUm > 0.0)) {
+                     throw new IllegalArgumentException("The images have no pixel size."
+                           + " Please run the pixel size calibration"
+                           + " (Devices > Pixel Size Calibration) and acquire again.");
+                  }
+               }
+               stack[z] = QPIProcessor.toFloat(image);
+            }
+            return FocusFinder.findFocus(stack,
+                  new PhaseTransferFunction2D.Parameters(height, width, nSlices, pixelSizeUm,
+                        zStepUm, wavelengthUm, refractiveIndex, naObjective, naCondenser,
+                        0.0, invert, 0.0, 0.0),
+                  regularization, rolloff);
+         }
+
+         @Override
+         protected void done() {
+            button.setText(buttonText);
+            button.setEnabled(true);
+            try {
+               final FocusFinder.Result result = get();
+               // Updates the setting through the field's listener.
+               sliceField.setText(Integer.toString(result.focusSlice + 1));
+               final int[] perRegion = result.focusSlicePerCrop.clone();
+               for (int i = 0; i < perRegion.length; i++) {
+                  perRegion[i]++;
+               }
+               studio_.logs().showMessage("In-focus slice: " + (result.focusSlice + 1)
+                     + " of " + nSlices + "."
+                     + "\n\nSharpest slice in each image region: "
+                     + Arrays.toString(perRegion)
+                     + "\nThe image regions are the areas with the most structure (up to "
+                     + FocusFinder.CROP_SIZE + " x " + FocusFinder.CROP_SIZE + " pixels)"
+                     + "\nin the top left, top right, bottom left and bottom right"
+                     + " quarter of the image,\nand in its central part, in that order."
+                     + " The in-focus slice is their median."
+                     + "\nWhen the regions disagree widely, check the result by eye.",
+                     dialog_);
+            } catch (InterruptedException e) {
+               Thread.currentThread().interrupt();
+            } catch (ExecutionException e) {
+               final Throwable cause = e.getCause();
+               if (cause instanceof IllegalArgumentException) {
+                  studio_.logs().showMessage(cause.getMessage(), dialog_);
+               } else if (cause instanceof OutOfMemoryError) {
+                  studio_.logs().showMessage("Not enough memory to find the focus.",
+                        dialog_);
+               } else {
+                  studio_.logs().showError(cause instanceof Exception
+                        ? (Exception) cause : e, "Finding the in-focus slice failed.",
+                        dialog_);
+               }
+            }
+         }
+      }.execute();
    }
 
    @Override

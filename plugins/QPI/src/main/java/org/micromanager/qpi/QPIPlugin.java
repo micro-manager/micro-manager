@@ -23,7 +23,11 @@ public class QPIPlugin implements ProcessorPlugin, SciJavaPlugin {
    static final String NA_OBJECTIVE = "naObjective";
    static final String NA_CONDENSER = "naCondenser";
    static final String REFRACTIVE_INDEX = "refractiveIndex";
-   static final String Z_FOCUS_OFFSET = "zFocusOffset";
+   /**
+    * Slice of the z-stack that is in focus, counting from 1 as the image
+    * window does; 0 means the middle slice.
+    */
+   static final String IN_FOCUS_SLICE = "inFocusSlice";
    static final String INVERT_PHASE_CONTRAST = "invertPhaseContrast";
    static final String REGULARIZATION = "regularizationStrength";
    static final String APODIZATION_ROLLOFF = "apodizationRolloff";
