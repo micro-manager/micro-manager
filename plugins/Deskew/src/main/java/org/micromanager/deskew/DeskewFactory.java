@@ -17,6 +17,19 @@ public class DeskewFactory implements ProcessorFactory {
    private boolean cudaFailureShown_ = false;
    private boolean openCLFailureShown_ = false;
 
+   private static DeskewFactory shared_;
+
+   /**
+    * Returns the one factory that is shared by the processing pipeline and the
+    * Deskew window, creating it when needed.
+    */
+   public static synchronized DeskewFactory shared(Studio studio) {
+      if (shared_ == null) {
+         shared_ = new DeskewFactory(studio);
+      }
+      return shared_;
+   }
+
    public DeskewFactory(Studio studio) {
       studio_ = studio;
       deskewAcqManager_ = new DeskewAcqManager(studio);

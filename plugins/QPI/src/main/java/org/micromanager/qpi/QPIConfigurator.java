@@ -77,11 +77,36 @@ class QPIConfigurator implements ProcessorConfigurator {
    private JComboBox<String> input_;
    private boolean registeredForDisplayEvents_ = false;
 
-   QPIConfigurator(PropertyMap settings, Studio studio) {
+   private static QPIConfigurator shared_;
+
+   /**
+    * Returns the one settings dialog of the plugin, which is shared by the
+    * processing pipeline (Plugins &gt; On-The-Fly Image Processing) and the menu
+    * entry (Plugins &gt; Analysis), creating it when needed.
+    *
+    * @param settings settings remembered by the pipeline; may be empty
+    */
+   static synchronized QPIConfigurator shared(PropertyMap settings, Studio studio) {
+      if (shared_ == null) {
+         shared_ = new QPIConfigurator(studio);
+      }
+      // An open dialog shows what is stored; do not change that behind its back.
+      if (shared_.dialog_ == null || !shared_.dialog_.isDisplayable()) {
+         shared_.applyPipelineSettings(settings);
+      }
+      return shared_;
+   }
+
+   /** Whether the dialog is on screen. */
+   boolean isShowing() {
+      return dialog_ != null && dialog_.isDisplayable() && dialog_.isVisible();
+   }
+
+   private QPIConfigurator(Studio studio) {
       studio_ = studio;
       settings_ = studio_.profile().getSettings(this.getClass());
 
-      // Defaults for anything never set, then whatever the pipeline remembered.
+      // Defaults for anything never set.
       putDefault(QPIPlugin.WAVELENGTH_NM, QPIPlugin.DEFAULT_WAVELENGTH_NM);
       putDefault(QPIPlugin.NA_OBJECTIVE, QPIPlugin.DEFAULT_NA_OBJECTIVE);
       putDefault(QPIPlugin.NA_CONDENSER, QPIPlugin.DEFAULT_NA_CONDENSER);
@@ -111,6 +136,10 @@ class QPIConfigurator implements ProcessorConfigurator {
       if (!settings_.containsKey(QPIPlugin.USE_CUDA)) {
          settings_.putBoolean(QPIPlugin.USE_CUDA, false);
       }
+   }
+
+   /** Takes over whatever the pipeline remembered. */
+   private void applyPipelineSettings(PropertyMap settings) {
       for (String key : DOUBLE_KEYS) {
          if (settings.containsKey(key)) {
             settings_.putDouble(key, settings.getDouble(key, 0.0));

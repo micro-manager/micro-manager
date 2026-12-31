@@ -68,7 +68,7 @@ public class QPIPlugin implements ProcessorPlugin, SciJavaPlugin {
 
    @Override
    public ProcessorConfigurator createConfigurator(PropertyMap settings) {
-      return new QPIConfigurator(settings, studio_);
+      return QPIConfigurator.shared(settings, studio_);
    }
 
    @Override

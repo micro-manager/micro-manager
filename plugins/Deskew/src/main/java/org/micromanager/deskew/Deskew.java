@@ -24,7 +24,7 @@ public class Deskew implements ProcessorPlugin, SciJavaPlugin {
    @Override
    public void setContext(Studio studio) {
       studio_ = studio;
-      deskewFactory_ = new DeskewFactory(studio_);
+      deskewFactory_ = DeskewFactory.shared(studio_);
       studio_.events().registerForEvents(this);
    }
 
@@ -61,7 +61,7 @@ public class Deskew implements ProcessorPlugin, SciJavaPlugin {
 
    @Override
    public ProcessorConfigurator createConfigurator(PropertyMap settings) {
-      return new DeskewFrame(settings, studio_, deskewFactory_);
+      return DeskewFrame.shared(settings, studio_);
    }
 
    @Override
