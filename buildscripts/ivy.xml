@@ -159,6 +159,10 @@
       <dependency org="org.ddogleg" name="ddogleg" rev="0.18"/>
       <dependency org="org.ejml" name="ejml-core" rev="0.38"/>
 
+      <!-- FFTs of arbitrary size, used by the QPI plugin. Pulls in
+           pl.edu.icm#JLargeArrays;1.5 (and commons-math3, listed above). -->
+      <dependency org="com.github.wendykierp" name="JTransforms" rev="3.1"/>
+
       <!-- Not in Maven yet (resolved in 3rdpartypublic/classext) -->
       <dependency org="" name="iconloader" rev="GIT"/>
 

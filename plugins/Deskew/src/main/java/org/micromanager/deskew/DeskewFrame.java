@@ -119,6 +119,33 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
    private JButton interruptExploreButton_;
    private boolean eventsRegistered_ = false;
 
+   private static DeskewFrame shared_;
+
+   /**
+    * Returns the one Deskew window, which is shared by the processing pipeline
+    * (Plugins &gt; On-The-Fly Image Processing) and the menu entry
+    * (Plugins &gt; Analysis), creating it when needed.
+    *
+    * @param configuratorSettings settings remembered by the pipeline; not used, since
+    *                             the settings are kept in the user profile
+    * @param studio The Studio instance, usually a singleton.
+    */
+   public static synchronized DeskewFrame shared(PropertyMap configuratorSettings,
+                                                 Studio studio) {
+      if (shared_ == null) {
+         shared_ = new DeskewFrame(configuratorSettings, studio,
+                  DeskewFactory.shared(studio));
+      }
+      return shared_;
+   }
+
+   /**
+    * Whether the shared Deskew window exists and is on screen.
+    */
+   static synchronized boolean isSharedShowing() {
+      return shared_ != null && shared_.isVisible();
+   }
+
    /**
     * Generates the UI.
     *
@@ -144,6 +171,7 @@ public class DeskewFrame extends JFrame implements ProcessorConfigurator {
    @Override
    public void showGUI() {
       setVisible(true);
+      toFront();
    }
 
    @Override

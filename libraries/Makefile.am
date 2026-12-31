@@ -5,6 +5,7 @@
 nobase_mmlibrary_DATA = \
 	TiledDataProvider.jar \
 	Big.jar \
+	Cuda.jar \
 	ExportTiles.jar \
 	GaussianLibrary.jar \
 	ImageProcessing.jar \

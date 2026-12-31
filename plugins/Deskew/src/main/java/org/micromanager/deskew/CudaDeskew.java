@@ -1,32 +1,19 @@
 package org.micromanager.deskew;
 
-import com.sun.jna.Library;
-import com.sun.jna.Memory;
-import com.sun.jna.Native;
-import com.sun.jna.NativeLibrary;
-import com.sun.jna.Platform;
-import com.sun.jna.Pointer;
-import com.sun.jna.ptr.IntByReference;
-import com.sun.jna.ptr.LongByReference;
-import com.sun.jna.ptr.PointerByReference;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
+import org.micromanager.cuda.CudaContext;
+import org.micromanager.cuda.CudaDriver;
+import org.micromanager.cuda.CudaException;
 
 /**
  * Runs the deskew kernels (affine transform and projections) on an NVIDIA GPU using the
- * CUDA driver API.  This is the only class that talks to {@link CudaLibrary}.
+ * CUDA driver API, through the shared classes in org.micromanager.cuda.
  *
  * <p>Use {@link #isAvailable()} before anything else: it is false (and never throws) on
  * machines without an NVIDIA driver, without a CUDA capable device, or when the precompiled
@@ -42,21 +29,14 @@ final class CudaDeskew implements AutoCloseable {
    static final int AXIS_Z = 2;
 
    private static final String PTX_RESOURCE = "/org/micromanager/deskew/deskew_kernels.ptx";
-   private static final Set<String> V2_FUNCTIONS = new HashSet<>(Arrays.asList(
-            "cuDeviceTotalMem", "cuCtxCreate", "cuCtxDestroy", "cuCtxPushCurrent",
-            "cuCtxPopCurrent", "cuMemGetInfo", "cuMemAlloc", "cuMemFree", "cuMemcpyHtoD",
-            "cuMemcpyDtoH", "cuMemAllocHost"));
    private static final String[] FUNCTION_NAMES = {
       "affine_transform_3d_u8", "affine_transform_3d_u16",
       "project_x_u8", "project_x_u16",
       "project_y_u8", "project_y_u16",
       "project_z_u8", "project_z_u16"};
 
-   private static boolean probed_ = false;
-   private static boolean unusable_ = false; // see markUnusable()
-   private static CudaLibrary lib_;
-   private static String unavailableReason_ = "";
-   private static List<String> deviceNames_ = Collections.emptyList();
+   // Set when the driver does not accept our kernels, see the constructor.
+   private static String kernelsUnusableReason_ = null;
 
    // Long-lived instances (one per device) that are shared by all users, see acquire().
    // Guarded by the lock on CudaDeskew.class, as are users_ and closeWhenUnused_.
@@ -70,14 +50,7 @@ final class CudaDeskew implements AutoCloseable {
    private volatile boolean releaseOutputWhenIdle_ = false;
    private long retained_ = 0;
    private long retainedBytes_ = 0;
-   private final String deviceName_;
-   private final Map<String, Pointer> functions_ = new HashMap<>();
-   private Pointer context_;
-   private Pointer module_;
-   // page-locked host memory used as staging area for uploads and downloads
-   private Pointer pinned_;
-   private long pinnedBytes_;
-   private boolean pinnedFailed_ = false;
+   private final CudaContext context_;
 
    // ------------------------------------------------------------------------------------
    // Static part: detection of CUDA
@@ -88,16 +61,21 @@ final class CudaDeskew implements AutoCloseable {
     * The (cheap) detection is carried out once, the result is cached.
     */
    static synchronized boolean isAvailable() {
-      probe();
-      return lib_ != null && !unusable_;
+      return CudaDriver.isAvailable() && kernelsPresent() && kernelsUnusableReason_ == null;
    }
 
    /**
     * Human readable explanation why CUDA can not be used, empty String when it can.
     */
    static synchronized String unavailableReason() {
-      probe();
-      return unavailableReason_;
+      if (!CudaDriver.isAvailable()) {
+         return CudaDriver.unavailableReason();
+      }
+      if (!kernelsPresent()) {
+         return "CUDA GPU found, but the CUDA deskew kernels "
+                  + "(deskew_kernels.ptx) are not included in this build";
+      }
+      return kernelsUnusableReason_ == null ? "" : kernelsUnusableReason_;
    }
 
    /**
@@ -105,8 +83,10 @@ final class CudaDeskew implements AutoCloseable {
     * so that multiple identical cards can be distinguished.  Empty when CUDA is unavailable.
     */
    static synchronized List<String> deviceNames() {
-      probe();
-      return deviceNames_;
+      if (!kernelsPresent()) {
+         return Collections.emptyList();
+      }
+      return CudaDriver.deviceNames();
    }
 
    /**
@@ -116,88 +96,15 @@ final class CudaDeskew implements AutoCloseable {
     * @return index of the device, 0 (the first device) if the name is not known
     */
    static synchronized int deviceIndex(String name) {
-      probe();
-      int index = deviceNames_.indexOf(name);
-      return Math.max(index, 0);
+      return CudaDriver.deviceIndex(name);
    }
 
-   private static void probe() {
-      if (probed_) {
-         return;
-      }
-      probed_ = true;
-      try {
-         if (Native.POINTER_SIZE != 8 || Native.SIZE_T_SIZE != 8) {
-            unavailableReason_ = "CUDA deskew needs a 64-bit Java";
-            return;
-         }
-         CudaLibrary lib = loadLibrary();
-         if (lib == null) {
-            unavailableReason_ = "No NVIDIA CUDA driver found";
-            return;
-         }
-         int result = lib.cuInit(0);
-         if (result != 0) {
-            unavailableReason_ = "CUDA initialization failed: " + errorName(result);
-            return;
-         }
-         IntByReference count = new IntByReference();
-         result = lib.cuDeviceGetCount(count);
-         if (result != 0 || count.getValue() < 1) {
-            unavailableReason_ = "No CUDA capable GPU found";
-            return;
-         }
-         List<String> names = new ArrayList<>();
-         for (int i = 0; i < count.getValue(); i++) {
-            IntByReference device = new IntByReference();
-            byte[] name = new byte[256];
-            if (lib.cuDeviceGet(device, i) == 0
-                     && lib.cuDeviceGetName(name, name.length, device.getValue()) == 0) {
-               names.add(i + ": " + Native.toString(name));
-            } else {
-               names.add(i + ": CUDA device");
-            }
-         }
-         if (CudaDeskew.class.getResource(PTX_RESOURCE) == null) {
-            unavailableReason_ = "CUDA GPU found, but the CUDA deskew kernels "
-                     + "(deskew_kernels.ptx) are not included in this build";
-            return;
-         }
-         deviceNames_ = Collections.unmodifiableList(names);
-         lib_ = lib;
-      } catch (Throwable t) {
-         // UnsatisfiedLinkError, NoClassDefFoundError (JNA missing), ...
-         lib_ = null;
-         deviceNames_ = Collections.emptyList();
-         unavailableReason_ = "CUDA not usable: " + t;
-      }
+   private static boolean kernelsPresent() {
+      return CudaDeskew.class.getResource(PTX_RESOURCE) != null;
    }
 
-   private static CudaLibrary loadLibrary() {
-      final String[] candidates;
-      if (Platform.isWindows()) {
-         candidates = new String[] {"nvcuda"};
-      } else if (Platform.isLinux()) {
-         candidates = new String[] {"cuda", "libcuda.so.1"};
-      } else {
-         return null;
-      }
-      Map<String, Object> options = new HashMap<>();
-      options.put(Library.OPTION_FUNCTION_MAPPER, new com.sun.jna.FunctionMapper() {
-         @Override
-         public String getFunctionName(NativeLibrary library, Method method) {
-            String name = method.getName();
-            return V2_FUNCTIONS.contains(name) ? name + "_v2" : name;
-         }
-      });
-      for (String candidate : candidates) {
-         try {
-            return (CudaLibrary) Native.loadLibrary(candidate, CudaLibrary.class, options);
-         } catch (UnsatisfiedLinkError e) {
-            // try the next candidate
-         }
-      }
-      return null;
+   private static synchronized void markKernelsUnusable(String reason) {
+      kernelsUnusableReason_ = reason;
    }
 
    // ------------------------------------------------------------------------------------
@@ -303,12 +210,11 @@ final class CudaDeskew implements AutoCloseable {
    /**
     * Declares CUDA unusable until the application is restarted: {@link #isAvailable()}
     * returns false from now on, with the given reason.  For problems that will not go
-    * away, such as a driver that does not accept our kernels, or a driver that refuses to
-    * work after an error in a kernel.
+    * away, such as a driver that refuses to work after an error in a kernel.  This holds
+    * for all users of CUDA in the application, not only for deskewing.
     */
    static synchronized void markUnusable(String reason) {
-      unusable_ = true;
-      unavailableReason_ = reason;
+      CudaDriver.markUnusable(reason);
    }
 
    // ------------------------------------------------------------------------------------
@@ -326,75 +232,52 @@ final class CudaDeskew implements AutoCloseable {
       if (!isAvailable()) {
          throw new IOException(unavailableReason());
       }
-      List<String> names = deviceNames();
-      if (deviceIndex < 0 || deviceIndex >= names.size()) {
-         deviceIndex = 0;
-      }
-      deviceIndex_ = deviceIndex;
-      deviceName_ = names.get(deviceIndex);
-      IntByReference device = new IntByReference();
-      check("cuDeviceGet", lib_.cuDeviceGet(device, deviceIndex));
-      PointerByReference context = new PointerByReference();
-      // cuCtxCreate makes the new context current on this thread
-      check("cuCtxCreate", lib_.cuCtxCreate(context, 0, device.getValue()));
-      context_ = context.getValue();
+      final CudaContext context = new CudaContext(deviceIndex);
       boolean success = false;
       try {
-         PointerByReference module = new PointerByReference();
-         int result = lib_.cuModuleLoadData(module, readPtx());
-         if (result != 0) {
-            final String message = "The CUDA deskew kernels can not be loaded on "
-                     + deviceName_ + " (" + errorName(result) + ").  The NVIDIA driver may "
-                     + "be too old for these kernels.";
-            if (result == 200 || result == 218 || result == 222) {
-               // The driver does not accept our kernels.  That will not change, so do
-               // no longer offer CUDA (isAvailable() returns false from now on).
-               markUnusable(message);
-            }
-            throw new CudaException(message, result);
-         }
-         module_ = module.getValue();
-         for (String name : FUNCTION_NAMES) {
-            PointerByReference function = new PointerByReference();
-            check("cuModuleGetFunction(" + name + ")",
-                     lib_.cuModuleGetFunction(function, module_, name));
-            functions_.put(name, function.getValue());
-         }
+         context.loadModule(CudaDriver.readKernels(CudaDeskew.class, PTX_RESOURCE),
+                  FUNCTION_NAMES);
          success = true;
+      } catch (CudaException e) {
+         final int code = e.code();
+         if (!e.getMessage().contains("cuModuleLoadData")) {
+            throw e;
+         }
+         final String message = "The CUDA deskew kernels can not be loaded on "
+                  + context.deviceName() + " (" + CudaDriver.errorName(code)
+                  + ").  The NVIDIA driver may be too old for these kernels.";
+         if (code == 200 || code == 218 || code == 222) {
+            // The driver does not accept our kernels.  That will not change, so do
+            // no longer offer CUDA (isAvailable() returns false from now on).
+            markKernelsUnusable(message);
+         }
+         throw new CudaException(message, code);
       } finally {
-         lib_.cuCtxPopCurrent(new PointerByReference());
          if (!success) {
-            lib_.cuCtxDestroy(context_);
-            context_ = null;
+            context.close();
          }
       }
+      context_ = context;
+      deviceIndex_ = context.deviceIndex();
    }
 
    String deviceName() {
-      return deviceName_;
+      return context_.deviceName();
    }
 
    /**
     * Whether this instance was closed.  All calls that need the GPU then throw an
     * IOException.
     */
-   synchronized boolean isClosed() {
-      return context_ == null;
+   boolean isClosed() {
+      return context_.isClosed();
    }
 
    /**
     * Free memory on the GPU in bytes.
     */
-   synchronized long freeMemory() throws IOException {
-      push();
-      try {
-         LongByReference free = new LongByReference();
-         LongByReference total = new LongByReference();
-         check("cuMemGetInfo", lib_.cuMemGetInfo(free, total));
-         return free.getValue();
-      } finally {
-         pop();
-      }
+   long freeMemory() throws IOException {
+      return context_.freeMemory();
    }
 
    /**
@@ -403,28 +286,15 @@ final class CudaDeskew implements AutoCloseable {
     * @param bytes number of bytes
     * @return device pointer, to be released with {@link #free(long)}
     */
-   synchronized long alloc(long bytes) throws IOException {
-      push();
-      try {
-         LongByReference pointer = new LongByReference();
-         check("cuMemAlloc(" + bytes + " bytes)", lib_.cuMemAlloc(pointer, bytes));
-         return pointer.getValue();
-      } finally {
-         pop();
-      }
+   long alloc(long bytes) throws IOException {
+      return context_.alloc(bytes);
    }
 
    /**
     * Releases memory on the GPU.  Does nothing for a 0 pointer or after close().
     */
-   synchronized void free(long devicePointer) {
-      if (devicePointer == 0 || context_ == null) {
-         return;
-      }
-      if (lib_.cuCtxPushCurrent(context_) == 0) {
-         lib_.cuMemFree(devicePointer);
-         lib_.cuCtxPopCurrent(new PointerByReference());
-      }
+   void free(long devicePointer) {
+      context_.free(devicePointer);
    }
 
    /**
@@ -517,38 +387,9 @@ final class CudaDeskew implements AutoCloseable {
     * @param byteOffset    offset in bytes into the destination buffer
     * @param pixels        byte[] or short[]
     */
-   synchronized void upload(long devicePointer, long byteOffset, Object pixels)
-            throws IOException {
-      push();
-      try {
-         if (pixels instanceof byte[]) {
-            byte[] p = (byte[]) pixels;
-            Pointer host = pinned(p.length);
-            if (host != null) {
-               host.write(0, p, 0, p.length);
-               check("cuMemcpyHtoD",
-                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, host, p.length));
-            } else {
-               check("cuMemcpyHtoD",
-                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, p, p.length));
-            }
-         } else if (pixels instanceof short[]) {
-            short[] p = (short[]) pixels;
-            Pointer host = pinned(2L * p.length);
-            if (host != null) {
-               host.write(0, p, 0, p.length);
-               check("cuMemcpyHtoD",
-                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, host, 2L * p.length));
-            } else {
-               check("cuMemcpyHtoD",
-                        lib_.cuMemcpyHtoD(devicePointer + byteOffset, p, 2L * p.length));
-            }
-         } else {
-            throw new IOException("Unsupported pixel type for CUDA");
-         }
-      } finally {
-         pop();
-      }
+   void upload(long devicePointer, long byteOffset, Object pixels) throws IOException {
+      checkPixels(pixels);
+      context_.upload(devicePointer, byteOffset, pixels);
    }
 
    /**
@@ -558,38 +399,9 @@ final class CudaDeskew implements AutoCloseable {
     * @param byteOffset    offset in bytes into the source buffer
     * @param pixels        byte[] or short[], will be filled completely
     */
-   synchronized void download(long devicePointer, long byteOffset, Object pixels)
-            throws IOException {
-      push();
-      try {
-         if (pixels instanceof byte[]) {
-            byte[] p = (byte[]) pixels;
-            Pointer host = pinned(p.length);
-            if (host != null) {
-               check("cuMemcpyDtoH",
-                        lib_.cuMemcpyDtoH(host, devicePointer + byteOffset, p.length));
-               host.read(0, p, 0, p.length);
-            } else {
-               check("cuMemcpyDtoH",
-                        lib_.cuMemcpyDtoH(p, devicePointer + byteOffset, p.length));
-            }
-         } else if (pixels instanceof short[]) {
-            short[] p = (short[]) pixels;
-            Pointer host = pinned(2L * p.length);
-            if (host != null) {
-               check("cuMemcpyDtoH",
-                        lib_.cuMemcpyDtoH(host, devicePointer + byteOffset, 2L * p.length));
-               host.read(0, p, 0, p.length);
-            } else {
-               check("cuMemcpyDtoH",
-                        lib_.cuMemcpyDtoH(p, devicePointer + byteOffset, 2L * p.length));
-            }
-         } else {
-            throw new IOException("Unsupported pixel type for CUDA");
-         }
-      } finally {
-         pop();
-      }
+   void download(long devicePointer, long byteOffset, Object pixels) throws IOException {
+      checkPixels(pixels);
+      context_.download(devicePointer, byteOffset, pixels);
    }
 
    /**
@@ -601,31 +413,25 @@ final class CudaDeskew implements AutoCloseable {
     * @param matrix        12 floats (3 rows of 4), mapping output pixel coordinates to input
     *                      pixel coordinates (pixel centers are at +0.5)
     */
-   synchronized void affineTransform(int bytesPerPixel,
-                                     long in, int inWidth, int inHeight, int inDepth,
-                                     long out, int outWidth, int outHeight, int outDepth,
-                                     float[] matrix) throws IOException {
+   void affineTransform(int bytesPerPixel,
+                        long in, int inWidth, int inHeight, int inDepth,
+                        long out, int outWidth, int outHeight, int outDepth,
+                        float[] matrix) throws IOException {
       if (matrix.length != 12) {
          throw new IllegalArgumentException("Matrix needs 12 elements");
       }
-      push();
-      long mat = 0;
+      final long mat = context_.alloc(4L * matrix.length);
       try {
-         LongByReference pointer = new LongByReference();
-         check("cuMemAlloc", lib_.cuMemAlloc(pointer, 4L * matrix.length));
-         mat = pointer.getValue();
-         check("cuMemcpyHtoD", lib_.cuMemcpyHtoD(mat, matrix, 4L * matrix.length));
+         context_.upload(mat, 0, matrix);
          final int block = 8;
-         launch("affine_transform_3d" + suffix(bytesPerPixel),
-                  new int[] {blocks(outWidth, block), blocks(outHeight, block),
-                     blocks(outDepth, block)},
+         context_.launch("affine_transform_3d" + suffix(bytesPerPixel),
+                  new int[] {CudaContext.blocks(outWidth, block),
+                     CudaContext.blocks(outHeight, block),
+                     CudaContext.blocks(outDepth, block)},
                   new int[] {block, block, block},
                   in, inWidth, inHeight, inDepth, out, outWidth, outHeight, outDepth, mat);
       } finally {
-         if (mat != 0) {
-            lib_.cuMemFree(mat);
-         }
-         pop();
+         context_.free(mat);
       }
    }
 
@@ -639,9 +445,9 @@ final class CudaDeskew implements AutoCloseable {
     * @param out           device pointer to the output image
     * @param max           true: maximum intensity projection, false: average
     */
-   synchronized void project(int axis, int bytesPerPixel, long volume,
-                             int width, int height, int depth,
-                             long out, boolean max) throws IOException {
+   void project(int axis, int bytesPerPixel, long volume,
+                int width, int height, int depth,
+                long out, boolean max) throws IOException {
       final String name;
       final int outWidth;
       final int outHeight;
@@ -664,16 +470,12 @@ final class CudaDeskew implements AutoCloseable {
          default:
             throw new IllegalArgumentException("Unknown axis");
       }
-      push();
-      try {
-         final int block = 16;
-         launch(name + suffix(bytesPerPixel),
-                  new int[] {blocks(outWidth, block), blocks(outHeight, block), 1},
-                  new int[] {block, block, 1},
-                  volume, width, height, depth, out, max ? 0 : 1);
-      } finally {
-         pop();
-      }
+      final int block = 16;
+      context_.launch(name + suffix(bytesPerPixel),
+               new int[] {CudaContext.blocks(outWidth, block),
+                  CudaContext.blocks(outHeight, block), 1},
+               new int[] {block, block, 1},
+               volume, width, height, depth, out, max ? 0 : 1);
    }
 
    /**
@@ -681,116 +483,19 @@ final class CudaDeskew implements AutoCloseable {
     */
    @Override
    public synchronized void close() {
-      if (context_ != null) {
-         if (lib_.cuCtxPushCurrent(context_) == 0) {
-            if (module_ != null) {
-               lib_.cuModuleUnload(module_);
-            }
-            if (pinned_ != null) {
-               lib_.cuMemFreeHost(pinned_);
-            }
-            lib_.cuCtxPopCurrent(new PointerByReference());
-         }
-         lib_.cuCtxDestroy(context_);
-         context_ = null;
-         module_ = null;
-         pinned_ = null;
-         pinnedBytes_ = 0;
-         retained_ = 0;
-         retainedBytes_ = 0;
-         functions_.clear();
-      }
+      context_.close();
+      retained_ = 0;
+      retainedBytes_ = 0;
    }
 
    // ------------------------------------------------------------------------------------
    // Helpers
    // ------------------------------------------------------------------------------------
 
-   private void push() throws IOException {
-      if (context_ == null) {
-         throw new IOException("CUDA context was closed");
+   private static void checkPixels(Object pixels) throws IOException {
+      if (!(pixels instanceof byte[]) && !(pixels instanceof short[])) {
+         throw new IOException("Unsupported pixel type for CUDA");
       }
-      check("cuCtxPushCurrent", lib_.cuCtxPushCurrent(context_));
-   }
-
-   /**
-    * Returns page-locked host memory of at least the given size, to be used as staging
-    * area for a transfer.  The buffer is kept and reused until close().  The context must
-    * be current.
-    *
-    * @return the buffer, or null when page-locked memory can not be allocated (callers
-    *         then transfer directly from/to the Java array, which is slower)
-    */
-   private Pointer pinned(long bytes) {
-      if (pinned_ != null && pinnedBytes_ >= bytes) {
-         return pinned_;
-      }
-      if (pinnedFailed_) {
-         return null;
-      }
-      if (pinned_ != null) {
-         lib_.cuMemFreeHost(pinned_);
-         pinned_ = null;
-         pinnedBytes_ = 0;
-      }
-      try {
-         PointerByReference pointer = new PointerByReference();
-         if (lib_.cuMemAllocHost(pointer, bytes) == 0 && pointer.getValue() != null) {
-            pinned_ = pointer.getValue();
-            pinnedBytes_ = bytes;
-            return pinned_;
-         }
-      } catch (UnsatisfiedLinkError e) {
-         // function not exported by this driver, use the slow path
-      }
-      pinnedFailed_ = true;
-      return null;
-   }
-
-   private void pop() {
-      lib_.cuCtxPopCurrent(new PointerByReference());
-   }
-
-   /**
-    * Launches a kernel and waits for it to finish.  The context must be current.
-    *
-    * @param args kernel arguments; Long (device pointer), Integer, or Float
-    */
-   private void launch(String functionName, int[] grid, int[] block, Object... args)
-            throws IOException {
-      Pointer function = functions_.get(functionName);
-      if (function == null) {
-         throw new IOException("Unknown CUDA kernel: " + functionName);
-      }
-      // kernelParams is an array of pointers, one to each argument value
-      final int slot = 8;
-      Memory values = new Memory((long) slot * args.length);
-      Memory pointers = new Memory((long) Native.POINTER_SIZE * args.length);
-      for (int i = 0; i < args.length; i++) {
-         long offset = (long) slot * i;
-         if (args[i] instanceof Long) {
-            values.setLong(offset, (Long) args[i]);
-         } else if (args[i] instanceof Integer) {
-            values.setInt(offset, (Integer) args[i]);
-         } else if (args[i] instanceof Float) {
-            values.setFloat(offset, (Float) args[i]);
-         } else {
-            throw new IllegalArgumentException("Unsupported kernel argument type");
-         }
-         pointers.setPointer((long) Native.POINTER_SIZE * i, values.share(offset));
-      }
-      check(functionName, lib_.cuLaunchKernel(function,
-               grid[0], grid[1], grid[2], block[0], block[1], block[2],
-               0, null, pointers, null));
-      check(functionName, lib_.cuCtxSynchronize());
-      // make sure the argument memory is not garbage collected before the launch completed
-      if (values.size() == 0 || pointers.size() == 0) {
-         throw new IllegalStateException();
-      }
-   }
-
-   private static int blocks(int size, int blockSize) {
-      return Math.max(1, (size + blockSize - 1) / blockSize);
    }
 
    private static String suffix(int bytesPerPixel) throws IOException {
@@ -801,90 +506,6 @@ final class CudaDeskew implements AutoCloseable {
             return "_u16";
          default:
             throw new IOException("CUDA deskew only supports 8 and 16 bit images");
-      }
-   }
-
-   private static byte[] readPtx() throws IOException {
-      try (InputStream in = CudaDeskew.class.getResourceAsStream(PTX_RESOURCE)) {
-         if (in == null) {
-            throw new IOException("CUDA deskew kernels not found");
-         }
-         ByteArrayOutputStream out = new ByteArrayOutputStream();
-         byte[] buffer = new byte[8192];
-         int n;
-         while ((n = in.read(buffer)) > 0) {
-            out.write(buffer, 0, n);
-         }
-         out.write(0); // cuModuleLoadData needs a NUL terminated text
-         return out.toByteArray();
-      }
-   }
-
-   private static void check(String what, int result) throws IOException {
-      if (result != 0) {
-         throw new CudaException("CUDA error in " + what + ": " + errorName(result), result);
-      }
-   }
-
-   /**
-    * A failed call into the CUDA driver.
-    */
-   static final class CudaException extends IOException {
-      private static final long serialVersionUID = 1L;
-      private static final int OUT_OF_MEMORY = 2;
-      private final int code_;
-
-      CudaException(String message, int code) {
-         super(message);
-         code_ = code;
-      }
-
-      /**
-       * The CUresult returned by the driver.
-       */
-      int code() {
-         return code_;
-      }
-
-      /**
-       * Whether the CUDA context can still be used.  That is only certain when memory
-       * could not be allocated; after errors in a kernel the context is lost for good.
-       */
-      boolean contextStillUsable() {
-         return code_ == OUT_OF_MEMORY;
-      }
-   }
-
-   private static String errorName(int result) {
-      switch (result) {
-         case 1:
-            return "invalid value (1)";
-         case 2:
-            return "out of GPU memory (2)";
-         case 3:
-            return "not initialized (3)";
-         case 100:
-            return "no CUDA capable device (100)";
-         case 101:
-            return "invalid device (101)";
-         case 200:
-            return "invalid kernel image (200)";
-         case 201:
-            return "invalid context (201)";
-         case 209:
-            return "no binary for this GPU (209)";
-         case 218:
-            return "invalid PTX (218)";
-         case 222:
-            return "unsupported PTX version (222)";
-         case 500:
-            return "not found (500)";
-         case 700:
-            return "illegal address (700)";
-         case 719:
-            return "launch failed (719)";
-         default:
-            return "CUDA error code " + result;
       }
    }
 }
