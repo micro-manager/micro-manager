@@ -639,8 +639,9 @@ public class PointAndShootAnalyzer implements Runnable {
             List<XYSeries> bleachPlotData = plottableNormalizedBleachSpotIntensities(
                   cleanedPASData, frameTimeStamps);
             XYSeries[] plots = bleachPlotData.toArray(new XYSeries[bleachPlotData.size()]);
-            PlotUtils pu = new PlotUtils(studio_.profile().getSettings(this.getClass()));
-            DataExporter bleachExporter = new DataExporter(studio_, cleanedPASData,
+            PlotUtils pu = new PlotUtils(
+                  studio_.profile().getSettings(this.getClass()), psd_);
+            DataExporter bleachExporter = new DataExporter(studio_, psd_, cleanedPASData,
                   frameTimeStamps, DataExporter.Type.BLEACH);
             pu.plotData("Bleach Intensity Profile", plots, "Time (ms)",
                   "Normalized Intensity", "", 1.3, WidgetSettings.COLORS, bleachExporter);
@@ -649,8 +650,9 @@ public class PointAndShootAnalyzer implements Runnable {
                   cleanedPASData, frameTimeStamps);
             XYSeries[] particlePlots =
                   particlePlotData.toArray(new XYSeries[particlePlotData.size()]);
-            PlotUtils pu2 = new PlotUtils(studio_.profile().getSettings(this.getClass()));
-            DataExporter particleABExporter = new DataExporter(studio_, cleanedPASData,
+            PlotUtils pu2 = new PlotUtils(
+                  studio_.profile().getSettings(this.getClass()), psd_);
+            DataExporter particleABExporter = new DataExporter(studio_, psd_, cleanedPASData,
                   frameTimeStamps, DataExporter.Type.PARTICLE_AND_BLEACH);
             pu2.plotData("Particle Intensity Profile", particlePlots, "Time (ms)",
                   "Normalized Intensity", "", 1.3, WidgetSettings.COLORS, particleABExporter);
@@ -771,7 +773,8 @@ public class PointAndShootAnalyzer implements Runnable {
 
       plotData.add(data);
       XYSeries[] plots = plotData.toArray(new XYSeries[plotData.size()]);
-      PlotUtils pu = new PlotUtils(studio_.profile().getSettings(this.getClass()));
+      PlotUtils pu = new PlotUtils(
+                  studio_.profile().getSettings(this.getClass()), psd_);
       pu.plotData("Control Intensity Profile", plots, "Time (s)",
             "Avg. Intensity", "", null, WidgetSettings.COLORS, null);
    }

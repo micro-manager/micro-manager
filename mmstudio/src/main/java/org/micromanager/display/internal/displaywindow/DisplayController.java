@@ -268,12 +268,11 @@ public final class DisplayController extends DisplayWindowAPIAdapter
       instance.computeQueue_.addListener(instance);
 
       if (instance.dataProvider_.getNumImages() > 0) {
-         Coords.Builder startPosition = Coordinates.builder();
          Coords.Builder endPosition = Coordinates.builder();
          for (String axis : instance.dataProvider_.getAxes()) {
             endPosition.index(axis, instance.dataProvider_.getNextIndex(axis) - 1);
          }
-         instance.setDisplayPosition(startPosition.build());
+         instance.setDisplayPosition(findStartPosition(studio, instance.dataProvider_));
 
          // this is needed for the display to know the initial number of axis.
          // important when reading data from disk
@@ -281,6 +280,31 @@ public final class DisplayController extends DisplayWindowAPIAdapter
       }
 
       return instance;
+   }
+
+   // Sparse data (e.g. a subset of a dataset's files) may have no image at the
+   // origin; nothing would ever be displayed, so start at an existing image.
+   private static Coords findStartPosition(Studio studio, DataProvider provider) {
+      Coords origin = Coordinates.builder().build();
+      try {
+         List<Image> atOrigin = provider.getImagesIgnoringAxes(origin, Coords.CHANNEL);
+         if (atOrigin != null && !atOrigin.isEmpty()) {
+            return origin;
+         }
+         int numChannels = Math.max(1, provider.getNextIndex(Coords.CHANNEL));
+         for (int c = 0; c < numChannels; c++) {
+            if (provider.hasImage(origin.copyBuilder().channel(c).build())) {
+               return origin;
+            }
+         }
+         Image anyImage = provider.getAnyImage();
+         if (anyImage != null) {
+            return anyImage.getCoords();
+         }
+      } catch (IOException e) {
+         studio.logs().logError(e, "Failed to find an image to display initially");
+      }
+      return origin;
    }
 
    private DisplayController(Studio studio,

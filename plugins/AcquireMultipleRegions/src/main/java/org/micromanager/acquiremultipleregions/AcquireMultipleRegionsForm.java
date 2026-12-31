@@ -55,6 +55,8 @@ public class AcquireMultipleRegionsForm extends javax.swing.JFrame {
       mmc_ = gui_.core();
       tileCreator_ = new TileCreator(mmc_, this.getRootPane());
       initComponents();
+      super.setIconImage(java.awt.Toolkit.getDefaultToolkit().getImage(
+            getClass().getResource("/org/micromanager/icons/microscope.gif")));
       currentRegion_ =
             new Region(new PositionList(), directoryText.getText(), filenameText.getText());
 

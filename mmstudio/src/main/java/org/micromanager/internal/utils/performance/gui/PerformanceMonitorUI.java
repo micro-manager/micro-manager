@@ -53,12 +53,14 @@ public class PerformanceMonitorUI {
    private void showUI(String title) {
       model_ = new PerformanceMonitorTableModel();
       JTable table = new JTable(model_);
-      JScrollPane scrollPane = new JScrollPane(table);
+      final JScrollPane scrollPane = new JScrollPane(table);
       JFrame frame = new JFrame();
 
       table.setFillsViewportHeight(true);
 
       frame.setTitle(title);
+      frame.setIconImage(java.awt.Toolkit.getDefaultToolkit().getImage(
+            getClass().getResource("/org/micromanager/icons/microscope.gif")));
       frame.add(scrollPane);
       frame.pack();
 

@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import javax.swing.ImageIcon;
 import javax.swing.JEditorPane;
-import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.event.HyperlinkEvent;
@@ -30,8 +29,7 @@ public class SystemDialogs {
     * @return Name of the selected plugin.
     */
    public static String showPluginsChoiceWindow(String[] plugins) {
-      JFrame frame = new JFrame("Select a plugin");
-      String selectedPlugin = (String) JOptionPane.showInputDialog(frame,
+      String selectedPlugin = (String) JOptionPane.showInputDialog(null,
             "Select a plugin",
             "Select a plugin:",
             JOptionPane.QUESTION_MESSAGE,
@@ -51,8 +49,7 @@ public class SystemDialogs {
     * @return Name of the selected configuration.
     */
    public static String showPluginConfigurationsChoiceWindow(String[] configs) {
-      JFrame frame = new JFrame("Select a configuration");
-      String selectedConf = (String) JOptionPane.showInputDialog(frame,
+      String selectedConf = (String) JOptionPane.showInputDialog(null,
             "Select a configuration",
             "Select a configuration:",
             JOptionPane.QUESTION_MESSAGE,

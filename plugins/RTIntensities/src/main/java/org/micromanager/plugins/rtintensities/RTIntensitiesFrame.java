@@ -40,7 +40,6 @@ import javax.swing.JPanel;
 import javax.swing.JTextField;
 import net.miginfocom.swing.MigLayout;
 import org.jfree.chart.ChartFactory;
-import org.jfree.chart.ChartFrame;
 import org.jfree.chart.JFreeChart;
 import org.jfree.chart.plot.PlotOrientation;
 import org.jfree.chart.plot.XYPlot;
@@ -64,7 +63,7 @@ public class RTIntensitiesFrame extends JFrame {
    private static Object RThandler_ = null;
    private DataProvider dataProvider_;
    // Only one chart for the time being
-   private ChartFrame graphFrame_ = null;
+   private MMChartFrame graphFrame_ = null;
    private double lastElapsedTimeMs_ = 0.0;
    // autoStart on new active window
    private boolean autoStart_;
@@ -435,7 +434,7 @@ public class RTIntensitiesFrame extends JFrame {
     * @param xLocation Window location on the screen (x)
     * @param yLocation Window Location on the screen (y)
     */
-   public ChartFrame plotData(String title,
+   public MMChartFrame plotData(String title,
                                      XYSeriesCollection dataset,
                                      String xTitle,
                                      String yTitle,
@@ -514,8 +513,6 @@ public class RTIntensitiesFrame extends JFrame {
       WindowPositioning.setUpBoundsMemory(graphFrame, RTIntensities.class, "plot");
       WindowPositioning.cascade(graphFrame, RTIntensities.class);
       graphFrame.setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-      graphFrame.setIconImage(Toolkit.getDefaultToolkit().getImage(
-            RTIntensitiesFrame.class.getResource("/org/micromanager/icons/microscope.gif")));
       graphFrame.setVisible(true);
       return graphFrame;
    }

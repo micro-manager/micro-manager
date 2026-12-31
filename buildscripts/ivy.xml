@@ -115,6 +115,9 @@
          <exclude org="org.scijava" name="swing-checkbox-tree"/>
       </dependency>
 
+      <!-- JNA: used by the Deskew plugin to call the CUDA driver. Same version as
+           pulled in transitively by other dependencies. -->
+      <dependency org="net.java.dev.jna" name="jna" rev="4.5.2"/>
 
       <!-- ClearVolume dependencies -->
       <dependency org="net.clearvolume" name="clearvolume" rev="1.4.3">

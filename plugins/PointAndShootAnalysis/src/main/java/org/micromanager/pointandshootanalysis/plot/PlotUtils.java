@@ -24,9 +24,10 @@ package org.micromanager.pointandshootanalysis.plot;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
-import java.awt.Frame;
 import java.awt.Point;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
@@ -66,9 +67,11 @@ public class PlotUtils {
    MyChartFrame graphFrame_;
 
    private final MutablePropertyMapView prefs_;
+   private final Window owner_;
 
-   public PlotUtils(MutablePropertyMapView prefs) {
+   public PlotUtils(MutablePropertyMapView prefs, Window owner) {
       prefs_ = prefs;
+      owner_ = owner;
    }
 
    /**
@@ -76,7 +79,7 @@ public class PlotUtils {
     * use it to store window position and size
     */
    @SuppressWarnings("serial")
-   private class MyChartFrame extends Frame {
+   private class MyChartFrame extends Dialog {
       private static final String WINDOWPOSX = "PlotWindowPosX";
       private static final String WINDOWPOSY = "PlotWindowPosY";
       private static final String WINDOWWIDTH = "PlotWindowWidth";
@@ -85,7 +88,7 @@ public class PlotUtils {
 
 
       MyChartFrame(String s) {
-         super(s);
+         super(owner_, s);
          s_ = s;
 
          Point screenLoc = new Point();
@@ -123,9 +126,9 @@ public class PlotUtils {
     *                     - ignored when null
     * @param colors
     * @param dataExporter -
-    * @return Frame that displays the data
+    * @return Window that displays the data
     */
-   public Frame plotData(String title, XYSeries[] data, String xTitle,
+   public Window plotData(String title, XYSeries[] data, String xTitle,
                          String yTitle, String annotation, Double yLimit, Color[] colors,
                          DataExporter dataExporter) {
 
