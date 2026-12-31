@@ -40,10 +40,10 @@ class QPIConfigurator implements ProcessorConfigurator {
    private static final String[] DOUBLE_KEYS = {
       QPIPlugin.WAVELENGTH_NM, QPIPlugin.NA_OBJECTIVE, QPIPlugin.NA_CONDENSER,
       QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.IN_FOCUS_SLICE, QPIPlugin.REGULARIZATION,
-      QPIPlugin.APODIZATION_ROLLOFF,
+      QPIPlugin.APODIZATION_ROLLOFF, QPIPlugin.Z_PADDING,
    };
    private static final String[] STRING_KEYS = {
-      QPIPlugin.CHANNEL, QPIPlugin.OUTPUT_OPTION, QPIPlugin.OUTPUT_PATH,
+      QPIPlugin.CHANNEL, QPIPlugin.OUTPUT_OPTION, QPIPlugin.OUTPUT_PATH, QPIPlugin.MODE,
    };
    private static final String[] BOOLEAN_KEYS = {
       QPIPlugin.INVERT_PHASE_CONTRAST, QPIPlugin.SHOW,
@@ -64,6 +64,10 @@ class QPIConfigurator implements ProcessorConfigurator {
       putDefault(QPIPlugin.NA_CONDENSER, QPIPlugin.DEFAULT_NA_CONDENSER);
       putDefault(QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.DEFAULT_REFRACTIVE_INDEX);
       putDefault(QPIPlugin.IN_FOCUS_SLICE, 0.0);
+      putDefault(QPIPlugin.Z_PADDING, 0.0);
+      if (!settings_.containsKey(QPIPlugin.MODE)) {
+         settings_.putString(QPIPlugin.MODE, QPIPlugin.MODE_2D);
+      }
       putDefault(QPIPlugin.REGULARIZATION, QPIPlugin.DEFAULT_REGULARIZATION);
       putDefault(QPIPlugin.APODIZATION_ROLLOFF, 0.0);
       if (!settings_.containsKey(QPIPlugin.CHANNEL)) {
@@ -197,18 +201,57 @@ class QPIConfigurator implements ProcessorConfigurator {
       panel.add(nyquistLabel_, "span 3");
 
       panel.add(new JLabel("<html><b>Reconstruction</b></html>"), "span 3, gaptop 10");
-      panel.add(new JLabel("In-focus slice:"));
+      panel.add(new JLabel("Mode:"));
+      final String mode2D = "2D: one phase image per z-stack";
+      final String mode3D = "3D: phase volume";
+      final JComboBox<String> modeCombo = new JComboBox<>(new String[] {mode2D, mode3D});
+      modeCombo.setSelectedItem(QPIPlugin.MODE_3D.equals(
+            settings_.getString(QPIPlugin.MODE, QPIPlugin.MODE_2D)) ? mode3D : mode2D);
+      modeCombo.setToolTipText("<html>2D when the whole sample goes in and out of focus"
+            + " together (thin sample);<br>3D when different parts come into focus at"
+            + " different z. 3D needs the whole<br>sample in the stack, a z step at or"
+            + " below the recommended one, and much more<br>memory and time."
+            + " 2D phase is in radians, 3D phase in cycles per voxel.</html>");
+      panel.add(modeCombo, "span 2, growx");
+      final JLabel inFocusSliceLabel = new JLabel("In-focus slice:");
+      panel.add(inFocusSliceLabel);
       final JTextField inFocusSliceField = numberField(QPIPlugin.IN_FOCUS_SLICE,
             "Slice of the z-stack that is in focus, numbered as in the image window"
                   + " (the first slice is 1). 0 uses the middle slice");
       panel.add(inFocusSliceField);
-      panel.add(new JLabel("(0 = middle)"));
+      final JLabel inFocusSliceHint = new JLabel("(0 = middle)");
+      panel.add(inFocusSliceHint);
       final JButton findFocusButton = new JButton("Find In-Focus Slice");
       findFocusButton.setToolTipText("Finds the in-focus slice of the z-stack shown in the"
             + " active image window, using the microscope settings above");
       findFocusButton.addActionListener(e -> findInFocusSlice(findFocusButton,
             inFocusSliceField));
       panel.add(findFocusButton, "skip 1, span 2");
+      final JLabel zPaddingLabel = new JLabel("Z padding:");
+      panel.add(zPaddingLabel);
+      final JTextField zPaddingField = numberField(QPIPlugin.Z_PADDING,
+            "Slices added to both ends of the stack before reconstruction. Increase,"
+                  + " for example to 5 or 10, when top and bottom slices look alike");
+      panel.add(zPaddingField);
+      final JLabel zPaddingHint = new JLabel("slices");
+      panel.add(zPaddingHint);
+      // The in-focus slice belongs to the 2D model, the padding to the 3D model.
+      final Runnable enableModeControls = () -> {
+         final boolean threeD = mode3D.equals(modeCombo.getSelectedItem());
+         inFocusSliceLabel.setEnabled(!threeD);
+         inFocusSliceField.setEnabled(!threeD);
+         inFocusSliceHint.setEnabled(!threeD);
+         findFocusButton.setEnabled(!threeD);
+         zPaddingLabel.setEnabled(threeD);
+         zPaddingField.setEnabled(threeD);
+         zPaddingHint.setEnabled(threeD);
+      };
+      modeCombo.addActionListener(e -> {
+         settings_.putString(QPIPlugin.MODE, mode3D.equals(modeCombo.getSelectedItem())
+               ? QPIPlugin.MODE_3D : QPIPlugin.MODE_2D);
+         enableModeControls.run();
+      });
+      enableModeControls.run();
       panel.add(new JLabel("Regularization:"));
       panel.add(numberField(QPIPlugin.REGULARIZATION,
             "Increase when the result is grainy, decrease when it is too smooth."

@@ -25,6 +25,40 @@ public final class PhaseTransferFunction3D {
    }
 
    /**
+    * Rough peak memory needed to compute the transfer function and to
+    * reconstruct one stack with it.
+    *
+    * @param p parameters of the stack
+    * @param zPadding slices added to both ends of the stack
+    * @return number of bytes
+    * @throws IllegalArgumentException when the padded stack is too large to
+    *         be transformed at all
+    */
+   public static long estimateMemoryBytes(PhaseTransferFunction2D.Parameters p,
+                                          int zPadding) {
+      final long n = (long) p.height * p.width;
+      final long yxFactor = Math.max(1, (int) Math.ceil(p.pixelSizeUm
+            / PhaseTransferFunction2D.transverseNyquist(p.wavelengthUm, p.naIllumination,
+                  p.naDetection)));
+      final long zFactor = Math.max(1, (int) Math.ceil(p.zStepUm
+            / PhaseTransferFunction2D.axialNyquist(p.wavelengthUm, p.naDetection,
+                  p.refractiveIndex)));
+      final long nzFine = p.nSlices * zFactor + 2L * zPadding;
+      final long nzOut = p.nSlices + 2L * zPadding;
+      if (2L * nzOut * n > Integer.MAX_VALUE - 8) {
+         throw new IllegalArgumentException("The z-stack is too large for a 3D"
+               + " reconstruction: at most " + (Integer.MAX_VALUE - 8) / (2L * n)
+               + " slices (including padding) at this image size.");
+      }
+      final long nFine = n * yxFactor * yxFactor;
+      // Transfer function: fine z planes, the result, and the 2D work arrays.
+      final long forTransferFunction = 8L * n * (nzFine + nzOut) + 36L * nFine;
+      // Reconstruction: transfer function, complex data, input and output stacks.
+      final long forReconstruction = 16L * n * nzOut + 8L * n * p.nSlices;
+      return Math.max(forTransferFunction, forReconstruction);
+   }
+
+   /**
     * Computes the transfer function of the real part of the scattering
     * potential (the phase).
     *

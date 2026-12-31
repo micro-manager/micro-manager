@@ -10,10 +10,11 @@ import org.scijava.plugin.SciJavaPlugin;
 
 /**
  * On-the-fly processor that reconstructs quantitative phase from brightfield
- * defocus (z) stacks.  The raw images pass through unchanged; one phase image
- * per z-stack is written to a separate datastore.
+ * defocus (z) stacks.  The raw images pass through unchanged; for each z-stack
+ * one phase image (2D) or a phase volume (3D) is written to a separate
+ * datastore.
  *
- * <p>The reconstruction is a Java port of the 2D phase-from-defocus model of
+ * <p>The reconstruction is a Java port of the phase-from-defocus models of
  * waveorder (https://github.com/mehta-lab/waveorder).</p>
  */
 @Plugin(type = ProcessorPlugin.class)
@@ -28,6 +29,10 @@ public class QPIPlugin implements ProcessorPlugin, SciJavaPlugin {
     * window does; 0 means the middle slice.
     */
    static final String IN_FOCUS_SLICE = "inFocusSlice";
+   /** MODE_2D: one phase image per z-stack; MODE_3D: a phase volume per z-stack. */
+   static final String MODE = "mode";
+   /** 3D only: slices added to both ends of the stack before reconstruction. */
+   static final String Z_PADDING = "zPadding";
    static final String INVERT_PHASE_CONTRAST = "invertPhaseContrast";
    static final String REGULARIZATION = "regularizationStrength";
    static final String APODIZATION_ROLLOFF = "apodizationRolloff";
@@ -36,6 +41,9 @@ public class QPIPlugin implements ProcessorPlugin, SciJavaPlugin {
    static final String OUTPUT_OPTION = "outputOption";
    static final String OUTPUT_PATH = "outputPath";
    static final String SHOW = "show";
+
+   static final String MODE_2D = "2D";
+   static final String MODE_3D = "3D";
 
    static final String OPTION_RAM = "In RAM";
    static final String OPTION_MULTI_TIFF = "Image Stack File";

@@ -17,6 +17,7 @@ import org.micromanager.Studio;
 import org.micromanager.data.Coords;
 import org.micromanager.data.Datastore;
 import org.micromanager.data.Image;
+import org.micromanager.data.Metadata;
 import org.micromanager.data.Processor;
 import org.micromanager.data.ProcessorContext;
 import org.micromanager.data.SummaryMetadata;
@@ -26,10 +27,13 @@ import org.micromanager.data.internal.PropertyKey;
 
 /**
  * Passes all images through unchanged and, for each complete brightfield
- * z-stack, writes one quantitative phase image to a separate datastore.
+ * z-stack, writes quantitative phase to a separate datastore: one image per
+ * stack in 2D mode, a volume with the slices of the stack in 3D mode.
  *
- * <p>The reconstruction runs on its own thread.  Each slice is folded into a
- * running spectrum when it arrives, so stacks are never held in memory.</p>
+ * <p>The reconstruction runs on its own thread.  In 2D mode each slice is
+ * folded into a running spectrum when it arrives, so stacks are never held in
+ * memory.  In 3D mode the stack is collected and reconstructed as a whole,
+ * which takes much more memory and time.</p>
  */
 class QPIProcessor implements Processor {
    /** Images waiting for reconstruction before the acquisition is held up. */
@@ -59,6 +63,27 @@ class QPIProcessor implements Processor {
    private Datastore store_;
    private final Map<Coords, PhaseTransferFunction2D.Accumulator> accumulators_ =
          new HashMap<>();
+   // 3D mode.
+   private boolean threeD_ = false;
+   private int zPadding_;
+   private double regularization_;
+   private double rolloff_;
+   private float[][] transferFunction3D_;
+   private final Map<Coords, Stack> stacks_ = new HashMap<>();
+
+   /** The slices of one z-stack collected so far, for 3D reconstruction. */
+   private static final class Stack {
+      final float[][] slices;
+      final Coords[] coords;
+      final Metadata[] metadata;
+      int count = 0;
+
+      Stack(int nSlices) {
+         slices = new float[nSlices][];
+         coords = new Coords[nSlices];
+         metadata = new Metadata[nSlices];
+      }
+   }
 
    QPIProcessor(PropertyMap settings, Studio studio, QPIFactory factory,
                 QPIOutputManager outputManager) {
@@ -119,6 +144,7 @@ class QPIProcessor implements Processor {
       if (!disabled_) {
          disabled_ = true;
          accumulators_.clear();
+         stacks_.clear();
          if (t != null) {
             studio_.logs().logError(t instanceof Exception
                   ? (Exception) t : new RuntimeException(t), message);
@@ -162,6 +188,30 @@ class QPIProcessor implements Processor {
          return;
       }
       final Coords key = coords.copyRemovingAxes(Coords.Z);
+      if (threeD_) {
+         Stack stack = stacks_.get(key);
+         if (stack == null) {
+            stack = new Stack(nSlices_);
+            stacks_.put(key, stack);
+         }
+         if (stack.slices[z] != null) {
+            throw new IllegalStateException("Slice " + z + " was already added");
+         }
+         stack.slices[z] = toFloat(image);
+         stack.coords[z] = coords;
+         stack.metadata[z] = image.getMetadata();
+         stack.count++;
+         if (stack.count == nSlices_) {
+            stacks_.remove(key);
+            final float[][] phase = PhaseTransferFunction3D.applyInverse(stack.slices,
+                  transferFunction3D_, height_, width_, zPadding_, regularization_,
+                  rolloff_);
+            for (int i = 0; i < nSlices_ && !disabled_; i++) {
+               outputPhase(phase[i], stack.coords[i], stack.metadata[i]);
+            }
+         }
+         return;
+      }
       PhaseTransferFunction2D.Accumulator acc = accumulators_.get(key);
       if (acc == null) {
          acc = new PhaseTransferFunction2D.Accumulator(filter_, height_, width_, fft_);
@@ -170,7 +220,7 @@ class QPIProcessor implements Processor {
       acc.addSlice(z, toFloat(image));
       if (acc.isComplete()) {
          accumulators_.remove(key);
-         outputPhase(acc.finish(), key, image);
+         outputPhase(acc.finish(), key, image.getMetadata());
       }
    }
 
@@ -185,6 +235,7 @@ class QPIProcessor implements Processor {
       final SummaryMetadata summary = summary_;
       if (summary == null) {
          studio_.logs().logMessage("QPI: no summary metadata, not reconstructing.");
+         return false;
       }
       nSlices_ = summary.getIntendedDimensions().getZ();
       if (nSlices_ < 2) {
@@ -235,12 +286,15 @@ class QPIProcessor implements Processor {
          // With a single (possibly unnamed) channel there is no ambiguity:
          // process it, whatever it is called.
       }
+      threeD_ = QPIPlugin.MODE_3D.equals(
+            settings_.getString(QPIPlugin.MODE, QPIPlugin.MODE_2D));
+      final String phaseName = threeD_ ? "Phase3D" : "Phase2D";
       outputChannelNames_ = new ArrayList<>();
       if (channelIndex_ >= 0 || channelNames.size() <= 1) {
-         outputChannelNames_.add("Phase2D");
+         outputChannelNames_.add(phaseName);
       } else {
          for (String name : channelNames) {
-            outputChannelNames_.add("Phase2D-" + name);
+            outputChannelNames_.add(phaseName + "-" + name);
          }
       }
 
@@ -248,9 +302,13 @@ class QPIProcessor implements Processor {
             QPIPlugin.DEFAULT_NA_OBJECTIVE);
       final double naCondenser = settings_.getDouble(QPIPlugin.NA_CONDENSER,
             QPIPlugin.DEFAULT_NA_CONDENSER);
-      // The model wants the in-focus slice relative to the middle slice
-      // (index nSlices / 2, counting from 0).
-      final double inFocusSlice = settings_.getDouble(QPIPlugin.IN_FOCUS_SLICE, 0.0);
+      regularization_ = settings_.getDouble(QPIPlugin.REGULARIZATION,
+            QPIPlugin.DEFAULT_REGULARIZATION);
+      rolloff_ = settings_.getDouble(QPIPlugin.APODIZATION_ROLLOFF, 0.0);
+      // The 2D model wants the in-focus slice relative to the middle slice
+      // (index nSlices / 2, counting from 0).  The 3D model does not use it.
+      final double inFocusSlice = threeD_
+            ? 0.0 : settings_.getDouble(QPIPlugin.IN_FOCUS_SLICE, 0.0);
       if (inFocusSlice < 0.0 || inFocusSlice > nSlices_) {
          return fail("QPI: the in-focus slice is set to "
                + (inFocusSlice == Math.rint(inFocusSlice)
@@ -275,19 +333,62 @@ class QPIProcessor implements Processor {
                   + "using " + PhaseTransferFunction2D.effectiveIlluminationNa(
                         naCondenser, naObjective) + " as condenser NA.");
          }
-         filter_ = factory_.getFilter(parameters,
-               settings_.getDouble(QPIPlugin.REGULARIZATION, QPIPlugin.DEFAULT_REGULARIZATION),
-               settings_.getDouble(QPIPlugin.APODIZATION_ROLLOFF, 0.0));
+         if (threeD_) {
+            zPadding_ = (int) Math.round(settings_.getDouble(QPIPlugin.Z_PADDING, 0.0));
+            if (zPadding_ < 0) {
+               return fail("QPI: the z padding can not be negative.");
+            }
+            if (!factory_.hasTransferFunction3D(parameters, zPadding_)) {
+               // Check before allocating: running out of memory half-way would
+               // leave the whole application short of memory.
+               final String problem = memoryProblem(parameters, zPadding_);
+               if (problem != null) {
+                  return fail(problem);
+               }
+            }
+            transferFunction3D_ = factory_.getTransferFunction3D(parameters, zPadding_);
+         } else {
+            filter_ = factory_.getFilter(parameters, regularization_, rolloff_);
+            fft_ = new FloatFFT_2D(height_, width_);
+         }
       } catch (IllegalArgumentException e) {
          return fail("QPI: " + e.getMessage());
       }
-      fft_ = new FloatFFT_2D(height_, width_);
       studio_.logs().logMessage(String.format(
-            "QPI: reconstructing %d-slice stacks, pixel size %.4g um, z step %.4g um"
+            "QPI: reconstructing " + (threeD_ ? "3D" : "2D")
+                  + " phase from %d-slice stacks, pixel size %.4g um, z step %.4g um"
                   + " (axial Nyquist %.3g um)", nSlices_, pixelSizeUm, zStepUm,
             PhaseTransferFunction2D.axialNyquist(parameters.wavelengthUm,
                   parameters.naDetection, parameters.refractiveIndex)));
       return true;
+   }
+
+   /**
+    * Compares the memory a 3D reconstruction needs with what is free.
+    *
+    * @return a message for the user, or null when there is enough memory
+    */
+   private static String memoryProblem(PhaseTransferFunction2D.Parameters parameters,
+                                       int zPadding) {
+      final long needed = PhaseTransferFunction3D.estimateMemoryBytes(parameters, zPadding);
+      final Runtime runtime = Runtime.getRuntime();
+      long available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory());
+      if (needed > available) {
+         // Unreferenced data, such as a transfer function of previous
+         // settings, still counts as used until it is collected.
+         System.gc();
+         available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory());
+      }
+      if (needed <= available) {
+         return null;
+      }
+      final double gb = 1024.0 * 1024.0 * 1024.0;
+      return String.format("QPI: not enough memory for a 3D reconstruction of %d slices of"
+            + " %d x %d pixels:\nabout %.1f GB is needed and %.1f GB is free.\n"
+            + "Use a smaller region of interest or fewer slices, or give Micro-Manager"
+            + " more memory\n(Edit > Options > Memory & Threads in the ImageJ window).",
+            parameters.nSlices, parameters.width, parameters.height,
+            needed / gb, available / gb);
    }
 
    /** Converts 8 or 16 bit grayscale pixels to float. */
@@ -312,17 +413,25 @@ class QPIProcessor implements Processor {
       return result;
    }
 
-   private void outputPhase(float[] phase, Coords coordsNoZ, Image lastImage)
+   /**
+    * Writes one phase image to the output datastore, creating it when needed.
+    *
+    * @param phase pixels
+    * @param imageCoords coordinates of the input: those of the stack (without
+    *        z) in 2D mode, those of the corresponding slice in 3D mode
+    * @param inputMetadata metadata of the input image to copy
+    */
+   private void outputPhase(float[] phase, Coords imageCoords, Metadata inputMetadata)
          throws IOException {
       if (store_ == null) {
          store_ = outputManager_.createStoreAndDisplay(settings_, summary_,
-               outputChannelNames_);
+               outputChannelNames_, threeD_ ? nSlices_ : 0);
          if (store_ == null) {
             disabled_ = true;
             return;
          }
       }
-      Coords coords = coordsNoZ;
+      Coords coords = imageCoords;
       if (channelIndex_ >= 0) {
          coords = coords.copyBuilder().c(0).build();
       }
@@ -332,7 +441,7 @@ class QPIProcessor implements Processor {
             .putString(PropertyKey.PIXEL_TYPE.key(), PixelType.GRAY32.toString())
             .build();
       store_.putImage(new DefaultImage(phase, format, coords,
-            lastImage.getMetadata().copyBuilderWithNewUUID().build()));
+            inputMetadata.copyBuilderWithNewUUID().build()));
    }
 
    @Override
@@ -348,12 +457,14 @@ class QPIProcessor implements Processor {
          Thread.currentThread().interrupt();
       }
       // The worker has stopped, so its fields can be used here.
-      if (!accumulators_.isEmpty()) {
-         studio_.logs().logMessage("QPI: " + accumulators_.size()
+      if (!accumulators_.isEmpty() || !stacks_.isEmpty()) {
+         studio_.logs().logMessage("QPI: " + (accumulators_.size() + stacks_.size())
                + " incomplete z-stack(s) were not reconstructed.");
          accumulators_.clear();
+         stacks_.clear();
       }
       filter_ = null;
+      transferFunction3D_ = null;
       final Datastore store = store_;
       if (store != null) {
          try {

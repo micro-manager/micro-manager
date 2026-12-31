@@ -31,12 +31,15 @@ class QPIOutputManager {
     * @param settings plugin settings
     * @param inputSummary summary metadata of the acquisition being processed
     * @param channelNames channel names of the output
+    * @param nSlices number of z slices of the output; 0 for a single phase
+    *        image per z-stack
     * @return the datastore, or null when the output location is not usable
     *         (the user has been told why)
     */
    synchronized Datastore createStoreAndDisplay(PropertyMap settings,
                                                 SummaryMetadata inputSummary,
-                                                List<String> channelNames)
+                                                List<String> channelNames,
+                                                int nSlices)
          throws IOException {
       boolean isTestAcq = false;
       SequenceSettings sequenceSettings = inputSummary.getSequenceSettings();
@@ -44,7 +47,8 @@ class QPIOutputManager {
          isTestAcq = sequenceSettings.isTestAcquisition();
       }
       String prefix = inputSummary.getPrefix();
-      prefix = (prefix == null || prefix.isEmpty() ? "Untitled" : prefix) + "-Phase2D";
+      prefix = (prefix == null || prefix.isEmpty() ? "Untitled" : prefix)
+            + (nSlices > 0 ? "-Phase3D" : "-Phase2D");
 
       final String output = settings.getString(QPIPlugin.OUTPUT_OPTION, QPIPlugin.OPTION_RAM);
       final boolean inRam = isTestAcq || !output.equals(QPIPlugin.OPTION_MULTI_TIFF);
@@ -78,9 +82,9 @@ class QPIOutputManager {
          testStore_ = store;
       }
 
-      // One phase image per z-stack: the output has no z axis.
+      // With one phase image per z-stack the output has no z axis.
       Coords.Builder dimensions = inputSummary.getIntendedDimensions().copyBuilder()
-            .z(0).c(channelNames.size());
+            .z(nSlices).c(channelNames.size());
       store.setSummaryMetadata(inputSummary.copyBuilder()
             .intendedDimensions(dimensions.build())
             .channelNames(channelNames)
