@@ -1,9 +1,14 @@
 package org.micromanager.qpi;
 
+import com.google.common.eventbus.Subscribe;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.IOException;
 import java.text.ParseException;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import javax.swing.JButton;
@@ -12,7 +17,10 @@ import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSeparator;
 import javax.swing.JTextField;
+import javax.swing.ProgressMonitor;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.WindowConstants;
 import javax.swing.event.DocumentEvent;
@@ -23,9 +31,14 @@ import org.micromanager.Studio;
 import org.micromanager.data.Coords;
 import org.micromanager.data.DataProvider;
 import org.micromanager.data.Image;
+import org.micromanager.data.Processor;
 import org.micromanager.data.ProcessorConfigurator;
+import org.micromanager.data.ProcessorContext;
 import org.micromanager.data.SummaryMetadata;
 import org.micromanager.display.DataViewer;
+import org.micromanager.display.DisplayWindow;
+import org.micromanager.display.internal.event.DataViewerAddedEvent;
+import org.micromanager.display.internal.event.DataViewerWillCloseEvent;
 import org.micromanager.internal.utils.FileDialogs;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.WindowPositioning;
@@ -37,6 +50,12 @@ import org.micromanager.propertymap.MutablePropertyMapView;
  */
 class QPIConfigurator implements ProcessorConfigurator {
    private static final String ALL_CHANNELS = "(all channels)";
+   /** Shown in the in-focus slice field instead of 0. */
+   private static final String MIDDLE = "middle";
+   /** Order in which existing data is processed: z runs fastest. */
+   private static final String[] STACK_ORDER = {
+      Coords.STAGE_POSITION, Coords.TIME_POINT, Coords.CHANNEL, Coords.Z_SLICE,
+   };
    private static final String[] DOUBLE_KEYS = {
       QPIPlugin.WAVELENGTH_NM, QPIPlugin.NA_OBJECTIVE, QPIPlugin.NA_CONDENSER,
       QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.IN_FOCUS_SLICE, QPIPlugin.REGULARIZATION,
@@ -54,6 +73,9 @@ class QPIConfigurator implements ProcessorConfigurator {
    private final MutablePropertyMapView settings_;
    private JDialog dialog_;
    private JLabel nyquistLabel_;
+   /** Open data sets that can be processed, by the name of their window. */
+   private JComboBox<String> input_;
+   private boolean registeredForDisplayEvents_ = false;
 
    QPIConfigurator(PropertyMap settings, Studio studio) {
       studio_ = studio;
@@ -117,11 +139,17 @@ class QPIConfigurator implements ProcessorConfigurator {
     * whenever its content is a valid number.
     */
    private JTextField numberField(final String key, String tooltip) {
+      final boolean isSlice = QPIPlugin.IN_FOCUS_SLICE.equals(key);
+      final double initial = settings_.getDouble(key, 0.0);
       final JTextField field = new JTextField(
-            formatNumber(settings_.getDouble(key, 0.0)), 8);
+            isSlice && initial == 0.0 ? MIDDLE : formatNumber(initial), 8);
       field.setToolTipText(tooltip);
       field.getDocument().addDocumentListener(new DocumentListener() {
          private void update() {
+            if (isSlice && MIDDLE.equalsIgnoreCase(field.getText().trim())) {
+               settings_.putDouble(key, 0.0);
+               return;
+            }
             try {
                settings_.putDouble(key, NumberUtils.displayStringToDouble(field.getText()));
                updateNyquistLabel();
@@ -186,10 +214,10 @@ class QPIConfigurator implements ProcessorConfigurator {
       JPanel panel = new JPanel(new MigLayout("fillx, wrap 3", "[][grow][]"));
 
       panel.add(new JLabel("<html><b>Microscope</b></html>"), "span 3");
-      panel.add(new JLabel("Wavelength:"));
+      panel.add(new JLabel("Wavelength (nm):"));
       panel.add(numberField(QPIPlugin.WAVELENGTH_NM,
-            "Center wavelength of the illumination; use a narrow bandpass filter"));
-      panel.add(new JLabel("nm"));
+            "Center wavelength of the illumination; use a narrow bandpass filter"),
+            "wrap");
       panel.add(new JLabel("Objective NA:"));
       panel.add(numberField(QPIPlugin.NA_OBJECTIVE, "Numerical aperture of the objective"),
             "wrap");
@@ -204,7 +232,8 @@ class QPIConfigurator implements ProcessorConfigurator {
       nyquistLabel_ = new JLabel();
       panel.add(nyquistLabel_, "span 3");
 
-      panel.add(new JLabel("<html><b>Reconstruction</b></html>"), "span 3, gaptop 10");
+      panel.add(new JSeparator(), "span 3, growx");
+      panel.add(new JLabel("<html><b>Reconstruction</b></html>"), "span 3");
       panel.add(new JLabel("Mode:"));
       final String mode2D = "2D: one phase image per z-stack";
       final String mode3D = "3D: phase volume";
@@ -221,34 +250,28 @@ class QPIConfigurator implements ProcessorConfigurator {
       panel.add(inFocusSliceLabel);
       final JTextField inFocusSliceField = numberField(QPIPlugin.IN_FOCUS_SLICE,
             "Slice of the z-stack that is in focus, numbered as in the image window"
-                  + " (the first slice is 1). 0 uses the middle slice");
-      panel.add(inFocusSliceField);
-      final JLabel inFocusSliceHint = new JLabel("(0 = middle)");
-      panel.add(inFocusSliceHint);
+                  + " (the first slice is 1), or \"" + MIDDLE + "\" for the middle slice");
+      panel.add(inFocusSliceField, "wrap");
       final JButton findFocusButton = new JButton("Find In-Focus Slice");
       findFocusButton.setToolTipText("Finds the in-focus slice of the z-stack shown in the"
             + " active image window, using the microscope settings above");
       findFocusButton.addActionListener(e -> findInFocusSlice(findFocusButton,
             inFocusSliceField));
       panel.add(findFocusButton, "skip 1, span 2");
-      final JLabel zPaddingLabel = new JLabel("Z padding:");
+      final JLabel zPaddingLabel = new JLabel("Z padding (slices):");
       panel.add(zPaddingLabel);
       final JTextField zPaddingField = numberField(QPIPlugin.Z_PADDING,
             "Slices added to both ends of the stack before reconstruction. Increase,"
                   + " for example to 5 or 10, when top and bottom slices look alike");
-      panel.add(zPaddingField);
-      final JLabel zPaddingHint = new JLabel("slices");
-      panel.add(zPaddingHint);
+      panel.add(zPaddingField, "wrap");
       // The in-focus slice belongs to the 2D model, the padding to the 3D model.
       final Runnable enableModeControls = () -> {
          final boolean threeD = mode3D.equals(modeCombo.getSelectedItem());
          inFocusSliceLabel.setEnabled(!threeD);
          inFocusSliceField.setEnabled(!threeD);
-         inFocusSliceHint.setEnabled(!threeD);
          findFocusButton.setEnabled(!threeD);
          zPaddingLabel.setEnabled(threeD);
          zPaddingField.setEnabled(threeD);
-         zPaddingHint.setEnabled(threeD);
       };
       modeCombo.addActionListener(e -> {
          settings_.putString(QPIPlugin.MODE, mode3D.equals(modeCombo.getSelectedItem())
@@ -333,7 +356,8 @@ class QPIConfigurator implements ProcessorConfigurator {
       panel.add(cudaBox);
       panel.add(cudaCombo, "span 2, growx");
 
-      panel.add(new JLabel("<html><b>Output</b></html>"), "span 3, gaptop 10");
+      panel.add(new JSeparator(), "span 3, growx");
+      panel.add(new JLabel("<html><b>Output</b></html>"), "span 3");
       final JComboBox<String> outputCombo = new JComboBox<>(
             new String[] {QPIPlugin.OPTION_RAM, QPIPlugin.OPTION_MULTI_TIFF});
       outputCombo.setSelectedItem(settings_.getString(QPIPlugin.OUTPUT_OPTION,
@@ -391,15 +415,171 @@ class QPIConfigurator implements ProcessorConfigurator {
       panel.add(showBox, "span 3");
       enableOutputControls.run();
 
+      // Processing of data that was acquired before: users choose between the
+      // open data sets, which are named after their windows.
+      panel.add(new JSeparator(), "span 3, growx");
+      final JButton processButton = new JButton("Process");
+      processButton.setToolTipText("Reconstructs phase from the z-stacks of the selected"
+            + " open data set, with the settings above");
+      input_ = new JComboBox<>();
+      refreshInputOptions();
+      processButton.addActionListener(e -> {
+         final String input = (String) input_.getSelectedItem();
+         processButton.setEnabled(false);
+         final Thread thread = new Thread(() -> {
+            try {
+               processData(input);
+            } finally {
+               SwingUtilities.invokeLater(() -> processButton.setEnabled(true));
+            }
+         }, "QPI process data");
+         thread.setDaemon(true);
+         thread.start();
+      });
+      panel.add(processButton);
+      panel.add(input_, "span 2, growx");
+
       updateNyquistLabel();
 
       dialog_ = new JDialog(studio_.app().getMainWindow(),
             "Quantitative Phase (QPI) Settings", false);
       dialog_.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
       dialog_.getContentPane().add(panel);
+      dialog_.addWindowListener(new WindowAdapter() {
+         @Override
+         public void windowClosed(WindowEvent e) {
+            unregisterForDisplayEvents();
+         }
+      });
+      if (!registeredForDisplayEvents_) {
+         studio_.displays().registerForEvents(this);
+         registeredForDisplayEvents_ = true;
+      }
       dialog_.pack();
       WindowPositioning.setUpLocationMemory(dialog_, this.getClass(), null);
       dialog_.setVisible(true);
+   }
+
+   private void unregisterForDisplayEvents() {
+      if (registeredForDisplayEvents_) {
+         registeredForDisplayEvents_ = false;
+         studio_.displays().unregisterForEvents(this);
+      }
+   }
+
+   @Subscribe
+   public void onDisplayAboutToShow(DataViewerAddedEvent event) {
+      SwingUtilities.invokeLater(this::refreshInputOptions);
+   }
+
+   @Subscribe
+   public void onDisplayDestroyed(DataViewerWillCloseEvent event) {
+      SwingUtilities.invokeLater(this::refreshInputOptions);
+   }
+
+   /**
+    * Rebuilds the options in the drop-down menu of data sets to process.
+    */
+   private void refreshInputOptions() {
+      if (input_ == null) {
+         return;
+      }
+      final String currentSelection = (String) input_.getSelectedItem();
+      input_.removeAllItems();
+      // Don't add the same data twice (because it has multiple open windows).
+      final HashSet<DataProvider> addedProviders = new HashSet<>();
+      for (DisplayWindow display : studio_.displays().getAllImageWindows()) {
+         if (addedProviders.add(display.getDataProvider())) {
+            input_.addItem(display.getName());
+         }
+      }
+      final DataViewer active = studio_.displays().getActiveDataViewer();
+      if (active != null) {
+         input_.setSelectedItem(active.getName());
+      }
+      if (currentSelection != null) {
+         input_.setSelectedItem(currentSelection);
+      }
+   }
+
+   /**
+    * Reconstructs phase from the z-stacks of an open data set, with the current
+    * settings.  The output goes where the settings say, as during acquisition.
+    * Runs on its own thread; shows progress and can be canceled.
+    *
+    * @param input name of the window of the data set
+    */
+   private void processData(String input) {
+      DataProvider source = null;
+      if (input != null) {
+         for (DisplayWindow display : studio_.displays().getAllImageWindows()) {
+            if (display.getName().contentEquals(input)) {
+               source = display.getDataProvider();
+               break;
+            }
+         }
+      }
+      if (source == null) {
+         studio_.logs().showError(input == null
+               ? "Please open a data set with brightfield z-stacks first."
+               : "The data source named " + input + " is no longer available.", dialog_);
+         return;
+      }
+      final SummaryMetadata summary = source.getSummaryMetadata();
+      // Stack after stack, so that only one stack is underway at a time.
+      final List<Coords> coords = new ArrayList<>();
+      for (Coords c : source.getUnorderedImageCoords()) {
+         coords.add(c);
+      }
+      coords.sort((Coords o1, Coords o2) -> {
+         for (String axis : STACK_ORDER) {
+            if (o1.getIndex(axis) != o2.getIndex(axis)) {
+               return o1.getIndex(axis) < o2.getIndex(axis) ? -1 : 1;
+            }
+         }
+         return 0;
+      });
+
+      final ProgressMonitor monitor = new ProgressMonitor(dialog_,
+            "Reconstructing phase...                                 \t", "", 0,
+            Math.max(1, coords.size()));
+      // The processor is used on its own, rather than in a pipeline, so that
+      // the images it passes through are not stored a second time.
+      final Processor processor = new QPIFactory(settings_.toPropertyMap(), studio_)
+            .createProcessor();
+      final ProcessorContext context = new ProcessorContext() {
+         @Override
+         public void outputImage(Image image) {
+         }
+
+         @Override
+         public SummaryMetadata getSummaryMetadata() {
+            return summary;
+         }
+      };
+      try {
+         processor.processSummaryMetadata(summary);
+         int i = 0;
+         for (Coords c : coords) {
+            i++;
+            monitor.setProgress(i);
+            monitor.setNote("Image " + i + " of " + coords.size());
+            final Image image = source.getImage(c);
+            if (image != null) {
+               processor.processImage(image, context);
+            }
+            if (monitor.isCanceled()) {
+               break;
+            }
+         }
+      } catch (IOException e) {
+         studio_.logs().showError(e, "QPI: error reading data", dialog_);
+      } finally {
+         monitor.setNote("Finishing...");
+         // waits for the reconstruction of the last stack(s)
+         processor.cleanup(context);
+         monitor.close();
+      }
    }
 
    /**
@@ -543,6 +723,7 @@ class QPIConfigurator implements ProcessorConfigurator {
 
    @Override
    public void cleanup() {
+      unregisterForDisplayEvents();
       if (dialog_ != null) {
          dialog_.dispose();
          dialog_ = null;
