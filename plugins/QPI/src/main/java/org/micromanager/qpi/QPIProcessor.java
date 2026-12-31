@@ -195,31 +195,28 @@ class QPIProcessor implements Processor {
       width_ = image.getWidth();
       height_ = image.getHeight();
 
-      double pixelSizeUm = settings_.getDouble(QPIPlugin.PIXEL_SIZE_UM, 0.0);
+      // Pixel size and z step always come from the acquisition itself.
+      final Double pixelSizeFromImage = image.getMetadata().getPixelSizeUm();
+      final double pixelSizeUm = pixelSizeFromImage == null ? 0.0 : pixelSizeFromImage;
       if (!(pixelSizeUm > 0.0)) {
-         Double fromImage = image.getMetadata().getPixelSizeUm();
-         pixelSizeUm = fromImage == null ? 0.0 : fromImage;
-      }
-      if (!(pixelSizeUm > 0.0)) {
-         return fail("QPI: the pixel size is unknown. Calibrate the pixel size, "
-               + "or enter it in the QPI settings.");
+         return fail("The images have no pixel size, which the QPI plugin needs.\n"
+               + "Please run the pixel size calibration (Devices > Pixel Size Calibration)"
+               + " before using the QPI plugin.");
       }
 
       // The sign of the z step tells in which direction the stage moved, which
       // sets the sign of the phase contrast.  Folding it into the "invert"
       // setting makes that setting independent of the acquisition direction.
       boolean invert = settings_.getBoolean(QPIPlugin.INVERT_PHASE_CONTRAST, false);
-      double zStepUm = settings_.getDouble(QPIPlugin.Z_STEP_UM, 0.0);
-      if (!(zStepUm > 0.0)) {
-         Double fromSummary = summary.getZStepUm();
-         zStepUm = fromSummary == null ? 0.0 : fromSummary;
-         if (zStepUm < 0.0) {
-            zStepUm = -zStepUm;
-            invert = !invert;
-         }
+      final Double zStepFromSummary = summary.getZStepUm();
+      double zStepUm = zStepFromSummary == null ? 0.0 : zStepFromSummary;
+      if (zStepUm < 0.0) {
+         zStepUm = -zStepUm;
+         invert = !invert;
       }
       if (!(zStepUm > 0.0)) {
-         return fail("QPI: the z step is unknown. Enter it in the QPI settings.");
+         return fail("QPI: the acquisition does not record its z step,"
+               + " so phase can not be reconstructed.");
       }
 
       // Channel selection.

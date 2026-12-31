@@ -23,10 +23,6 @@ public class QPIPlugin implements ProcessorPlugin, SciJavaPlugin {
    static final String NA_OBJECTIVE = "naObjective";
    static final String NA_CONDENSER = "naCondenser";
    static final String REFRACTIVE_INDEX = "refractiveIndex";
-   /** Pixel size in micrometers; 0 means: use the image metadata. */
-   static final String PIXEL_SIZE_UM = "pixelSizeUm";
-   /** Z step in micrometers; 0 means: use the acquisition settings. */
-   static final String Z_STEP_UM = "zStepUm";
    static final String Z_FOCUS_OFFSET = "zFocusOffset";
    static final String INVERT_PHASE_CONTRAST = "invertPhaseContrast";
    static final String REGULARIZATION = "regularizationStrength";

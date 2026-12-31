@@ -29,8 +29,8 @@ class QPIConfigurator implements ProcessorConfigurator {
    private static final String ALL_CHANNELS = "(all channels)";
    private static final String[] DOUBLE_KEYS = {
       QPIPlugin.WAVELENGTH_NM, QPIPlugin.NA_OBJECTIVE, QPIPlugin.NA_CONDENSER,
-      QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.PIXEL_SIZE_UM, QPIPlugin.Z_STEP_UM,
-      QPIPlugin.Z_FOCUS_OFFSET, QPIPlugin.REGULARIZATION, QPIPlugin.APODIZATION_ROLLOFF,
+      QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.Z_FOCUS_OFFSET, QPIPlugin.REGULARIZATION,
+      QPIPlugin.APODIZATION_ROLLOFF,
    };
    private static final String[] STRING_KEYS = {
       QPIPlugin.CHANNEL, QPIPlugin.OUTPUT_OPTION, QPIPlugin.OUTPUT_PATH,
@@ -53,8 +53,6 @@ class QPIConfigurator implements ProcessorConfigurator {
       putDefault(QPIPlugin.NA_OBJECTIVE, QPIPlugin.DEFAULT_NA_OBJECTIVE);
       putDefault(QPIPlugin.NA_CONDENSER, QPIPlugin.DEFAULT_NA_CONDENSER);
       putDefault(QPIPlugin.REFRACTIVE_INDEX, QPIPlugin.DEFAULT_REFRACTIVE_INDEX);
-      putDefault(QPIPlugin.PIXEL_SIZE_UM, 0.0);
-      putDefault(QPIPlugin.Z_STEP_UM, 0.0);
       putDefault(QPIPlugin.Z_FOCUS_OFFSET, 0.0);
       putDefault(QPIPlugin.REGULARIZATION, QPIPlugin.DEFAULT_REGULARIZATION);
       putDefault(QPIPlugin.APODIZATION_ROLLOFF, 0.0);
@@ -187,17 +185,6 @@ class QPIConfigurator implements ProcessorConfigurator {
             "wrap");
       nyquistLabel_ = new JLabel();
       panel.add(nyquistLabel_, "span 3");
-
-      panel.add(new JLabel("<html><b>Sampling</b> (0 = from acquisition)</html>"),
-            "span 3, gaptop 10");
-      panel.add(new JLabel("Pixel size:"));
-      panel.add(numberField(QPIPlugin.PIXEL_SIZE_UM,
-            "Pixel size at the sample. 0 uses the calibrated pixel size of each image"));
-      panel.add(new JLabel("um"));
-      panel.add(new JLabel("Z step:"));
-      panel.add(numberField(QPIPlugin.Z_STEP_UM,
-            "Distance between slices. 0 uses the z step of the acquisition"));
-      panel.add(new JLabel("um"));
 
       panel.add(new JLabel("<html><b>Reconstruction</b></html>"), "span 3, gaptop 10");
       panel.add(new JLabel("Focus offset:"));
