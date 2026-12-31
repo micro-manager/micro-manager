@@ -34,6 +34,11 @@ import org.micromanager.data.internal.PropertyKey;
  * folded into a running spectrum when it arrives, so stacks are never held in
  * memory.  In 3D mode the stack is collected and reconstructed as a whole,
  * which takes much more memory and time.</p>
+ *
+ * <p>When asked for in the settings and possible on this computer, stacks are
+ * reconstructed on an NVIDIA GPU (see {@link CudaPhase}).  Stacks are then
+ * collected in 2D mode as well.  Should the GPU fail, the stack at hand and
+ * all later ones are reconstructed on the CPU.</p>
  */
 class QPIProcessor implements Processor {
    /** Images waiting for reconstruction before the acquisition is held up. */
@@ -70,8 +75,12 @@ class QPIProcessor implements Processor {
    private double rolloff_;
    private float[][] transferFunction3D_;
    private final Map<Coords, Stack> stacks_ = new HashMap<>();
+   // GPU.  Closed by cleanup(), after the worker thread has stopped.
+   private CudaPhase cuda_;
+   /** Whether whole stacks are collected, rather than folding slices in on arrival. */
+   private boolean collectStacks_ = false;
 
-   /** The slices of one z-stack collected so far, for 3D reconstruction. */
+   /** The slices of one z-stack collected so far. */
    private static final class Stack {
       final float[][] slices;
       final Coords[] coords;
@@ -188,7 +197,7 @@ class QPIProcessor implements Processor {
          return;
       }
       final Coords key = coords.copyRemovingAxes(Coords.Z);
-      if (threeD_) {
+      if (collectStacks_) {
          Stack stack = stacks_.get(key);
          if (stack == null) {
             stack = new Stack(nSlices_);
@@ -203,11 +212,13 @@ class QPIProcessor implements Processor {
          stack.count++;
          if (stack.count == nSlices_) {
             stacks_.remove(key);
-            final float[][] phase = PhaseTransferFunction3D.applyInverse(stack.slices,
-                  transferFunction3D_, height_, width_, zPadding_, regularization_,
-                  rolloff_);
-            for (int i = 0; i < nSlices_ && !disabled_; i++) {
-               outputPhase(phase[i], stack.coords[i], stack.metadata[i]);
+            if (threeD_) {
+               final float[][] phase = reconstruct3D(stack.slices);
+               for (int i = 0; i < nSlices_ && !disabled_; i++) {
+                  outputPhase(phase[i], stack.coords[i], stack.metadata[i]);
+               }
+            } else {
+               outputPhase(reconstruct2D(stack.slices), key, image.getMetadata());
             }
          }
          return;
@@ -221,6 +232,81 @@ class QPIProcessor implements Processor {
       if (acc.isComplete()) {
          accumulators_.remove(key);
          outputPhase(acc.finish(), key, image.getMetadata());
+      }
+   }
+
+   /** Reconstructs a complete stack in 2D mode: on the GPU, or else on the CPU. */
+   private float[] reconstruct2D(float[][] slices) {
+      if (cuda_ != null) {
+         try {
+            return cuda_.reconstruct2D(slices);
+         } catch (IOException | RuntimeException | LinkageError e) {
+            cudaFailed(e);
+         }
+      }
+      final PhaseTransferFunction2D.Accumulator acc =
+            new PhaseTransferFunction2D.Accumulator(filter_, height_, width_, fft_);
+      for (int z = 0; z < slices.length; z++) {
+         acc.addSlice(z, slices[z]);
+      }
+      return acc.finish();
+   }
+
+   /** Reconstructs a complete stack in 3D mode: on the GPU, or else on the CPU. */
+   private float[][] reconstruct3D(float[][] slices) {
+      if (cuda_ != null) {
+         try {
+            return cuda_.reconstruct3D(slices);
+         } catch (IOException | RuntimeException | LinkageError e) {
+            cudaFailed(e);
+         }
+      }
+      return PhaseTransferFunction3D.applyInverse(slices, transferFunction3D_, height_,
+            width_, zPadding_, regularization_, rolloff_);
+   }
+
+   /**
+    * Prepares reconstruction on the GPU.  When that is not possible, the reason is
+    * logged and the CPU is used.
+    */
+   private void openCuda() {
+      if (!CudaPhase.isAvailable()) {
+         studio_.logs().logMessage("QPI: CUDA not available ("
+               + CudaPhase.unavailableReason() + "), using the CPU.");
+         return;
+      }
+      try {
+         final int device = CudaPhase.deviceIndex(
+               settings_.getString(QPIPlugin.CUDA_DEVICE, null));
+         cuda_ = threeD_
+               ? CudaPhase.forPhase3D(device, transferFunction3D_, height_, width_,
+                     zPadding_, regularization_, rolloff_, true)
+               : CudaPhase.forPhase2D(device, filter_, height_, width_, true);
+         collectStacks_ = true;
+         studio_.logs().logMessage("QPI: using CUDA on " + cuda_.description());
+      } catch (IOException | RuntimeException | LinkageError e) {
+         studio_.logs().logMessage("QPI: CUDA can not be used (" + e.getMessage()
+               + "), using the CPU.");
+      }
+   }
+
+   /** Gives up on the GPU for the rest of this acquisition. */
+   private void cudaFailed(Throwable t) {
+      studio_.logs().logError(t instanceof Exception ? (Exception) t : new RuntimeException(t),
+            "QPI: reconstruction with CUDA failed, continuing on the CPU.");
+      closeCuda();
+   }
+
+   private void closeCuda() {
+      final CudaPhase cuda = cuda_;
+      cuda_ = null;
+      if (cuda != null) {
+         try {
+            cuda.close();
+         } catch (RuntimeException | LinkageError e) {
+            studio_.logs().logError(e instanceof Exception
+                  ? (Exception) e : new RuntimeException(e), "QPI: closing CUDA failed.");
+         }
       }
    }
 
@@ -354,6 +440,10 @@ class QPIProcessor implements Processor {
       } catch (IllegalArgumentException e) {
          return fail("QPI: " + e.getMessage());
       }
+      collectStacks_ = threeD_;
+      if (settings_.getBoolean(QPIPlugin.USE_CUDA, false)) {
+         openCuda();
+      }
       studio_.logs().logMessage(String.format(
             "QPI: reconstructing " + (threeD_ ? "3D" : "2D")
                   + " phase from %d-slice stacks, pixel size %.4g um, z step %.4g um"
@@ -463,6 +553,7 @@ class QPIProcessor implements Processor {
          accumulators_.clear();
          stacks_.clear();
       }
+      closeCuda();
       filter_ = null;
       transferFunction3D_ = null;
       final Datastore store = store_;

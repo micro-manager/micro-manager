@@ -44,9 +44,10 @@ class QPIConfigurator implements ProcessorConfigurator {
    };
    private static final String[] STRING_KEYS = {
       QPIPlugin.CHANNEL, QPIPlugin.OUTPUT_OPTION, QPIPlugin.OUTPUT_PATH, QPIPlugin.MODE,
+      QPIPlugin.CUDA_DEVICE,
    };
    private static final String[] BOOLEAN_KEYS = {
-      QPIPlugin.INVERT_PHASE_CONTRAST, QPIPlugin.SHOW,
+      QPIPlugin.INVERT_PHASE_CONTRAST, QPIPlugin.SHOW, QPIPlugin.USE_CUDA,
    };
 
    private final Studio studio_;
@@ -84,6 +85,9 @@ class QPIConfigurator implements ProcessorConfigurator {
       }
       if (!settings_.containsKey(QPIPlugin.SHOW)) {
          settings_.putBoolean(QPIPlugin.SHOW, true);
+      }
+      if (!settings_.containsKey(QPIPlugin.USE_CUDA)) {
+         settings_.putBoolean(QPIPlugin.USE_CUDA, false);
       }
       for (String key : DOUBLE_KEYS) {
          if (settings.containsKey(key)) {
@@ -291,6 +295,43 @@ class QPIConfigurator implements ProcessorConfigurator {
                selected == null || ALL_CHANNELS.equals(selected) ? "" : (String) selected);
       });
       panel.add(channelCombo, "span 2, growx");
+
+      // CUDA is only offered when an NVIDIA GPU, driver and our kernels are present
+      final boolean cudaAvailable = CudaPhase.isAvailable();
+      final JCheckBox cudaBox = new JCheckBox("Use GPU (CUDA):");
+      final JComboBox<String> cudaCombo = new JComboBox<>();
+      for (String device : CudaPhase.deviceNames()) {
+         cudaCombo.addItem(device);
+      }
+      if (cudaAvailable) {
+         cudaBox.setSelected(settings_.getBoolean(QPIPlugin.USE_CUDA, false));
+         cudaBox.setToolTipText("<html>Reconstructs on the NVIDIA GPU, which is faster."
+               + " The transfer function is still<br>computed on the CPU, once for every"
+               + " change of settings or image size.</html>");
+         final String savedDevice = settings_.getString(QPIPlugin.CUDA_DEVICE, "");
+         if (CudaPhase.deviceNames().contains(savedDevice)) {
+            cudaCombo.setSelectedItem(savedDevice);
+         }
+         if (cudaCombo.getSelectedItem() != null) {
+            settings_.putString(QPIPlugin.CUDA_DEVICE, (String) cudaCombo.getSelectedItem());
+         }
+         cudaCombo.setEnabled(cudaBox.isSelected());
+         cudaBox.addActionListener(e -> {
+            settings_.putBoolean(QPIPlugin.USE_CUDA, cudaBox.isSelected());
+            cudaCombo.setEnabled(cudaBox.isSelected());
+         });
+         cudaCombo.addActionListener(e -> settings_.putString(QPIPlugin.CUDA_DEVICE,
+               (String) cudaCombo.getSelectedItem()));
+      } else {
+         studio_.logs().logMessage("QPI: CUDA not available: "
+               + CudaPhase.unavailableReason());
+         cudaBox.setEnabled(false);
+         cudaCombo.setEnabled(false);
+         cudaBox.setToolTipText(CudaPhase.unavailableReason());
+         cudaCombo.setToolTipText(CudaPhase.unavailableReason());
+      }
+      panel.add(cudaBox);
+      panel.add(cudaCombo, "span 2, growx");
 
       panel.add(new JLabel("<html><b>Output</b></html>"), "span 3, gaptop 10");
       final JComboBox<String> outputCombo = new JComboBox<>(

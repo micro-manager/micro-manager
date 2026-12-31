@@ -3,4 +3,14 @@
     <path id="plugin.classpath">
        <pathelement location="${mm.java.lib.guava}"/>
     </path>
+
+	<!-- Adds the precompiled CUDA kernels (if present) to the jar -->
+	<target name="copy-files" depends="mm.javabuild.copy-files"
+		unless="mm.java.disable.build">
+		<copy todir="${intdir}">
+			<fileset dir="${rscdir}" erroronmissingdir="false">
+				<include name="**/*.ptx"/>
+			</fileset>
+		</copy>
+	</target>
 </project>
