@@ -11,6 +11,7 @@ import net.imglib2.realtransform.AffineTransform3D;
 import org.micromanager.PropertyMap;
 import org.micromanager.PropertyMaps;
 import org.micromanager.Studio;
+import org.micromanager.cuda.CudaException;
 import org.micromanager.data.Coords;
 import org.micromanager.data.Datastore;
 import org.micromanager.data.Image;
@@ -400,8 +401,8 @@ public class CudaDeskewProcessor implements Processor {
     */
    private void handleFailure(IOException e, String what) {
       reportError(what, what + ": " + e.getMessage());
-      final boolean contextLost = e instanceof CudaDeskew.CudaException
-               && !((CudaDeskew.CudaException) e).contextStillUsable();
+      final boolean contextLost = e instanceof CudaException
+               && !((CudaException) e).contextStillUsable();
       // closed: another user of the shared instance ran into an error and retired it
       if (cuda_ != null && (contextLost || cuda_.isClosed())) {
          restartCuda();
