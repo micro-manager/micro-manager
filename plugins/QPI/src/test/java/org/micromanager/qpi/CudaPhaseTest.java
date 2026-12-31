@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.util.Random;
+import org.jtransforms.fft.FloatFFT_1D;
 import org.jtransforms.fft.FloatFFT_2D;
 import org.jtransforms.fft.FloatFFT_3D;
 import org.junit.Assume;
@@ -20,10 +21,17 @@ import org.micromanager.cuda.CudaFftLibrary;
  * are not on the class path.  The tests of cuFFT are skipped when that library is absent.
  */
 public class CudaPhaseTest {
-   /** Sizes as {depth, height, width}; powers of two and other lengths. */
+   /**
+    * Sizes as {depth, height, width}, for every way in which the built-in transform
+    * handles an axis: small and large prime factors, and lengths above
+    * {@link CudaFft#FFT_CAPACITY} or half of it.
+    */
    private static final int[][] SIZES = {
       {1, 64, 128}, {1, 16, 8}, {1, 60, 100}, {1, 7, 9}, {1, 96, 128}, {1, 1, 5},
       {4, 8, 16}, {5, 8, 16}, {6, 10, 12}, {11, 40, 48}, {3, 5, 7}, {14, 40, 48},
+      {1, 32, 2}, {1, 128, 512}, {23, 6, 34}, {31, 12, 61}, {2, 127, 38}, {1, 5, 2304},
+      {1, 3, 2053}, {1, 3003, 2}, {1, 6144, 3}, {2, 3, 8192}, {1, 7000, 3}, {3, 2, 6151},
+      {1, 2, 32768}, {1, 2, 13312},
    };
 
    @Before
@@ -73,6 +81,14 @@ public class CudaPhaseTest {
                final float[] expected = data.clone();
                if (size[0] > 1) {
                   final FloatFFT_3D fft = new FloatFFT_3D(size[0], size[1], size[2]);
+                  if (forward) {
+                     fft.complexForward(expected);
+                  } else {
+                     fft.complexInverse(expected, false);
+                  }
+               } else if (size[1] == 1) {
+                  // JTransforms has no 2D transform of a single row
+                  final FloatFFT_1D fft = new FloatFFT_1D(size[2]);
                   if (forward) {
                      fft.complexForward(expected);
                   } else {

@@ -45,6 +45,7 @@ public class QPIPlugin implements ProcessorPlugin, SciJavaPlugin {
    static final String USE_CUDA = "useCuda";
    /** Name of the GPU to use, as listed by CudaPhase.deviceNames(). */
    static final String CUDA_DEVICE = "cudaDevice";
+   static final String CUFFT_HINT_SHOWN = "cufftHintShown";
 
    static final String MODE_2D = "2D";
    static final String MODE_3D = "3D";

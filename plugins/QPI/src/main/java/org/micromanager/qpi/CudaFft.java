@@ -1,6 +1,7 @@
 package org.micromanager.qpi;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import org.jtransforms.fft.DoubleFFT_1D;
@@ -14,16 +15,24 @@ import org.micromanager.cuda.CudaFftLibrary;
  *
  * <p>NVIDIA's cuFFT library is used on computers that have it (it comes with the CUDA
  * toolkit, not with the display driver).  Otherwise the transform is carried out with
- * the kernels of this plugin (see qpi_kernels.cu): radix-2 for lengths that are a power
- * of two, Bluestein's algorithm for all other lengths.  These are slower than cuFFT, in
- * particular for lengths that are not a power of two.
+ * the kernels of this plugin (see qpi_kernels.cu): a mixed radix transform in the shared
+ * memory of the GPU for lengths that are products of small primes (which covers the usual
+ * image sizes), and Bluestein's algorithm for other lengths.  These are a few times
+ * slower than cuFFT.
  *
  * <p>Not thread safe: use one instance from one thread at a time.
  */
 final class CudaFft implements AutoCloseable {
    /** Names of the kernels of this class in qpi_kernels.ptx. */
    static final String[] FUNCTION_NAMES = {
-      "fft_bit_reverse", "fft_stage", "bluestein_in", "bluestein_multiply", "bluestein_out"};
+      "fft_lines", "fft_lines_outer", "fft_lines_bluestein", "fft_bit_reverse", "fft_stage",
+      "bluestein_in", "bluestein_multiply", "bluestein_out"};
+
+   /** Longest line that fft_lines can transform; QPI_FFT_CAPACITY in qpi_kernels.cu. */
+   static final int FFT_CAPACITY = 6144;
+   /** Largest prime factor that fft_lines handles; QPI_FFT_MAX_RADIX in qpi_kernels.cu. */
+   static final int FFT_MAX_RADIX = 23;
+   private static final int LINES_BLOCK = 512;
 
    private static final int BLOCK = 256;
    private static final long MAX_SCRATCH_BYTES = 1L << 30;
@@ -38,8 +47,13 @@ final class CudaFft implements AutoCloseable {
    private String method_;
    // Bluestein: tables per length and direction, and the array for the convolution.
    private final Map<Integer, Tables> tables_ = new HashMap<>();
+   private final Map<Integer, LinesPlan> linesPlans_ = new HashMap<>();
+   private final Map<Integer, Long> twiddles_ = new HashMap<>();
    private long scratch_ = 0;
    private long scratchBytes_ = 0;
+   // Second array for lines longer than FFT_CAPACITY.
+   private long second_ = 0;
+   private long secondBytes_ = 0;
    /** For tests: limits the number of lines Bluestein handles at a time; 0 for no limit. */
    long maxLinesForTest_ = 0;
 
@@ -52,6 +66,14 @@ final class CudaFft implements AutoCloseable {
       Tables(int m) {
          this.m = m;
       }
+   }
+
+   /** Tables of fft_lines on the GPU for one length, see {@link #linesPlan}. */
+   private static final class LinesPlan {
+      long perm;
+      long roots;
+      long radices;
+      int nRadices;
    }
 
    /**
@@ -132,9 +154,22 @@ final class CudaFft implements AutoCloseable {
          context_.free(tables.kernel);
       }
       tables_.clear();
+      for (LinesPlan plan : linesPlans_.values()) {
+         context_.free(plan.perm);
+         context_.free(plan.roots);
+         context_.free(plan.radices);
+      }
+      linesPlans_.clear();
+      for (long twiddle : twiddles_.values()) {
+         context_.free(twiddle);
+      }
+      twiddles_.clear();
       context_.free(scratch_);
       scratch_ = 0;
       scratchBytes_ = 0;
+      context_.free(second_);
+      second_ = 0;
+      secondBytes_ = 0;
    }
 
    /**
@@ -160,11 +195,227 @@ final class CudaFft implements AutoCloseable {
       if (n == 1) {
          return;
       }
-      if ((n & (n - 1)) == 0) {
-         radix2(data, count_, stride, n, forward ? -1 : 1);
+      if (radices(n) != null || split(n) != null) {
+         transformLines(data, count_, stride, n, forward);
+      } else if (convolutionLength(n) <= FFT_CAPACITY) {
+         final Tables tables = tables(n, forward);
+         final LinesPlan plan = plan(tables.m);
+         final long lines = count_ / n;
+         final int linesPerBlock = (int) Math.min(lines, FFT_CAPACITY / tables.m);
+         context_.launch("fft_lines_bluestein",
+                  new int[] {blocks(lines, linesPerBlock), 1, 1},
+                  new int[] {LINES_BLOCK, 1, 1}, data, lines, stride, n, tables.m,
+                  linesPerBlock, plan.perm, plan.roots, plan.radices, plan.nRadices,
+                  tables.chirp, tables.kernel);
       } else {
          bluestein(data, stride, n, forward);
       }
+   }
+
+   /**
+    * Transform along an axis of which the length n has only small prime factors, or is a
+    * power of two.
+    *
+    * @param count  number of elements of the array
+    * @param stride distance in elements between neighbors along the axis
+    */
+   private void transformLines(long data, long count, long stride, int n, boolean forward)
+            throws IOException {
+      final float conj = forward ? 1.0f : -1.0f;
+      if (radices(n) != null) {
+         launchLines(data, data, count, stride, n, conj);
+         return;
+      }
+      final int[] split = split(n);
+      if (split == null) {
+         if ((n & (n - 1)) != 0) {
+            throw new IllegalArgumentException("Length " + n + " needs Bluestein's algorithm");
+         }
+         radix2(data, count, stride, n, forward ? -1 : 1);
+         return;
+      }
+      if (secondBytes_ < 8L * count) {
+         context_.free(second_);
+         second_ = 0;
+         secondBytes_ = 0;
+         try {
+            second_ = context_.alloc(8L * count);
+            secondBytes_ = 8L * count;
+         } catch (IOException e) {
+            if ((n & (n - 1)) != 0) {
+               throw e;
+            }
+            // not enough memory: the slow transform in place
+            radix2(data, count, stride, n, forward ? -1 : 1);
+            return;
+         }
+      }
+      final int n1 = split[0];
+      final int n2 = split[1];
+      Long twiddle = twiddles_.get(n);
+      if (twiddle == null) {
+         twiddle = context_.alloc(8L * n);
+         twiddles_.put(n, twiddle);
+         context_.upload(twiddle, 0, roots(n));
+      }
+      launchLines(data, second_, count, stride * n1, n2, conj);
+      final LinesPlan plan = plan(n1);
+      final long lines = count / n1;
+      final int linesPerBlock = (int) Math.min(lines, FFT_CAPACITY / n1);
+      context_.launch("fft_lines_outer", new int[] {blocks(lines, linesPerBlock), 1, 1},
+               new int[] {LINES_BLOCK, 1, 1}, second_, data, lines, stride, n1, n2,
+               linesPerBlock, plan.perm, plan.roots, plan.radices, plan.nRadices,
+               (long) twiddle, conj);
+   }
+
+   private void launchLines(long source, long destination, long count, long stride, int n,
+                            float conj) throws IOException {
+      final LinesPlan plan = plan(n);
+      final long lines = count / n;
+      final int linesPerBlock = (int) Math.min(lines, FFT_CAPACITY / n);
+      context_.launch("fft_lines", new int[] {blocks(lines, linesPerBlock), 1, 1},
+               new int[] {LINES_BLOCK, 1, 1}, source, destination, lines, stride, n,
+               linesPerBlock, plan.perm, plan.roots, plan.radices, plan.nRadices, conj);
+   }
+
+   private static int blocks(long lines, int linesPerBlock) throws IOException {
+      final long blocks = (lines + linesPerBlock - 1) / linesPerBlock;
+      if (blocks > Integer.MAX_VALUE) {
+         throw new IOException("Array too large for CUDA");
+      }
+      return (int) blocks;
+   }
+
+   private LinesPlan plan(int n) throws IOException {
+      LinesPlan plan = linesPlans_.get(n);
+      if (plan == null) {
+         final int[] radices = radices(n);
+         final float[][] values = linesPlan(n, radices);
+         plan = new LinesPlan();
+         linesPlans_.put(n, plan);
+         plan.nRadices = radices.length;
+         plan.perm = context_.alloc(4L * values[0].length);
+         context_.upload(plan.perm, 0, values[0]);
+         plan.roots = context_.alloc(4L * values[1].length);
+         context_.upload(plan.roots, 0, values[1]);
+         plan.radices = context_.alloc(4L * values[2].length);
+         context_.upload(plan.radices, 0, values[2]);
+      }
+      return plan;
+   }
+
+   /**
+    * How to transform lines that are too long for fft_lines in two steps.
+    *
+    * @return {n1, n2} with n = n1 * n2 and both suited for fft_lines; null when n is not
+    *         longer than {@link #FFT_CAPACITY} or can not be split that way
+    */
+   static int[] split(int n) {
+      if (n <= FFT_CAPACITY) {
+         return null;
+      }
+      int rest = n;
+      for (int p = 2; p <= FFT_MAX_RADIX; p++) {
+         while (rest % p == 0) {
+            rest /= p;
+         }
+      }
+      if (rest != 1) {
+         return null;
+      }
+      // similar lengths make both steps access memory in long runs
+      for (int n2 = (int) Math.sqrt(n); n2 >= 2; n2--) {
+         if (n % n2 == 0) {
+            return n / n2 <= FFT_CAPACITY ? new int[] {n / n2, n2} : null;
+         }
+      }
+      return null;
+   }
+
+   /**
+    * The radices of the stages of fft_lines for a line of length n, in the order in which
+    * the stages are carried out.  For a power of two the order is symmetric, which makes
+    * the reordering of {@link #linesPlan} its own inverse (fft_lines_bluestein needs that).
+    *
+    * @return null when fft_lines can not transform lines of this length
+    */
+   static int[] radices(int n) {
+      if (n < 2 || n > FFT_CAPACITY) {
+         return null;
+      }
+      final int[] result = new int[32];
+      int count = 0;
+      int rest = n;
+      if ((n & (n - 1)) == 0) {
+         final int log2n = Integer.numberOfTrailingZeros(n);
+         // 4 ... 4, then nothing, 2 or 2 2 2, then as many times 4 again
+         final int fours = log2n % 2 == 0 ? log2n / 4 : (log2n - 1) / 4;
+         final int twos = log2n - 4 * fours;
+         Arrays.fill(result, 0, fours, 4);
+         if (twos == 2) {
+            result[fours] = 4;
+            count = fours + 1;
+         } else {
+            Arrays.fill(result, fours, fours + twos, 2);
+            count = fours + twos;
+         }
+         Arrays.fill(result, count, count + fours, 4);
+         return Arrays.copyOf(result, count + fours);
+      }
+      while (rest % 4 == 0) {
+         result[count++] = 4;
+         rest /= 4;
+      }
+      for (int p = 2; p <= FFT_MAX_RADIX; p++) {
+         while (rest % p == 0) {
+            result[count++] = p;
+            rest /= p;
+         }
+      }
+      return rest == 1 ? Arrays.copyOf(result, count) : null;
+   }
+
+   /**
+    * The tables of fft_lines, which is a decimation in time transform: the stage with
+    * radix p combines the transforms of the p sequences x[pj + r] (r = 0 ... p - 1).  The
+    * input therefore has to be reordered first, such that every stage finds the
+    * transforms it combines next to each other.
+    *
+    * @param radices result of {@link #radices(int)}
+    * @return {position of every input element after reordering (n values),
+    *         exp(-2 pi i t / n) for t = 0 ... n - 1 (n complex values), the radices}
+    */
+   static float[][] linesPlan(int n, int[] radices) {
+      final float[] perm = new float[n];
+      for (int j = 0; j < n; j++) {
+         int position = 0;
+         int size = n;
+         int rest = j;
+         for (int s = radices.length - 1; s >= 0; s--) {
+            size /= radices[s];
+            position += (rest % radices[s]) * size;
+            rest /= radices[s];
+         }
+         perm[j] = position;
+      }
+      final float[] radicesAsFloat = new float[radices.length];
+      for (int s = 0; s < radices.length; s++) {
+         radicesAsFloat[s] = radices[s];
+      }
+      return new float[][] {perm, roots(n), radicesAsFloat};
+   }
+
+   /**
+    * The complex values exp(-2 pi i t / n) for t = 0 ... n - 1.
+    */
+   static float[] roots(int n) {
+      final float[] roots = new float[2 * n];
+      for (int t = 0; t < n; t++) {
+         final double angle = -2.0 * Math.PI * t / n;
+         roots[2 * t] = (float) Math.cos(angle);
+         roots[2 * t + 1] = (float) Math.sin(angle);
+      }
+      return roots;
    }
 
    /**
@@ -184,9 +435,9 @@ final class CudaFft implements AutoCloseable {
    }
 
    /**
-    * Transform along an axis of any length n, as a convolution of length m (a power of
-    * two).  The lines along the axis are handled in groups, to limit the size of the
-    * array for the convolution, which is m / n (2 to 4) times larger than its input.
+    * Transform along an axis of any length n, as a convolution of length m.  The lines
+    * along the axis are handled in groups, to limit the size of the array for the
+    * convolution, which is m / n (2 to 4) times larger than its input.
     */
    private void bluestein(long data, long stride, int n, boolean forward)
             throws IOException {
@@ -195,7 +446,8 @@ final class CudaFft implements AutoCloseable {
       final long lines = count_ / n;
       final long bytesPerLine = 8L * m;
       long budget = Math.max(scratchBytes_,
-               Math.min(MAX_SCRATCH_BYTES, context_.freeMemory() / 2));
+               Math.min(MAX_SCRATCH_BYTES,
+                        context_.freeMemory() / (m > FFT_CAPACITY ? 4 : 2)));
       long chunk = Math.max(1L, Math.min(lines, budget / bytesPerLine));
       if (maxLinesForTest_ > 0) {
          chunk = Math.min(chunk, maxLinesForTest_);
@@ -212,10 +464,10 @@ final class CudaFft implements AutoCloseable {
          final long scratchCount = c * m;
          launch(context_, "bluestein_in", scratchCount,
                   data, scratch_, scratchCount, stride, n, line0, c, tables.chirp);
-         radix2(scratch_, scratchCount, c, m, -1);
+         transformLines(scratch_, scratchCount, c, m, true);
          launch(context_, "bluestein_multiply", scratchCount,
                   scratch_, scratchCount, c, tables.kernel);
-         radix2(scratch_, scratchCount, c, m, 1);
+         transformLines(scratch_, scratchCount, c, m, false);
          launch(context_, "bluestein_out", c * n,
                   data, scratch_, c * n, stride, n, line0, c, tables.chirp, 1.0f / m);
       }
@@ -225,7 +477,7 @@ final class CudaFft implements AutoCloseable {
       final int key = forward ? n : -n;
       Tables tables = tables_.get(key);
       if (tables == null) {
-         final int m = convolutionLength(n);
+         final int m = bluesteinLength(n);
          final float[][] values = bluesteinTables(n, m, forward);
          tables = new Tables(m);
          tables_.put(key, tables);
@@ -235,6 +487,23 @@ final class CudaFft implements AutoCloseable {
          context_.upload(tables.kernel, 0, values[1]);
       }
       return tables;
+   }
+
+   /**
+    * Length of the convolution that is used for a transform of length n: the power of two
+    * of {@link #convolutionLength} when fft_lines_bluestein or nothing else can transform
+    * it, otherwise the shortest length that fft_lines can transform.
+    */
+   static int bluesteinLength(int n) {
+      final int powerOfTwo = convolutionLength(n);
+      if (powerOfTwo > FFT_CAPACITY) {
+         for (int m = 2 * n - 1; m <= FFT_CAPACITY; m++) {
+            if (radices(m) != null) {
+               return m;
+            }
+         }
+      }
+      return powerOfTwo;
    }
 
    /**

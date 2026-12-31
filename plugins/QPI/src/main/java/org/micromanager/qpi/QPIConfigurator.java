@@ -16,8 +16,10 @@ import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ProgressMonitor;
 import javax.swing.SwingUtilities;
@@ -28,6 +30,7 @@ import javax.swing.event.DocumentListener;
 import net.miginfocom.swing.MigLayout;
 import org.micromanager.PropertyMap;
 import org.micromanager.Studio;
+import org.micromanager.cuda.CudaFftLibrary;
 import org.micromanager.data.Coords;
 import org.micromanager.data.DataProvider;
 import org.micromanager.data.Image;
@@ -40,6 +43,7 @@ import org.micromanager.display.DisplayWindow;
 import org.micromanager.display.internal.event.DataViewerAddedEvent;
 import org.micromanager.display.internal.event.DataViewerWillCloseEvent;
 import org.micromanager.internal.utils.FileDialogs;
+import org.micromanager.internal.utils.GUIUtils;
 import org.micromanager.internal.utils.NumberUtils;
 import org.micromanager.internal.utils.WindowPositioning;
 import org.micromanager.pluginutilities.PluginUtilities;
@@ -72,6 +76,32 @@ class QPIConfigurator implements ProcessorConfigurator {
    private final Studio studio_;
    private final MutablePropertyMapView settings_;
    private JDialog dialog_;
+
+   private static final String HELP_URL = "https://micro-manager.org/QPI";
+   private static final String CUFFT_HINT =
+         "Phase can be reconstructed on this GPU right away.  It will be faster still\n"
+         + "(typically 10 to 35%, more for unusual image sizes) with NVIDIA's FFT library\n"
+         + "cuFFT.  cuFFT does not come with the NVIDIA driver: it is part of the free\n"
+         + "NVIDIA CUDA Toolkit.  To install it:\n"
+         + "\n"
+         + "1. Type nvidia-smi in a Command Prompt.  The \"CUDA Version\" in the top line\n"
+         + "    is the newest toolkit version that the NVIDIA driver of this computer\n"
+         + "    supports (update the driver if it is lower than 11).\n"
+         + "2. Download the CUDA Toolkit, version 11, 12 or 13, but not newer than the\n"
+         + "    version of step 1, from\n"
+         + "        https://developer.nvidia.com/cuda-downloads\n"
+         + "    (older versions: https://developer.nvidia.com/cuda-toolkit-archive).\n"
+         + "3. Run the installer.  The Express installation is fine; in a Custom\n"
+         + "    installation, the CUDA runtime libraries are the part that is needed.\n"
+         + "4. Restart Micro-Manager.\n"
+         + "\n"
+         + "The plugin finds cuFFT through the environment variable CUDA_PATH, which the\n"
+         + "installer sets (on Linux: CUDA_HOME, CUDA_PATH or LD_LIBRARY_PATH).  To check,\n"
+         + "look in the Core Log after a reconstruction for a line like\n"
+         + "        QPI: using CUDA on 0: NVIDIA RTX A4000, cuFFT (cufft64_11)\n"
+         + "Without cuFFT, that line ends in \"built-in FFT\".\n"
+         + "\n"
+         + "This message is shown only once.";
    private JLabel nyquistLabel_;
    /** Open data sets that can be processed, by the name of their window. */
    private JComboBox<String> input_;
@@ -371,7 +401,10 @@ class QPIConfigurator implements ProcessorConfigurator {
          cudaBox.addActionListener(e -> {
             settings_.putBoolean(QPIPlugin.USE_CUDA, cudaBox.isSelected());
             cudaCombo.setEnabled(cudaBox.isSelected());
+            showCufftHintOnce();
          });
+         // later, so that the dialog exists
+         SwingUtilities.invokeLater(this::showCufftHintOnce);
          cudaCombo.addActionListener(e -> settings_.putString(QPIPlugin.CUDA_DEVICE,
                (String) cudaCombo.getSelectedItem()));
       } else {
@@ -467,6 +500,12 @@ class QPIConfigurator implements ProcessorConfigurator {
       });
       panel.add(processButton);
       panel.add(input_, "span 2, growx");
+
+      final JButton helpButton = new JButton("Help");
+      helpButton.setToolTipText("Opens " + HELP_URL + " in the web browser");
+      helpButton.addActionListener(e ->
+            new Thread(GUIUtils.makeURLRunnable(HELP_URL), "QPI help").start());
+      panel.add(helpButton, "span 3, align right");
 
       updateNyquistLabel();
 
@@ -743,6 +782,26 @@ class QPIConfigurator implements ProcessorConfigurator {
             }
          }
       }.execute();
+   }
+
+   /**
+    * Explains how to install cuFFT, the first time the GPU is selected on a computer
+    * without it.
+    */
+   private void showCufftHintOnce() {
+      if (!settings_.getBoolean(QPIPlugin.USE_CUDA, false)
+            || settings_.getBoolean(QPIPlugin.CUFFT_HINT_SHOWN, false)
+            || dialog_ == null || !CudaPhase.isAvailable() || CudaFftLibrary.isAvailable()) {
+         return;
+      }
+      settings_.putBoolean(QPIPlugin.CUFFT_HINT_SHOWN, true);
+      studio_.logs().logMessage("QPI: " + CudaFftLibrary.unavailableReason());
+      final JTextArea text = new JTextArea(CUFFT_HINT);
+      text.setEditable(false);
+      text.setOpaque(false);
+      text.setFont(new JLabel().getFont());
+      JOptionPane.showMessageDialog(dialog_, text, "QPI: faster reconstruction on the GPU",
+            JOptionPane.INFORMATION_MESSAGE);
    }
 
    @Override
